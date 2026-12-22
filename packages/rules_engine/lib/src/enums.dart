@@ -21,6 +21,18 @@ enum TileType {
 /// Ordered ladder of farm upgrades.
 enum UpgradeType { soil, irrigation, greenhouse, conservatory }
 
+/// Farm objects representing up to 8 players on the board.
+enum PlayerToken {
+  tractor,
+  sickle,
+  shovel,
+  pitchfork,
+  wheelbarrow,
+  wateringCan,
+  strawHat,
+  windmill,
+}
+
 /// Supported game modes.
 enum GameMode { competitive, coop }
 

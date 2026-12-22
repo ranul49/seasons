@@ -116,15 +116,13 @@ class BoardMiniMap extends StatelessWidget {
     final accent = tileAccentColor(def, config);
     final isFarm = def.type == TileType.farm;
     final isCorner = _isCorner(index, totalTiles);
-    final ownerColor = tileState.ownerId != null
-        ? AppColors.playerColor(controller.playerIndex(tileState.ownerId!))
+    final owner = tileState.ownerId != null
+        ? controller.playerById(tileState.ownerId!)
         : null;
 
     final playersHere = [
-      for (var pIdx = 0; pIdx < state.players.length; pIdx++)
-        if (state.players[pIdx].role == PlayerRole.active &&
-            state.players[pIdx].position == index)
-          pIdx,
+      for (final p in state.players)
+        if (p.role == PlayerRole.active && p.position == index) p,
     ];
 
     final bgColor = tileState.isMortgaged
@@ -171,7 +169,7 @@ class BoardMiniMap extends StatelessWidget {
               // - Non-buyable tiles stay uncolored
               if (accent != null)
                 Container(
-                  height: isFarm ? 12 : 8,
+                  height: isFarm ? 13 : 11,
                   color: accent,
                   padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: Row(
@@ -200,14 +198,19 @@ class BoardMiniMap extends StatelessWidget {
                         )
                       else
                         const SizedBox.shrink(),
-                      if (ownerColor != null)
+                      if (owner != null)
                         Container(
-                          width: 7.5,
-                          height: 7.5,
-                          decoration: BoxDecoration(
-                            color: ownerColor,
+                          width: 11,
+                          height: 11,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 0.9),
+                          ),
+                          child: PlayerTokenIcon(
+                            token: owner.token,
+                            size: 8.5,
+                            color: AppColors.soilDark,
                           ),
                         ),
                     ],
@@ -265,22 +268,37 @@ class BoardMiniMap extends StatelessWidget {
               ),
               if (playersHere.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 2.5),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (final pIdx in playersHere)
-                        Container(
-                          width: 10.5,
-                          height: 10.5,
-                          margin: const EdgeInsets.symmetric(horizontal: 1),
-                          decoration: BoxDecoration(
-                            color: AppColors.playerColor(pIdx),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 1.1),
+                  padding: const EdgeInsets.fromLTRB(2, 0, 2, 2.5),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 2,
+                      runSpacing: 2,
+                      children: [
+                        for (final p in playersHere)
+                          Container(
+                            width: 14,
+                            height: 14,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: p.id == state.currentPlayerId
+                                    ? AppColors.leafGreen
+                                    : AppColors.soilDark,
+                                width: p.id == state.currentPlayerId ? 1.5 : 1,
+                              ),
+                            ),
+                            child: PlayerTokenIcon(
+                              token: p.token,
+                              size: 10,
+                              color: AppColors.soilDark,
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
             ],

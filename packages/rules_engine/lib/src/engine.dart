@@ -19,12 +19,13 @@ GameState createInitialState({
   required List<({String id, String name})> players,
   required int seed,
   GameMode mode = GameMode.competitive,
+  List<PlayerToken>? playerTokens,
 }) {
-  if (players.length < 2) {
+  if (players.length < 2 || players.length > 8) {
     throw ArgumentError.value(
       players.length,
       'players',
-      'At least 2 players are required.',
+      'Between 2 and 8 players are supported.',
     );
   }
   final seenIds = <String>{};
@@ -38,10 +39,13 @@ GameState createInitialState({
   }
 
   final initialPlayers = List<Player>.unmodifiable([
-    for (final p in players)
+    for (var i = 0; i < players.length; i++)
       Player(
-        id: p.id,
-        name: p.name,
+        id: players[i].id,
+        name: players[i].name,
+        token: playerTokens != null && i < playerTokens.length
+            ? playerTokens[i]
+            : PlayerToken.values[i % PlayerToken.values.length],
         money: config.rules.startingMoney,
       ),
   ]);

@@ -18,6 +18,7 @@ void main() {
     expect(find.text('Start Game'), findsOneWidget);
 
     await tester.tap(find.text('Start Game'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
 
     expect(find.text('Roll 2d6'), findsOneWidget);
@@ -219,5 +220,52 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
+  });
+
+  testWidgets('Lobby adds up to 8 players with farm object tokens and starts game cleanly',
+      (tester) async {
+    await tester.pumpWidget(const SeasonsApp());
+    await tester.scrollUntilVisible(
+      find.text('Players (3/8)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Players (3/8)'), findsOneWidget);
+
+    for (var n = 4; n <= 8; n++) {
+      await tester.ensureVisible(find.text('Add Seat'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add Seat'));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.scrollUntilVisible(
+      find.text('Players (8/8)'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Players (8/8)'), findsOneWidget);
+    expect(find.text('Add Seat'), findsNothing);
+    expect(find.text('Tractor'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Windmill'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Windmill'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Start Game'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Game'));
+    for (var i = 0; i < 40 && find.text('Roll 2d6').evaluate().isEmpty; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Roll 2d6'), findsOneWidget);
+    expect(find.text('Farmer Ada'), findsWidgets);
+
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

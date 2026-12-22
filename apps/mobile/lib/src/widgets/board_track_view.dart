@@ -141,9 +141,6 @@ class _TileTrackCard extends StatelessWidget {
     final owner = tileState.ownerId != null
         ? controller.playerById(tileState.ownerId!)
         : null;
-    final ownerColor = owner != null
-        ? AppColors.playerColor(controller.playerIndex(owner.id))
-        : null;
 
     final playersHere = [
       for (var i = 0; i < state.players.length; i++)
@@ -272,13 +269,10 @@ class _TileTrackCard extends StatelessWidget {
                     if (owner != null)
                       Row(
                         children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: ownerColor,
-                              shape: BoxShape.circle,
-                            ),
+                          PlayerTokenIcon(
+                            token: owner.token,
+                            size: 13,
+                            color: AppColors.soilDark,
                           ),
                           const SizedBox(width: 4),
                           Expanded(
@@ -288,17 +282,18 @@ class _TileTrackCard extends StatelessWidget {
                                   : owner.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: ownerColor,
+                                color: AppColors.soilDark,
                               ),
                             ),
                           ),
                         ],
                       ),
                     if (tileState.upgrades.isNotEmpty ||
-                        tileState.greenhouseCount > 0)
+                        tileState.greenhouseCount > 0 ||
+                        tileState.upgrades.contains(UpgradeType.conservatory))
                       Padding(
                         padding: const EdgeInsets.only(top: 3),
                         child: Text(
@@ -308,7 +303,10 @@ class _TileTrackCard extends StatelessWidget {
                             if (tileState.upgrades
                                 .contains(UpgradeType.irrigation))
                               'Irrig',
-                            if (tileState.greenhouseCount > 0)
+                            if (tileState.upgrades
+                                .contains(UpgradeType.conservatory))
+                              'Conservatory'
+                            else if (tileState.greenhouseCount > 0)
                               'GH×${tileState.greenhouseCount}',
                           ].join(' • '),
                           style: const TextStyle(
@@ -321,28 +319,48 @@ class _TileTrackCard extends StatelessWidget {
                     if (playersHere.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Wrap(
-                          spacing: 4,
-                          runSpacing: 2,
-                          children: [
-                            for (final (pIdx, p) in playersHere)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 5, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: AppColors.playerColor(pIdx),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  p.name,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w700,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (var idx = 0;
+                                  idx < playersHere.length;
+                                  idx++) ...[
+                                if (idx > 0) const SizedBox(width: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 5, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.cream,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: AppColors.soilDark
+                                          .withValues(alpha: 0.3),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      PlayerTokenIcon(
+                                        token: playersHere[idx].$2.token,
+                                        size: 10.5,
+                                        color: AppColors.soilDark,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        playersHere[idx].$2.name,
+                                        style: const TextStyle(
+                                          color: AppColors.soilDark,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                          ],
+                              ],
+                            ],
+                          ),
                         ),
                       ),
                   ],

@@ -182,3 +182,16 @@ Color cropCategoryColor(CropType type) {
     CropType.perishable => AppColors.terracotta,
   };
 }
+
+String playerTokenLabel(PlayerToken token) {
+  return switch (token) {
+    PlayerToken.tractor => 'Tractor',
+    PlayerToken.sickle => 'Sickle',
+    PlayerToken.shovel => 'Shovel',
+    PlayerToken.pitchfork => 'Pitchfork',
+    PlayerToken.wheelbarrow => 'Wheelbarrow',
+    PlayerToken.wateringCan => 'Watering Can',
+    PlayerToken.strawHat => 'Straw Hat',
+    PlayerToken.windmill => 'Windmill',
+  };
+}

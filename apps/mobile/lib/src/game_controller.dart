@@ -15,24 +15,28 @@ class SeatSetup {
   final String name;
   final bool isBot;
   final BotCropPreference botPreference;
+  final PlayerToken token;
 
   const SeatSetup({
     required this.id,
     required this.name,
     this.isBot = false,
     this.botPreference = BotCropPreference.balanced,
+    this.token = PlayerToken.tractor,
   });
 
   SeatSetup copyWith({
     String? name,
     bool? isBot,
     BotCropPreference? botPreference,
+    PlayerToken? token,
   }) {
     return SeatSetup(
       id: id,
       name: name ?? this.name,
       isBot: isBot ?? this.isBot,
       botPreference: botPreference ?? this.botPreference,
+      token: token ?? this.token,
     );
   }
 }
@@ -62,6 +66,9 @@ class GameController extends ChangeNotifier {
         _state = createInitialState(
           config: config,
           players: [for (final s in seats) (id: s.id, name: s.name)],
+          playerTokens: [
+            for (var i = 0; i < seats.length; i++) seats[i].token,
+          ],
           seed: seed,
           mode: mode,
         ) {
@@ -83,8 +90,8 @@ class GameController extends ChangeNotifier {
         ? 'assets/game_data/tuned_board_and_cards.json'
         : 'assets/game_data/default_board_and_cards.json';
 
-    final cropsRaw = await rootBundle.loadString(cropsPath);
-    final boardRaw = await rootBundle.loadString(boardPath);
+    final cropsRaw = await rootBundle.loadString(cropsPath, cache: false);
+    final boardRaw = await rootBundle.loadString(boardPath, cache: false);
 
     final config = GameConfig.fromJson(
       cropsJson: jsonDecode(cropsRaw) as Map<String, dynamic>,

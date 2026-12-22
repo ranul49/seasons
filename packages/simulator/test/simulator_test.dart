@@ -110,4 +110,41 @@ void main() {
     expect(coop.gamesRun, 6);
     expect(coop.completedGames + coop.stalemates, 6);
   });
+
+  test('8-player tuned Monopoly match executes cleanly and deterministically',
+      () {
+    final tunedCrops = jsonDecode(
+      File('../game_data/tuned_crops.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final tunedBoard = jsonDecode(
+      File('../game_data/tuned_board_and_cards.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final tunedConfig = GameConfig.fromJson(
+      cropsJson: tunedCrops,
+      boardAndCardsJson: tunedBoard,
+    );
+
+    final seats = [
+      for (var i = 1; i <= 8; i++)
+        (id: 'p$i', name: 'Farmer$i', bot: const HeuristicBot()),
+    ];
+
+    final r1 = SimulationRunner.runMatch(
+      config: tunedConfig,
+      seats: seats,
+      seed: 909,
+      maxActions: 8000,
+    );
+    final r2 = SimulationRunner.runMatch(
+      config: tunedConfig,
+      seats: seats,
+      seed: 909,
+      maxActions: 8000,
+    );
+
+    expect(r1.actionsExecuted, greaterThan(100));
+    expect(r1.actionsExecuted, r2.actionsExecuted);
+    expect(r1.rounds, r2.rounds);
+    expect(r1.outcome?.winnerPlayerId, r2.outcome?.winnerPlayerId);
+  });
 }

@@ -138,9 +138,9 @@ class PropertyDeedCard extends StatelessWidget {
                             ? '${owner.name}${tileState.isMortgaged ? ' (Mort.)' : ''}'
                             : 'Bank (Unowned)',
                         owner != null
-                            ? AppColors.playerColor(
-                                controller.playerIndex(owner.id))
+                            ? AppColors.soilDark
                             : AppColors.mutedText,
+                        token: owner?.token,
                       ),
                     ],
                   ),
@@ -335,7 +335,12 @@ class PropertyDeedCard extends StatelessWidget {
     );
   }
 
-  Widget _statPill(String label, String value, Color color) {
+  Widget _statPill(
+    String label,
+    String value,
+    Color color, {
+    PlayerToken? token,
+  }) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -355,15 +360,29 @@ class PropertyDeedCard extends StatelessWidget {
                 color: AppColors.mutedText,
               ),
             ),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w900,
-                color: color,
-              ),
+            Row(
+              children: [
+                if (token != null) ...[
+                  PlayerTokenIcon(
+                    token: token,
+                    size: 14,
+                    color: color,
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Expanded(
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

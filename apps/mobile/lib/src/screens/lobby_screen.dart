@@ -24,18 +24,25 @@ class _LobbyScreenState extends State<LobbyScreen> {
   bool _starting = false;
 
   final List<SeatSetup> _seats = [
-    const SeatSetup(id: 'p1', name: 'Farmer Ada', isBot: false),
+    const SeatSetup(
+      id: 'p1',
+      name: 'Farmer Ada',
+      isBot: false,
+      token: PlayerToken.tractor,
+    ),
     const SeatSetup(
       id: 'p2',
       name: 'Bot Tunde',
       isBot: true,
       botPreference: BotCropPreference.balanced,
+      token: PlayerToken.sickle,
     ),
     const SeatSetup(
       id: 'p3',
       name: 'Bot Chidi',
       isBot: true,
       botPreference: BotCropPreference.preferCashCrops,
+      token: PlayerToken.shovel,
     ),
   ];
 
@@ -259,7 +266,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                       Row(
                         children: [
                           Text(
-                            'Players (${_seats.length}/4)',
+                            'Players (${_seats.length}/8)',
                             style: const TextStyle(
                               fontWeight: FontWeight.w900,
                               fontSize: 14.5,
@@ -267,15 +274,26 @@ class _LobbyScreenState extends State<LobbyScreen> {
                             ),
                           ),
                           const Spacer(),
-                          if (_seats.length < 4)
+                          if (_seats.length < 8)
                             FilledButton.tonalIcon(
                               onPressed: () => setState(() {
                                 final idx = _seats.length + 1;
+                                final used = {for (final s in _seats) s.token};
+                                final nextToken = PlayerToken.values.firstWhere(
+                                  (t) => !used.contains(t),
+                                  orElse: () => PlayerToken.values[
+                                      _seats.length % PlayerToken.values.length],
+                                );
+                                final pref = BotCropPreference.values[
+                                    _seats.length %
+                                        BotCropPreference.values.length];
                                 _seats.add(
                                   SeatSetup(
                                     id: 'p$idx',
                                     name: 'Bot $idx',
                                     isBot: true,
+                                    botPreference: pref,
+                                    token: nextToken,
                                   ),
                                 );
                               }),
@@ -300,36 +318,71 @@ class _LobbyScreenState extends State<LobbyScreen> {
                           ),
                           child: Row(
                             children: [
-                              CircleAvatar(
-                                radius: 14,
-                                backgroundColor: AppColors.playerColor(i),
-                                child: Text(
-                                  '${i + 1}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 12,
+                              InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => setState(() {
+                                  final nextIdx =
+                                      (_seats[i].token.index + 1) %
+                                          PlayerToken.values.length;
+                                  _seats[i] = _seats[i].copyWith(
+                                    token: PlayerToken.values[nextIdx],
+                                  );
+                                }),
+                                child: Tooltip(
+                                  message:
+                                      'Token: ${playerTokenLabel(_seats[i].token)} (tap to switch)',
+                                  child: Container(
+                                    width: 34,
+                                    height: 34,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: AppColors.soilDark
+                                            .withValues(alpha: 0.2),
+                                      ),
+                                    ),
+                                    child: PlayerTokenIcon(
+                                      token: _seats[i].token,
+                                      size: 20,
+                                      color: AppColors.soilDark,
+                                    ),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
-                                child: TextFormField(
-                                  initialValue: _seats[i].name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    isDense: true,
-                                    border: InputBorder.none,
-                                  ),
-                                  onChanged: (val) {
-                                    if (val.trim().isNotEmpty) {
-                                      _seats[i] =
-                                          _seats[i].copyWith(name: val.trim());
-                                    }
-                                  },
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    TextFormField(
+                                      initialValue: _seats[i].name,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                      ),
+                                      decoration: const InputDecoration(
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        border: InputBorder.none,
+                                      ),
+                                      onChanged: (val) {
+                                        if (val.trim().isNotEmpty) {
+                                          _seats[i] = _seats[i]
+                                              .copyWith(name: val.trim());
+                                        }
+                                      },
+                                    ),
+                                    Text(
+                                      playerTokenLabel(_seats[i].token),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.mutedText,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               ChoiceChip(

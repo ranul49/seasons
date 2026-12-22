@@ -80,6 +80,7 @@ class CropLot {
 class Player {
   final String id;
   final String name;
+  final PlayerToken token;
   final int money;
   final int position;
   final PlayerRole role;
@@ -95,6 +96,7 @@ class Player {
   const Player({
     required this.id,
     required this.name,
+    this.token = PlayerToken.tractor,
     required this.money,
     this.position = 0,
     this.role = PlayerRole.active,
@@ -109,6 +111,7 @@ class Player {
   });
 
   Player copyWith({
+    PlayerToken? token,
     int? money,
     int? position,
     PlayerRole? role,
@@ -124,6 +127,7 @@ class Player {
     return Player(
       id: id,
       name: name,
+      token: token ?? this.token,
       money: money ?? this.money,
       position: position ?? this.position,
       role: role ?? this.role,

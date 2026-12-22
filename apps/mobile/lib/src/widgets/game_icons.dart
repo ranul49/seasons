@@ -508,3 +508,164 @@ class _DiceVectorPainter extends CustomPainter {
   bool shouldRepaint(covariant _DiceVectorPainter oldDelegate) =>
       oldDelegate.value != value || oldDelegate.color != color;
 }
+
+/// Custom vector farm-object token representing each player on the board & HUD.
+class PlayerTokenIcon extends StatelessWidget {
+  final PlayerToken token;
+  final double size;
+  final Color color;
+
+  const PlayerTokenIcon({
+    super.key,
+    required this.token,
+    this.size = 18,
+    this.color = const Color(0xFF3E2C1C),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _PlayerTokenPainter(token: token, color: color),
+    );
+  }
+}
+
+class _PlayerTokenPainter extends CustomPainter {
+  final PlayerToken token;
+  final Color color;
+
+  const _PlayerTokenPainter({required this.token, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24.0;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.9 * s
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    switch (token) {
+      case PlayerToken.tractor:
+        // Large rear wheel, small front wheel, cab, hood, exhaust
+        canvas.drawCircle(Offset(7.5 * s, 16.5 * s), 3.6 * s, stroke);
+        canvas.drawCircle(Offset(7.5 * s, 16.5 * s), 1.0 * s, fill);
+        canvas.drawCircle(Offset(18 * s, 17.6 * s), 2.3 * s, stroke);
+        final body = Path()
+          ..moveTo(5.5 * s, 13 * s)
+          ..lineTo(5.5 * s, 7 * s)
+          ..lineTo(11.5 * s, 7 * s)
+          ..lineTo(11.5 * s, 11.2 * s)
+          ..lineTo(18.8 * s, 11.2 * s)
+          ..lineTo(18.8 * s, 15.2 * s)
+          ..moveTo(11.2 * s, 16.5 * s)
+          ..lineTo(15.5 * s, 16.5 * s);
+        canvas.drawPath(body, stroke);
+        canvas.drawLine(Offset(16 * s, 11.2 * s), Offset(16 * s, 6.8 * s), stroke);
+        break;
+
+      case PlayerToken.sickle:
+        // Crescent harvest blade + wooden handle
+        final blade = Path()
+          ..moveTo(6 * s, 10.5 * s)
+          ..cubicTo(7.5 * s, 4 * s, 17.5 * s, 3.5 * s, 19 * s, 11.5 * s)
+          ..cubicTo(16.2 * s, 7.5 * s, 10.5 * s, 7.8 * s, 12.2 * s, 13.8 * s)
+          ..close();
+        canvas.drawPath(blade, stroke);
+        canvas.drawLine(Offset(12.2 * s, 13.8 * s), Offset(6 * s, 20 * s), stroke);
+        break;
+
+      case PlayerToken.shovel:
+        // D-grip handle + shaft + pointed spade blade
+        canvas.drawLine(Offset(9 * s, 4 * s), Offset(15 * s, 4 * s), stroke);
+        final grip = Path()
+          ..moveTo(9.5 * s, 4 * s)
+          ..lineTo(9.5 * s, 7 * s)
+          ..lineTo(14.5 * s, 7 * s)
+          ..lineTo(14.5 * s, 4 * s);
+        canvas.drawPath(grip, stroke);
+        canvas.drawLine(Offset(12 * s, 7 * s), Offset(12 * s, 13 * s), stroke);
+        final blade = Path()
+          ..moveTo(7.8 * s, 13 * s)
+          ..lineTo(16.2 * s, 13 * s)
+          ..lineTo(16.2 * s, 17.2 * s)
+          ..lineTo(12 * s, 20.8 * s)
+          ..lineTo(7.8 * s, 17.2 * s)
+          ..close();
+        canvas.drawPath(blade, stroke);
+        break;
+
+      case PlayerToken.pitchfork:
+        // Handle + crossbar + 3 tines
+        canvas.drawLine(Offset(12 * s, 20.5 * s), Offset(12 * s, 3.8 * s), stroke);
+        canvas.drawLine(Offset(7 * s, 10.5 * s), Offset(17 * s, 10.5 * s), stroke);
+        canvas.drawLine(Offset(7 * s, 10.5 * s), Offset(7 * s, 4.2 * s), stroke);
+        canvas.drawLine(Offset(17 * s, 10.5 * s), Offset(17 * s, 4.2 * s), stroke);
+        break;
+
+      case PlayerToken.wheelbarrow:
+        // Tray, handle, support leg, front wheel
+        final tray = Path()
+          ..moveTo(6 * s, 9 * s)
+          ..lineTo(18 * s, 9 * s)
+          ..lineTo(15.5 * s, 15.2 * s)
+          ..lineTo(8 * s, 15.2 * s)
+          ..close();
+        canvas.drawPath(tray, stroke);
+        canvas.drawLine(Offset(7 * s, 12 * s), Offset(3 * s, 12 * s), stroke);
+        canvas.drawLine(Offset(9 * s, 15.2 * s), Offset(7.5 * s, 19.5 * s), stroke);
+        canvas.drawLine(Offset(15.5 * s, 15.2 * s), Offset(18.5 * s, 17 * s), stroke);
+        canvas.drawCircle(Offset(18.5 * s, 17.2 * s), 2.6 * s, stroke);
+        break;
+
+      case PlayerToken.wateringCan:
+        // Can body + arched handle + spout with rose head
+        canvas.drawRect(Rect.fromLTWH(6.5 * s, 10.5 * s, 9 * s, 9 * s), stroke);
+        final handle = Path()
+          ..moveTo(7.5 * s, 10.5 * s)
+          ..cubicTo(7.5 * s, 5.5 * s, 14.5 * s, 5.5 * s, 14.5 * s, 10.5 * s);
+        canvas.drawPath(handle, stroke);
+        canvas.drawLine(Offset(15.5 * s, 16.5 * s), Offset(20.5 * s, 10 * s), stroke);
+        canvas.drawLine(Offset(19.5 * s, 8.5 * s), Offset(21.5 * s, 11.5 * s), stroke);
+        break;
+
+      case PlayerToken.strawHat:
+        // Wide brim + rounded crown + ribbon band
+        final brim = Path()
+          ..moveTo(2.8 * s, 15.2 * s)
+          ..quadraticBezierTo(12 * s, 17.2 * s, 21.2 * s, 15.2 * s);
+        canvas.drawPath(brim, stroke);
+        final crown = Path()
+          ..moveTo(7.2 * s, 15.2 * s)
+          ..lineTo(8.5 * s, 8 * s)
+          ..quadraticBezierTo(12 * s, 6.2 * s, 15.5 * s, 8 * s)
+          ..lineTo(16.8 * s, 15.2 * s);
+        canvas.drawPath(crown, stroke);
+        canvas.drawLine(Offset(7.8 * s, 12.6 * s), Offset(16.2 * s, 12.6 * s), stroke);
+        break;
+
+      case PlayerToken.windmill:
+        // Tapered tower + 4 diagonal blades
+        final tower = Path()
+          ..moveTo(8.2 * s, 20 * s)
+          ..lineTo(10.2 * s, 10 * s)
+          ..lineTo(13.8 * s, 10 * s)
+          ..lineTo(15.8 * s, 20 * s)
+          ..close();
+        canvas.drawPath(tower, stroke);
+        canvas.drawLine(Offset(6 * s, 4 * s), Offset(18 * s, 14 * s), stroke);
+        canvas.drawLine(Offset(18 * s, 4 * s), Offset(6 * s, 14 * s), stroke);
+        canvas.drawCircle(Offset(12 * s, 9 * s), 1.5 * s, fill);
+        break;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlayerTokenPainter oldDelegate) =>
+      oldDelegate.token != token || oldDelegate.color != color;
+}

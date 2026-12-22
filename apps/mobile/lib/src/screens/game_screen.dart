@@ -410,97 +410,125 @@ class _PlayerStrip extends StatelessWidget {
     final state = controller.state;
     final lapsRequired = controller.config.rules.lapsBeforeBuy;
 
-    return Row(
-      children: [
-        for (var i = 0; i < state.players.length; i++)
-          Expanded(
-            child: Builder(
-              builder: (context) {
-                final p = state.players[i];
-                final isCurrent = p.id == state.currentPlayerId;
-                final pColor = AppColors.playerColor(i);
-                return Container(
-                  margin: EdgeInsets.only(
-                    right: i == state.players.length - 1 ? 0 : 6,
-                  ),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    Widget buildCard(int i) {
+      final p = state.players[i];
+      final isCurrent = p.id == state.currentPlayerId;
+      final isEliminated = p.role == PlayerRole.weather;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: isCurrent
+              ? AppColors.leafGreen.withValues(alpha: 0.13)
+              : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isCurrent
+                ? AppColors.leafGreen
+                : AppColors.soilDark.withValues(alpha: 0.15),
+            width: isCurrent ? 1.8 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(2.5),
                   decoration: BoxDecoration(
-                    color: isCurrent
-                        ? pColor.withValues(alpha: 0.14)
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(12),
+                    color: isEliminated
+                        ? Colors.grey.shade200
+                        : AppColors.cream,
+                    borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: isCurrent
-                          ? pColor
-                          : AppColors.soilDark.withValues(alpha: 0.14),
-                      width: isCurrent ? 1.8 : 1,
+                      color: AppColors.soilDark.withValues(alpha: 0.16),
                     ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 5,
-                            backgroundColor: p.role == PlayerRole.weather
-                                ? Colors.grey
-                                : pColor,
-                          ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              p.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 11.5,
-                                color: AppColors.soilDark,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Text(
-                            p.role == PlayerRole.weather
-                                ? 'Weather'
-                                : '\$${p.money}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 13,
-                              color: p.role == PlayerRole.weather
-                                  ? AppColors.mutedText
-                                  : AppColors.soilDark,
-                            ),
-                          ),
-                          const Spacer(),
-                          if (p.role == PlayerRole.active)
-                            Text(
-                              p.inCustomsHold
-                                  ? 'Hold'
-                                  : '${p.startPassCount}/$lapsRequired',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: p.inCustomsHold
-                                    ? AppColors.dangerRed
-                                    : AppColors.mutedText,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
+                  child: PlayerTokenIcon(
+                    token: p.token,
+                    size: 13,
+                    color: isEliminated
+                        ? AppColors.mutedText
+                        : AppColors.soilDark,
                   ),
-                );
-              },
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 11.5,
+                      color: AppColors.soilDark,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-      ],
+            const SizedBox(height: 3),
+            Row(
+              children: [
+                Text(
+                  p.role == PlayerRole.weather ? 'Weather' : '\$${p.money}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                    color: p.role == PlayerRole.weather
+                        ? AppColors.mutedText
+                        : AppColors.soilDark,
+                  ),
+                ),
+                const Spacer(),
+                if (p.role == PlayerRole.active)
+                  Text(
+                    p.inCustomsHold
+                        ? 'Hold'
+                        : '${p.startPassCount}/$lapsRequired',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: p.inCustomsHold
+                          ? AppColors.dangerRed
+                          : AppColors.mutedText,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (state.players.length <= 3) {
+      return Row(
+        children: [
+          for (var i = 0; i < state.players.length; i++)
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  right: i == state.players.length - 1 ? 0 : 6,
+                ),
+                child: buildCard(i),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return SizedBox(
+      height: 60,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: state.players.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        itemBuilder: (context, i) => SizedBox(
+          width: 124,
+          child: buildCard(i),
+        ),
+      ),
     );
   }
 }

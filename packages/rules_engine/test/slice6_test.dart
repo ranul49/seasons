@@ -519,5 +519,34 @@ void main() {
       expect(state.lastEventCardId, equals('cp_general_repairs'));
       expect(state.players[0].money, equals(1325));
     });
+
+    test('supports up to 8 players with distinct farm object tokens and rejects 9 players',
+        () {
+      final eightPlayers = [
+        for (var i = 1; i <= 8; i++) (id: 'p$i', name: 'Farmer $i'),
+      ];
+      final state = createInitialState(
+        config: tunedConfig,
+        players: eightPlayers,
+        seed: 808,
+      );
+      expect(state.players, hasLength(8));
+      expect(
+        state.players.map((p) => p.token).toSet(),
+        equals(PlayerToken.values.toSet()),
+      );
+
+      final ninePlayers = [
+        for (var i = 1; i <= 9; i++) (id: 'p$i', name: 'Farmer $i'),
+      ];
+      expect(
+        () => createInitialState(
+          config: tunedConfig,
+          players: ninePlayers,
+          seed: 808,
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
   });
 }

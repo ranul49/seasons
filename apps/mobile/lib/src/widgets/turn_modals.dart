@@ -188,12 +188,15 @@ class DebtResolutionPanel extends StatelessWidget {
                     OutlinedButton(
                       onPressed: () {
                         final upgrade = tileState.upgrades
-                                .contains(UpgradeType.greenhouse)
-                            ? UpgradeType.greenhouse
+                                .contains(UpgradeType.conservatory)
+                            ? UpgradeType.conservatory
                             : (tileState.upgrades
-                                    .contains(UpgradeType.irrigation)
-                                ? UpgradeType.irrigation
-                                : UpgradeType.soil);
+                                    .contains(UpgradeType.greenhouse)
+                                ? UpgradeType.greenhouse
+                                : (tileState.upgrades
+                                        .contains(UpgradeType.irrigation)
+                                    ? UpgradeType.irrigation
+                                    : UpgradeType.soil));
                         controller.dispatch(SellUpgrade(def.index, upgrade));
                       },
                       child: Text('Sell upgrade on ${def.name}'),
