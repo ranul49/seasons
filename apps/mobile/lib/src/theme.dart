@@ -17,6 +17,8 @@ class AppColors {
   static const uncoloredBg = Color(0xFFF7F4EE);
   static const uncoloredHeader = Color(0xFFE7E1D6);
   static const uncoloredBorder = Color(0xFFC8BFB0);
+  static const boardFelt = Color(0xFFE3ECE0);
+  static const boardFrame = Color(0xFF4D3723);
 
   static const List<Color> regionColors = [
     leafGreen,
@@ -95,16 +97,24 @@ ThemeData buildAppTheme() {
     ),
     cardTheme: CardThemeData(
       color: AppColors.cardBg,
-      elevation: 1,
+      elevation: 1.5,
+      shadowColor: AppColors.soilDark.withValues(alpha: 0.08),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: AppColors.soilDark.withValues(alpha: 0.1)),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: AppColors.soilDark.withValues(alpha: 0.12)),
       ),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.soilDark,
       foregroundColor: Colors.white,
       centerTitle: false,
+      elevation: 0,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: Colors.white,
+      indicatorColor: AppColors.leafGreen.withValues(alpha: 0.16),
+      elevation: 3,
+      height: 64,
     ),
   );
 }
@@ -154,5 +164,21 @@ Color seasonColor(Season s) {
     Season.growing => AppColors.skyBlue,
     Season.harvest => AppColors.harvestGold,
     Season.offSeason => AppColors.terracotta,
+  };
+}
+
+String cropCategoryLabel(CropType type) {
+  return switch (type) {
+    CropType.staple => 'Staple',
+    CropType.cashCrop => 'Cash Crop',
+    CropType.perishable => 'Perishable',
+  };
+}
+
+Color cropCategoryColor(CropType type) {
+  return switch (type) {
+    CropType.staple => AppColors.harvestGold,
+    CropType.cashCrop => AppColors.leafGreen,
+    CropType.perishable => AppColors.terracotta,
   };
 }

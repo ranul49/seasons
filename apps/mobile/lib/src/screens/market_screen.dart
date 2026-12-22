@@ -68,7 +68,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 const SizedBox(height: 6),
                 if (!canSellHere)
                   const Text(
-                    'Land on any Market Stall after rolling to sell stored crops (oldest batches sell first; each batch lowers price by sellImpact).',
+                    'Land on Grand Market Stall after rolling to sell stored crops (oldest batches sell first; each batch reduces price by its batch impact).',
                     style: TextStyle(fontSize: 12.5, color: AppColors.mutedText),
                   )
                 else if (heldTotals.isEmpty)
@@ -99,7 +99,7 @@ class _MarketScreenState extends State<MarketScreen> {
           child: Text(
             'Live Crop Prices',
             style: TextStyle(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               fontSize: 15,
               color: AppColors.soilDark,
             ),
@@ -203,70 +203,123 @@ class _CropPriceTile extends StatelessWidget {
     final deltaColor = delta > 0
         ? AppColors.leafGreen
         : (delta < 0 ? AppColors.terracotta : AppColors.mutedText);
+    final catColor = cropCategoryColor(crop.type);
+    final catLabel = cropCategoryLabel(crop.type);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: AppColors.harvestGold.withValues(alpha: 0.18),
-          child: Text(
-            '\$$currentPrice',
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
-              color: AppColors.soilDark,
-            ),
-          ),
-        ),
-        title: Row(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
           children: [
-            Text(
-              crop.name,
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              width: 48,
+              height: 44,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: AppColors.soilDark.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
+                color: catColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: catColor.withValues(alpha: 0.35)),
               ),
               child: Text(
-                crop.type.name,
-                style: const TextStyle(fontSize: 10.5),
+                '\$$currentPrice',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 15,
+                  color: AppColors.soilDark,
+                ),
               ),
             ),
-            if (heldBatches > 0) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: AppColors.leafGreen.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        crop.name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14.5,
+                          color: AppColors.soilDark,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: catColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          catLabel,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: catColor,
+                          ),
+                        ),
+                      ),
+                      if (heldBatches > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.leafGreen.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'Held: $heldBatches',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.leafGreen,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Seed \$${crop.plantCost} • Grow ${crop.growSeasons}s • Shelf ${crop.shelfLifeSeasons}s • -\$${crop.sellImpact}/batch',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.mutedText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Icon(
+                  delta > 0
+                      ? Icons.trending_up_rounded
+                      : (delta < 0
+                          ? Icons.trending_down_rounded
+                          : Icons.horizontal_rule_rounded),
+                  size: 16,
+                  color: deltaColor,
                 ),
-                child: Text(
-                  'Held: $heldBatches',
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.leafGreen,
+                Text(
+                  delta == 0
+                      ? 'Base'
+                      : (delta > 0 ? '+\$$delta' : '-\$${-delta}'),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                    color: deltaColor,
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ],
-        ),
-        subtitle: Text(
-          'Seed \$${crop.plantCost} • Grow ${crop.growSeasons}s • Shelf ${crop.shelfLifeSeasons}s • Impact -${crop.sellImpact} • Vol ${crop.volatility}',
-          style: const TextStyle(fontSize: 11.5),
-        ),
-        trailing: Text(
-          delta == 0 ? 'Base' : (delta > 0 ? '+$delta' : '$delta'),
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            color: deltaColor,
-          ),
         ),
       ),
     );

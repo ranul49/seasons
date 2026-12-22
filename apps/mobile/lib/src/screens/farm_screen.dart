@@ -31,46 +31,71 @@ class FarmScreen extends StatelessWidget {
       children: [
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.warehouse_rounded,
-                        color: AppColors.skyBlue),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${player.name}\'s Depot Storage: $used / $totalCap',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.skyBlue.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.warehouse_rounded,
+                        color: AppColors.skyBlue,
+                        size: 20,
                       ),
                     ),
-                    const Spacer(),
-                    if (player.tempStorageCapacity > 0)
-                      Text(
-                        '+${player.tempStorageCapacity} temp',
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${player.name}\'s Depot Storage: $used / $totalCap',
                         style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.skyBlue,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: AppColors.soilDark,
+                        ),
+                      ),
+                    ),
+                    if (player.tempStorageCapacity > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.skyBlue.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '+${player.tempStorageCapacity} temp',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.skyBlue,
+                          ),
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: totalCap == 0 ? 0 : (used / totalCap).clamp(0.0, 1.0),
-                  backgroundColor: Colors.grey.shade200,
-                  color: AppColors.skyBlue,
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    minHeight: 7,
+                    value:
+                        totalCap == 0 ? 0 : (used / totalCap).clamp(0.0, 1.0),
+                    backgroundColor: AppColors.uncoloredHeader,
+                    color: AppColors.skyBlue,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 if (player.storage.isEmpty)
                   Text(
                     totalCap == 0
                         ? 'No storage yet. Buy a Depot or pay a Depot toll to store harvests.'
-                        : 'Storage is empty.',
+                        : 'Storage is empty. Harvest ripe crops to fill your depot.',
                     style: const TextStyle(
                       fontSize: 12.5,
                       color: AppColors.mutedText,
@@ -95,35 +120,64 @@ class FarmScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
+        if (config.colorGroups.isNotEmpty) ...[
+          _ColorSetProgressCard(controller: controller, playerId: player.id),
+          const SizedBox(height: 10),
+        ],
         Row(
           children: [
             const Text(
               'Owned Properties & Farms',
               style: TextStyle(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 fontSize: 15,
                 color: AppColors.soilDark,
               ),
             ),
             const Spacer(),
-            Text(
-              'Passes: ${player.startPassCount}/${config.rules.lapsBeforeBuy}',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.mutedText,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: player.startPassCount >= config.rules.lapsBeforeBuy
+                    ? AppColors.leafGreen.withValues(alpha: 0.14)
+                    : AppColors.uncoloredHeader,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'Passes: ${player.startPassCount}/${config.rules.lapsBeforeBuy}',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: player.startPassCount >= config.rules.lapsBeforeBuy
+                      ? AppColors.leafGreen
+                      : AppColors.soilDark,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         if (ownedTiles.isEmpty)
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'No properties owned yet. Pass Start twice to unlock buying (or win an auction!).',
-                style: TextStyle(color: AppColors.mutedText),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text(
+                    'No properties owned yet',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      color: AppColors.soilDark,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Pass Start twice to unlock land purchases, or win any unowned property in a live auction.',
+                    style: TextStyle(fontSize: 12.5, color: AppColors.mutedText),
+                  ),
+                ],
               ),
             ),
           )
@@ -137,6 +191,108 @@ class FarmScreen extends StatelessWidget {
               canAct: canAct,
             ),
       ],
+    );
+  }
+}
+
+class _ColorSetProgressCard extends StatelessWidget {
+  final GameController controller;
+  final String playerId;
+
+  const _ColorSetProgressCard({
+    required this.controller,
+    required this.playerId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final config = controller.config;
+    final state = controller.state;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '8 Color Set Progress (Complete a set to unlock upgrades)',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+                color: AppColors.soilDark,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final group in config.colorGroups)
+                  Builder(
+                    builder: (context) {
+                      var total = 0;
+                      var owned = 0;
+                      for (var i = 0; i < config.tiles.length; i++) {
+                        final def = config.tiles[i];
+                        if (def.type == TileType.farm &&
+                            def.effectiveColorGroup == group.id) {
+                          total++;
+                          if (state.tiles[i].ownerId == playerId) {
+                            owned++;
+                          }
+                        }
+                      }
+                      final complete =
+                          controller.ownsFullColorGroup(playerId, group.id);
+                      final color = AppColors.parseHex(group.colorHex);
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: complete
+                              ? color.withValues(alpha: 0.14)
+                              : AppColors.cream,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: complete
+                                ? color
+                                : color.withValues(alpha: 0.45),
+                            width: complete ? 1.5 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              '${group.name} $owned/$total',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: complete
+                                    ? FontWeight.w900
+                                    : FontWeight.w700,
+                                color: AppColors.soilDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -391,71 +391,95 @@ class _PlayerStrip extends StatelessWidget {
     final state = controller.state;
     final lapsRequired = controller.config.rules.lapsBeforeBuy;
 
-    return Column(
+    return Row(
       children: [
         for (var i = 0; i < state.players.length; i++)
-          Builder(
-            builder: (context) {
-              final p = state.players[i];
-              final isCurrent = p.id == state.currentPlayerId;
-              final pColor = AppColors.playerColor(i);
-              return Container(
-                margin: const EdgeInsets.only(bottom: 5),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: isCurrent
-                      ? pColor.withValues(alpha: 0.14)
-                      : Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isCurrent ? pColor : Colors.grey.shade300,
-                    width: isCurrent ? 1.6 : 1,
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final p = state.players[i];
+                final isCurrent = p.id == state.currentPlayerId;
+                final pColor = AppColors.playerColor(i);
+                return Container(
+                  margin: EdgeInsets.only(
+                    right: i == state.players.length - 1 ? 0 : 6,
                   ),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 6,
-                      backgroundColor: p.role == PlayerRole.weather
-                          ? Colors.grey
-                          : pColor,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: isCurrent
+                        ? pColor.withValues(alpha: 0.14)
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isCurrent
+                          ? pColor
+                          : AppColors.soilDark.withValues(alpha: 0.14),
+                      width: isCurrent ? 1.8 : 1,
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        p.role == PlayerRole.weather
-                            ? '${p.name} (Weather)'
-                            : '${p.name}${p.inCustomsHold ? ' [Hold]' : ''}',
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12.5,
-                        ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 5,
+                            backgroundColor: p.role == PlayerRole.weather
+                                ? Colors.grey
+                                : pColor,
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              p.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11.5,
+                                color: AppColors.soilDark,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    if (p.role == PlayerRole.active) ...[
-                      Text(
-                        'Laps ${p.startPassCount}/$lapsRequired',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.mutedText,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '\$${p.money}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
-                          color: AppColors.soilDark,
-                        ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Text(
+                            p.role == PlayerRole.weather
+                                ? 'Weather'
+                                : '\$${p.money}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                              color: p.role == PlayerRole.weather
+                                  ? AppColors.mutedText
+                                  : AppColors.soilDark,
+                            ),
+                          ),
+                          const Spacer(),
+                          if (p.role == PlayerRole.active)
+                            Text(
+                              p.inCustomsHold
+                                  ? 'Hold'
+                                  : '${p.startPassCount}/$lapsRequired',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: p.inCustomsHold
+                                    ? AppColors.dangerRed
+                                    : AppColors.mutedText,
+                              ),
+                            ),
+                        ],
                       ),
                     ],
-                  ],
-                ),
-              );
-            },
+                  ),
+                );
+              },
+            ),
           ),
       ],
     );
@@ -629,7 +653,7 @@ class _LatestCardReveal extends StatelessWidget {
               dense: true,
               leading: const Icon(Icons.style_rounded, color: AppColors.skyBlue),
               title: Text(
-                'Latest Event: ${eventCard.name}',
+                '${controller.deckDisplayName(eventCard.deck)}: ${eventCard.name}',
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               subtitle: Text(eventCard.description),

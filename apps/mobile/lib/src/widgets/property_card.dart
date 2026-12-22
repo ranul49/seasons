@@ -155,19 +155,19 @@ class PropertyDeedCard extends StatelessWidget {
                   if (def.type == TileType.farm) ...[
                     const SizedBox(height: 12),
                     _sectionTitle(
-                        'Upgrade & House Costs (Requires Full $groupLabel Set)'),
+                        'Upgrade & House Costs (Full $groupLabel Set)'),
                     const SizedBox(height: 6),
                     _cardRow(
-                      'Soil Upgrade',
-                      '\$${rules.upgradeCosts[UpgradeType.soil]!} (Sell +\$${rules.upgradeCosts[UpgradeType.soil]! ~/ 2})',
+                      'Soil (+1 batch)',
+                      '\$${rules.upgradeCosts[UpgradeType.soil]!} (sell +\$${rules.upgradeCosts[UpgradeType.soil]! ~/ 2})',
                     ),
                     _cardRow(
-                      'Irrigation (Reduces disaster -1)',
-                      '\$${rules.upgradeCosts[UpgradeType.irrigation]!} (Sell +\$${rules.upgradeCosts[UpgradeType.irrigation]! ~/ 2})',
+                      'Irrigation (-1 disaster)',
+                      '\$${rules.upgradeCosts[UpgradeType.irrigation]!} (sell +\$${rules.upgradeCosts[UpgradeType.irrigation]! ~/ 2})',
                     ),
                     _cardRow(
-                      'Each Greenhouse / House (max ${rules.maxGreenhousesPerFarm})',
-                      '\$${rules.upgradeCosts[UpgradeType.greenhouse]!} (Sell +\$${rules.upgradeCosts[UpgradeType.greenhouse]! ~/ 2})',
+                      'Greenhouse (max ${rules.maxGreenhousesPerFarm})',
+                      '\$${rules.upgradeCosts[UpgradeType.greenhouse]!} (sell +\$${rules.upgradeCosts[UpgradeType.greenhouse]! ~/ 2})',
                     ),
                   ],
 
@@ -175,10 +175,10 @@ class PropertyDeedCard extends StatelessWidget {
                   _sectionTitle('Mortgage & Tax'),
                   const SizedBox(height: 6),
                   _cardRow('Mortgage Return', '+\$$mortgageValue'),
-                  _cardRow('Lift Mortgage (Loan + 10%)', '-\$$unmortgageCost'),
+                  _cardRow('Lift Mortgage (+10%)', '-\$$unmortgageCost'),
                   if (def.type == TileType.farm)
                     _cardRow(
-                      'Land Levy (when landing on Levy)',
+                      'Land Levy',
                       '\$${rules.levyPerFarm}/farm + \$${rules.levyPerUpgrade}/upgrade',
                     ),
                 ],
@@ -194,10 +194,12 @@ class PropertyDeedCard extends StatelessWidget {
     final ghBatches = rules.greenhouseHarvestBonusBatches;
     final ghCash = rules.greenhouseHarvestCashBonus;
     String houseLine(int count) {
-      final batches = 1 + 1 + 1 + count * ghBatches; // base + color set + soil + GH
+      final batches =
+          1 + 1 + 1 + count * ghBatches; // base + color set + soil + GH
       final cash = count * ghCash;
-      final cashStr = cash > 0 ? ' + \$$cash cash' : '';
-      return '$batches batches$cashStr (-${(count * rules.greenhouseMitigationPercent).clamp(0, 100)}% disaster)';
+      final pct = (count * rules.greenhouseMitigationPercent).clamp(0, 100);
+      final cashStr = cash > 0 ? ' + \$$cash' : '';
+      return '$batches batches$cashStr • -$pct% dmg';
     }
 
     return Container(
@@ -208,11 +210,11 @@ class PropertyDeedCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _cardRow('Landing Toll (Others)', '\$0 (Farms charge no toll)'),
+          _cardRow('Landing Toll (Others)', '\$0 (no toll)'),
           const Divider(height: 12),
-          _cardRow('Base Harvest', '1 batch per harvest'),
-          _cardRow('With Full Color Set Owned', '2 batches per harvest'),
-          _cardRow('With Full Color Set + Soil', '3 batches per harvest'),
+          _cardRow('Base Harvest', '1 batch'),
+          _cardRow('With Full Color Set Owned', '2 batches'),
+          _cardRow('With Full Color Set + Soil', '3 batches'),
           for (var h = 1; h <= rules.maxGreenhousesPerFarm; h++)
             _cardRow(
               'With $h ${h == 1 ? 'Greenhouse' : 'Greenhouses'}',

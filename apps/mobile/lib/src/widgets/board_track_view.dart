@@ -79,9 +79,9 @@ class _BoardTrackViewState extends State<BoardTrackView> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         SizedBox(
-          height: 174,
+          height: 156,
           child: ListView.separated(
             controller: _scrollController,
             scrollDirection: Axis.horizontal,
