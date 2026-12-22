@@ -1,5 +1,5 @@
 {
-  "_note": "TUNED 42-TILE BOARD & CO-OP CONFIG. 8 Farm color groups (6x3 + 2x2 = 22 farms), 4 routes, 2 depots, 2 market stalls, 6 event tiles across 2 decks (Trade Winds & Village Granary), 2 levies, 4 corners.",
+  "_note": "TUNED 40-TILE BOARD & CO-OP CONFIG. 8 Farm color groups (6x3 + 2x2 = 22 farms), 4 routes, 1 depot, 1 market stall, 6 card tiles across 2 decks (Courier Post & Farmer's Guild), 2 levies, 4 corners.",
   "rules": {
     "startingMoney": 500,
     "startPayout": 65,
@@ -37,147 +37,145 @@
     { "id": 3, "name": "West" }
   ],
   "colorGroups": [
-    { "id": 0, "name": "Loam Brown",     "colorHex": "#8D5524" },
-    { "id": 1, "name": "Sky Pasture",    "colorHex": "#0EA5E9" },
-    { "id": 2, "name": "Orchard Rose",   "colorHex": "#EC4899" },
-    { "id": 3, "name": "Harvest Amber",  "colorHex": "#F97316" },
-    { "id": 4, "name": "Redclay Crimson","colorHex": "#EF4444" },
-    { "id": 5, "name": "Wheat Gold",     "colorHex": "#EAB308" },
-    { "id": 6, "name": "Valley Emerald", "colorHex": "#10B981" },
-    { "id": 7, "name": "Royal Indigo",   "colorHex": "#1D4ED8" }
+    { "id": 0, "name": "Loam Brown",      "colorHex": "#8D5524" },
+    { "id": 1, "name": "Sky Pasture",     "colorHex": "#0EA5E9" },
+    { "id": 2, "name": "Orchard Rose",    "colorHex": "#EC4899" },
+    { "id": 3, "name": "Harvest Amber",   "colorHex": "#F97316" },
+    { "id": 4, "name": "Redclay Crimson", "colorHex": "#EF4444" },
+    { "id": 5, "name": "Wheat Gold",      "colorHex": "#EAB308" },
+    { "id": 6, "name": "Valley Emerald",  "colorHex": "#10B981" },
+    { "id": 7, "name": "Royal Indigo",    "colorHex": "#1D4ED8" }
   ],
   "tiles": [
     { "index": 0,  "type": "start",           "name": "Harvest Gate",       "region": 0 },
     { "index": 1,  "type": "farm",            "name": "Riverside Farm",     "region": 0, "colorGroup": 0, "price": 60 },
-    { "index": 2,  "type": "event",           "name": "Village Granary",    "region": 0, "deck": "villageGranary" },
+    { "index": 2,  "type": "event",           "name": "Farmer's Guild",     "region": 0, "deck": "farmersGuild" },
     { "index": 3,  "type": "farm",            "name": "Hillside Farm",      "region": 0, "colorGroup": 0, "price": 65 },
     { "index": 4,  "type": "levy",            "name": "Land Levy Office",   "region": 0 },
     { "index": 5,  "type": "route",           "name": "Timber Road",        "region": 0, "price": 120, "fee": 18 },
     { "index": 6,  "type": "farm",            "name": "Clover Meadow",      "region": 0, "colorGroup": 1, "price": 70 },
-    { "index": 7,  "type": "event",           "name": "Trade Winds",        "region": 0, "deck": "tradeWinds" },
+    { "index": 7,  "type": "event",           "name": "Courier Post",       "region": 0, "deck": "courierPost" },
     { "index": 8,  "type": "farm",            "name": "Sunlit Pasture",     "region": 0, "colorGroup": 1, "price": 75 },
     { "index": 9,  "type": "farm",            "name": "Brookside Plot",     "region": 0, "colorGroup": 1, "price": 80 },
-    { "index": 10, "type": "depot",           "name": "North Grain Silo",   "region": 0, "price": 100, "fee": 14 },
 
-    { "index": 11, "type": "customsHold",     "name": "Customs Hold",       "region": 1 },
-    { "index": 12, "type": "farm",            "name": "Sunrise Orchard",    "region": 1, "colorGroup": 2, "price": 85 },
-    { "index": 13, "type": "marketStall",     "name": "East Harbor Stall",  "region": 1, "price": 95,  "fee": 14 },
-    { "index": 14, "type": "farm",            "name": "Terrace Plot",       "region": 1, "colorGroup": 2, "price": 90 },
-    { "index": 15, "type": "farm",            "name": "Blossom Ridge",      "region": 1, "colorGroup": 2, "price": 95 },
-    { "index": 16, "type": "route",           "name": "River Barge",        "region": 1, "price": 120, "fee": 18 },
-    { "index": 17, "type": "farm",            "name": "Breeze Valley",      "region": 1, "colorGroup": 3, "price": 100 },
-    { "index": 18, "type": "event",           "name": "Village Granary",    "region": 1, "deck": "villageGranary" },
-    { "index": 19, "type": "farm",            "name": "Golden Acre",        "region": 1, "colorGroup": 3, "price": 105 },
-    { "index": 20, "type": "farm",            "name": "Harvest Slope",      "region": 1, "colorGroup": 3, "price": 110 },
+    { "index": 10, "type": "customsHold",     "name": "Customs Hold",       "region": 1 },
+    { "index": 11, "type": "farm",            "name": "Sunrise Orchard",    "region": 1, "colorGroup": 2, "price": 85 },
+    { "index": 12, "type": "depot",           "name": "Central Grain Silo", "region": 1, "price": 110, "fee": 16 },
+    { "index": 13, "type": "farm",            "name": "Terrace Plot",       "region": 1, "colorGroup": 2, "price": 90 },
+    { "index": 14, "type": "farm",            "name": "Blossom Ridge",      "region": 1, "colorGroup": 2, "price": 95 },
+    { "index": 15, "type": "route",           "name": "River Barge",        "region": 1, "price": 120, "fee": 18 },
+    { "index": 16, "type": "farm",            "name": "Breeze Valley",      "region": 1, "colorGroup": 3, "price": 100 },
+    { "index": 17, "type": "event",           "name": "Farmer's Guild",     "region": 1, "deck": "farmersGuild" },
+    { "index": 18, "type": "farm",            "name": "Golden Acre",        "region": 1, "colorGroup": 3, "price": 105 },
+    { "index": 19, "type": "farm",            "name": "Harvest Slope",      "region": 1, "colorGroup": 3, "price": 110 },
 
-    { "index": 21, "type": "fallow",          "name": "Fallow Grounds",     "region": 2 },
-    { "index": 22, "type": "farm",            "name": "Redclay Acre",       "region": 2, "colorGroup": 4, "price": 115 },
-    { "index": 23, "type": "event",           "name": "Trade Winds",        "region": 2, "deck": "tradeWinds" },
-    { "index": 24, "type": "farm",            "name": "Willow Bend",        "region": 2, "colorGroup": 4, "price": 120 },
-    { "index": 25, "type": "farm",            "name": "Copper Field",       "region": 2, "colorGroup": 4, "price": 125 },
-    { "index": 26, "type": "route",           "name": "Rail Siding",        "region": 2, "price": 120, "fee": 18 },
-    { "index": 27, "type": "farm",            "name": "Sunbelt Ridge",      "region": 2, "colorGroup": 5, "price": 130 },
-    { "index": 28, "type": "farm",            "name": "Wheatcroft",         "region": 2, "colorGroup": 5, "price": 135 },
-    { "index": 29, "type": "depot",           "name": "South Cold Barn",    "region": 2, "price": 120, "fee": 18 },
-    { "index": 30, "type": "farm",            "name": "Meadow Crest",       "region": 2, "colorGroup": 5, "price": 140 },
-    { "index": 31, "type": "event",           "name": "Village Granary",    "region": 2, "deck": "villageGranary" },
+    { "index": 20, "type": "fallow",          "name": "Fallow Grounds",     "region": 2 },
+    { "index": 21, "type": "farm",            "name": "Redclay Acre",       "region": 2, "colorGroup": 4, "price": 115 },
+    { "index": 22, "type": "event",           "name": "Courier Post",       "region": 2, "deck": "courierPost" },
+    { "index": 23, "type": "farm",            "name": "Willow Bend",        "region": 2, "colorGroup": 4, "price": 120 },
+    { "index": 24, "type": "farm",            "name": "Copper Field",       "region": 2, "colorGroup": 4, "price": 125 },
+    { "index": 25, "type": "route",           "name": "Rail Siding",        "region": 2, "price": 120, "fee": 18 },
+    { "index": 26, "type": "farm",            "name": "Sunbelt Ridge",      "region": 2, "colorGroup": 5, "price": 130 },
+    { "index": 27, "type": "farm",            "name": "Wheatcroft",         "region": 2, "colorGroup": 5, "price": 135 },
+    { "index": 28, "type": "marketStall",     "name": "Grand Market Stall", "region": 2, "price": 115, "fee": 16 },
+    { "index": 29, "type": "farm",            "name": "Meadow Crest",       "region": 2, "colorGroup": 5, "price": 140 },
 
-    { "index": 32, "type": "goToCustomsHold", "name": "Border Inspection",  "region": 3 },
-    { "index": 33, "type": "farm",            "name": "Highland Terrace",   "region": 3, "colorGroup": 6, "price": 145 },
-    { "index": 34, "type": "farm",            "name": "Misty Foothills",    "region": 3, "colorGroup": 6, "price": 150 },
-    { "index": 35, "type": "marketStall",     "name": "West Grand Stall",   "region": 3, "price": 120, "fee": 18 },
-    { "index": 36, "type": "farm",            "name": "Pinecrest Estate",   "region": 3, "colorGroup": 6, "price": 155 },
-    { "index": 37, "type": "route",           "name": "Mountain Pass",      "region": 3, "price": 120, "fee": 18 },
-    { "index": 38, "type": "event",           "name": "Trade Winds",        "region": 3, "deck": "tradeWinds" },
-    { "index": 39, "type": "farm",            "name": "Crown Estates",      "region": 3, "colorGroup": 7, "price": 175 },
-    { "index": 40, "type": "levy",            "name": "Produce Tax Office", "region": 3 },
-    { "index": 41, "type": "farm",            "name": "Royal Valley",       "region": 3, "colorGroup": 7, "price": 190 }
+    { "index": 30, "type": "goToCustomsHold", "name": "Border Inspection",  "region": 3 },
+    { "index": 31, "type": "farm",            "name": "Highland Terrace",   "region": 3, "colorGroup": 6, "price": 145 },
+    { "index": 32, "type": "farm",            "name": "Misty Foothills",    "region": 3, "colorGroup": 6, "price": 150 },
+    { "index": 33, "type": "event",           "name": "Farmer's Guild",     "region": 3, "deck": "farmersGuild" },
+    { "index": 34, "type": "farm",            "name": "Pinecrest Estate",   "region": 3, "colorGroup": 6, "price": 155 },
+    { "index": 35, "type": "route",           "name": "Mountain Pass",      "region": 3, "price": 120, "fee": 18 },
+    { "index": 36, "type": "event",           "name": "Courier Post",       "region": 3, "deck": "courierPost" },
+    { "index": 37, "type": "farm",            "name": "Crown Estates",      "region": 3, "colorGroup": 7, "price": 175 },
+    { "index": 38, "type": "levy",            "name": "Produce Tax Office", "region": 3 },
+    { "index": 39, "type": "farm",            "name": "Royal Valley",       "region": 3, "colorGroup": 7, "price": 190 }
   ],
   "eventCards": [
     {
-      "id": "tw_customs_pass",
+      "id": "cp_customs_pass",
       "name": "Port Clearance Pass",
       "description": "Keep this pass to leave Customs Hold without paying the fee.",
-      "deck": "tradeWinds",
+      "deck": "courierPost",
       "effect": { "kind": "getOutOfCustomsHold" },
       "keepable": true
     },
     {
-      "id": "tw_courier_to_start",
+      "id": "cp_courier_to_start",
       "name": "Express Cart to Harvest Gate",
       "description": "Advance to Harvest Gate and collect the Start payout.",
-      "deck": "tradeWinds",
+      "deck": "courierPost",
       "effect": { "kind": "moveToTile", "targetTileIndex": 0 }
     },
     {
-      "id": "tw_coffee_shortage",
+      "id": "cp_coffee_shortage",
       "name": "Roaster Demand Spike",
       "description": "Coffee market price rises by 4.",
-      "deck": "tradeWinds",
+      "deck": "courierPost",
       "effect": { "kind": "changeMarketPrice", "cropId": "coffee", "amount": 4 }
     },
     {
-      "id": "tw_storm_front_alert",
+      "id": "cp_storm_front_alert",
       "name": "Storm Front Alert",
       "description": "Draw and resolve a disaster card immediately.",
-      "deck": "tradeWinds",
+      "deck": "courierPost",
       "effect": { "kind": "triggerDisaster" }
     },
     {
-      "id": "tw_stall_shortcut",
-      "name": "Caravan to West Grand Stall",
-      "description": "Advance directly to West Grand Stall.",
-      "deck": "tradeWinds",
-      "effect": { "kind": "moveToTile", "targetTileIndex": 35 }
+      "id": "cp_stall_shortcut",
+      "name": "Caravan to Grand Market Stall",
+      "description": "Advance directly to Grand Market Stall.",
+      "deck": "courierPost",
+      "effect": { "kind": "moveToTile", "targetTileIndex": 28 }
     },
     {
-      "id": "tw_inspection_fine",
+      "id": "cp_inspection_fine",
       "name": "Emergency Market Inspection",
       "description": "Pay a sudden market inspection fee of 60.",
-      "deck": "tradeWinds",
+      "deck": "courierPost",
       "effect": { "kind": "changeMoney", "amount": -60 }
     },
     {
-      "id": "vg_customs_pass",
-      "name": "Co-op Customs Voucher",
+      "id": "fg_customs_pass",
+      "name": "Guild Customs Voucher",
       "description": "Keep this voucher to leave Customs Hold without paying the fee.",
-      "deck": "villageGranary",
+      "deck": "farmersGuild",
       "effect": { "kind": "getOutOfCustomsHold" },
       "keepable": true
     },
     {
-      "id": "vg_bumper_grant",
+      "id": "fg_bumper_grant",
       "name": "Agricultural Grant",
       "description": "Receive a local farming grant of 50.",
-      "deck": "villageGranary",
+      "deck": "farmersGuild",
       "effect": { "kind": "changeMoney", "amount": 50 }
     },
     {
-      "id": "vg_equipment_repair",
+      "id": "fg_equipment_repair",
       "name": "Cart Axle Repair",
       "description": "Pay 50 for emergency cart repairs.",
-      "deck": "villageGranary",
+      "deck": "farmersGuild",
       "effect": { "kind": "changeMoney", "amount": -50 }
     },
     {
-      "id": "vg_windfall_wheat",
+      "id": "fg_windfall_wheat",
       "name": "Surplus Grain Voucher",
       "description": "Gain 1 batch of wheat in storage if space allows.",
-      "deck": "villageGranary",
+      "deck": "farmersGuild",
       "effect": { "kind": "addCrop", "cropId": "wheat", "amount": 1 }
     },
     {
-      "id": "vg_border_audit",
+      "id": "fg_border_audit",
       "name": "Surprise Paperwork Audit",
       "description": "Go directly to Customs Hold. Do not collect Start payout.",
-      "deck": "villageGranary",
+      "deck": "farmersGuild",
       "effect": { "kind": "sendToCustomsHold" }
     },
     {
-      "id": "vg_potato_surplus",
+      "id": "fg_potato_surplus",
       "name": "Bumper Potato Share",
       "description": "Gain 1 batch of potatoes in storage if space allows.",
-      "deck": "villageGranary",
+      "deck": "farmersGuild",
       "effect": { "kind": "addCrop", "cropId": "potatoes", "amount": 1 }
     }
   ],
@@ -185,7 +183,7 @@
     {
       "id": "flash_flood",
       "name": "Flash Flood",
-      "targets": { "tiles": [1, 3, 12, 14] },
+      "targets": { "tiles": [1, 3, 11, 13] },
       "effect": { "kind": "destroyGrowingCrops", "severity": 2 }
     },
     {
@@ -197,7 +195,7 @@
     {
       "id": "eastern_blight",
       "name": "Continental Blight",
-      "targets": { "regions": [1, 2], "tiles": [33, 34] },
+      "targets": { "regions": [1, 2], "tiles": [31, 32] },
       "effect": { "kind": "destroyGrowingCrops", "severity": 3 }
     },
     {

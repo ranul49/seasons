@@ -32,18 +32,19 @@ void main() {
     );
   });
 
-  group('42-tile 8-color-group board & 2 event card stacks', () {
-    test('board has 42 tiles, 8 farm color groups (6x3 + 2x2), and 6 split event tiles',
+  group('40-tile 8-color-group board & 2 event card stacks', () {
+    test('board has 40 tiles, 8 farm color groups (6x3 + 2x2), and 6 split event tiles',
         () {
-      expect(tunedConfig.tiles.length, equals(42));
+      expect(tunedConfig.tiles.length, equals(40));
       expect(tunedConfig.colorGroups.length, equals(8));
 
       final farmsByGroup = <int, int>{};
       var routeCount = 0;
       var depotCount = 0;
       var stallCount = 0;
-      var tradeWindsTiles = 0;
-      var villageGranaryTiles = 0;
+      var levyCount = 0;
+      var courierPostTiles = 0;
+      var farmersGuildTiles = 0;
 
       for (final tile in tunedConfig.tiles) {
         if (tile.type == TileType.farm) {
@@ -60,19 +61,21 @@ void main() {
         if (tile.type == TileType.route) routeCount++;
         if (tile.type == TileType.depot) depotCount++;
         if (tile.type == TileType.marketStall) stallCount++;
+        if (tile.type == TileType.levy) levyCount++;
         if (tile.type == TileType.event) {
-          if (tile.deckId == 'tradeWinds') tradeWindsTiles++;
-          if (tile.deckId == 'villageGranary') villageGranaryTiles++;
+          if (tile.deckId == 'courierPost') courierPostTiles++;
+          if (tile.deckId == 'farmersGuild') farmersGuildTiles++;
         }
       }
 
       final sizes = farmsByGroup.values.toList()..sort();
       expect(sizes, equals([2, 2, 3, 3, 3, 3, 3, 3]));
       expect(routeCount, equals(4));
-      expect(depotCount, equals(2));
-      expect(stallCount, equals(2));
-      expect(tradeWindsTiles, equals(3));
-      expect(villageGranaryTiles, equals(3));
+      expect(depotCount, equals(1));
+      expect(stallCount, equals(1));
+      expect(levyCount, equals(2));
+      expect(courierPostTiles, equals(3));
+      expect(farmersGuildTiles, equals(3));
     });
 
     test('createInitialState creates separate shuffled decks and drawing draws only from matching deck',
@@ -83,21 +86,20 @@ void main() {
         seed: 7,
       );
 
-      final initialTw = List<String>.from(state.eventDecks['tradeWinds']!);
-      final initialVg = List<String>.from(state.eventDecks['villageGranary']!);
-      expect(initialTw, hasLength(6));
-      expect(initialVg, hasLength(6));
+      final initialCp = List<String>.from(state.eventDecks['courierPost']!);
+      final initialFg = List<String>.from(state.eventDecks['farmersGuild']!);
+      expect(initialCp, hasLength(6));
+      expect(initialFg, hasLength(6));
 
-      // Place p1 at tile 0 and roll 1+1=2 to land on tile 2 (Village Granary).
-      // Ensure top card of villageGranary is vg_bumper_grant so p1 stays on tile 2.
+      // Place p1 at tile 0 and roll 1+1=2 to land on tile 2 (Farmer's Guild).
       state = state.copyWith(
         eventDecks: {
-          'tradeWinds': initialTw,
-          'villageGranary': ['vg_bumper_grant', 'vg_equipment_repair'],
+          'courierPost': initialCp,
+          'farmersGuild': ['fg_bumper_grant', 'fg_equipment_repair'],
         },
         eventDiscards: const {
-          'tradeWinds': [],
-          'villageGranary': [],
+          'courierPost': [],
+          'farmersGuild': [],
         },
       );
       final c1 = _findCounterForRoll(state.seed, state.rngCounter, 1, 1);
@@ -107,17 +109,20 @@ void main() {
         tunedConfig,
       );
 
-      expect(state.lastEventCardId, equals('vg_bumper_grant'));
-      expect(state.eventDecks['villageGranary'], equals(['vg_equipment_repair']));
-      expect(state.eventDiscards['villageGranary'], equals(['vg_bumper_grant']));
-      expect(state.eventDecks['tradeWinds'], equals(initialTw));
-      expect(state.eventDiscards['tradeWinds'], isEmpty);
+      expect(state.lastEventCardId, equals('fg_bumper_grant'));
+      expect(
+        state.eventDecks['farmersGuild'],
+        equals(['fg_equipment_repair']),
+      );
+      expect(state.eventDiscards['farmersGuild'], equals(['fg_bumper_grant']));
+      expect(state.eventDecks['courierPost'], equals(initialCp));
+      expect(state.eventDiscards['courierPost'], isEmpty);
 
-      // Now move p1 onto tile 7 (Trade Winds) by rolling 2+3=5 from tile 2.
+      // Move p1 onto tile 7 (Courier Post) by rolling 2+3=5 from tile 2.
       state = state.copyWith(
         eventDecks: {
-          'tradeWinds': ['tw_coffee_shortage'],
-          'villageGranary': state.eventDecks['villageGranary']!,
+          'courierPost': ['cp_coffee_shortage'],
+          'farmersGuild': state.eventDecks['farmersGuild']!,
         },
       );
       final c2 = _findCounterForRoll(state.seed, state.rngCounter, 2, 3);
@@ -127,10 +132,13 @@ void main() {
         tunedConfig,
       );
 
-      expect(state.lastEventCardId, equals('tw_coffee_shortage'));
-      expect(state.eventDecks['tradeWinds'], isEmpty);
-      expect(state.eventDiscards['tradeWinds'], equals(['tw_coffee_shortage']));
-      expect(state.eventDecks['villageGranary'], equals(['vg_equipment_repair']));
+      expect(state.lastEventCardId, equals('cp_coffee_shortage'));
+      expect(state.eventDecks['courierPost'], isEmpty);
+      expect(state.eventDiscards['courierPost'], equals(['cp_coffee_shortage']));
+      expect(
+        state.eventDecks['farmersGuild'],
+        equals(['fg_equipment_repair']),
+      );
     });
 
     test('farm upgrade and harvest bonus follow 8 color groups rather than 4 geographic regions',
@@ -142,10 +150,10 @@ void main() {
       );
 
       // Region 0 contains Color Group 0 (tiles 1, 3) AND Color Group 1 (tiles 6, 8, 9).
-      // Owning tiles 1 & 3 (plus depot 10 for storage) gives complete Group 0 without needing 6, 8, 9.
+      // Owning tiles 1 & 3 (plus depot 12 for storage) gives complete Group 0 without needing 6, 8, 9.
       final tiles = [
         for (final t in state.tiles)
-          if (t.index == 1 || t.index == 3 || t.index == 6 || t.index == 10)
+          if (t.index == 1 || t.index == 3 || t.index == 6 || t.index == 12)
             t.copyWith(ownerId: 'p1')
           else
             t,
@@ -178,8 +186,8 @@ void main() {
         seed: 31,
       );
 
-      final twWithoutPass = state.eventDecks['tradeWinds']!
-          .where((id) => id != 'tw_customs_pass')
+      final cpWithoutPass = state.eventDecks['courierPost']!
+          .where((id) => id != 'cp_customs_pass')
           .toList();
       final p1 = state.players[0].copyWith(
         getOutCards: 1,
@@ -189,19 +197,19 @@ void main() {
       state = state.copyWith(
         players: [p1, state.players[1]],
         eventDecks: {
-          'tradeWinds': twWithoutPass,
-          'villageGranary': state.eventDecks['villageGranary']!,
+          'courierPost': cpWithoutPass,
+          'farmersGuild': state.eventDecks['farmersGuild']!,
         },
         eventDiscards: const {
-          'tradeWinds': [],
-          'villageGranary': [],
+          'courierPost': [],
+          'farmersGuild': [],
         },
       );
 
       state = applyAction(state, const UseGetOutCard(), tunedConfig);
       expect(state.players[0].inCustomsHold, isFalse);
-      expect(state.eventDiscards['tradeWinds'], contains('tw_customs_pass'));
-      expect(state.eventDiscards['villageGranary'], isEmpty);
+      expect(state.eventDiscards['courierPost'], contains('cp_customs_pass'));
+      expect(state.eventDiscards['farmersGuild'], isEmpty);
     });
   });
 }

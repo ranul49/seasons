@@ -29,9 +29,10 @@ class BoardMiniMap extends StatelessWidget {
     final tiles = config.tiles;
     final currentTile = controller.currentPlayer.position;
 
+    final is40 = tiles.length == 40;
     final is42 = tiles.length == 42;
-    final cols = is42 ? 12 : 10;
-    final rows = is42 ? 11 : 10;
+    final cols = is42 ? 12 : (is40 ? 11 : 10);
+    final rows = (is42 || is40) ? 11 : 10;
     const cellSize = 74.0;
     final boardW = cols * cellSize;
     final boardH = rows * cellSize;
@@ -263,6 +264,9 @@ class BoardMiniMap extends StatelessWidget {
   }
 
   bool _isCorner(int index, int totalTiles) {
+    if (totalTiles == 40) {
+      return index == 0 || index == 10 || index == 20 || index == 30;
+    }
     if (totalTiles == 42) {
       return index == 0 || index == 11 || index == 21 || index == 32;
     }
@@ -270,16 +274,24 @@ class BoardMiniMap extends StatelessWidget {
     return i == 0 || i == 9 || i == 18 || i == 27;
   }
 
-  /// Maps 42 tiles clockwise around a 12x11 perimeter (corners 0, 11, 21, 32),
-  /// or falls back to a 10x10 perimeter for legacy 36-tile configs.
+  /// Maps 40 tiles clockwise around an 11x11 square perimeter (corners 0, 10, 20, 30),
+  /// 42 tiles around a 12x11 perimeter, or 36 tiles around a 10x10 perimeter.
   (int row, int col) _perimeterCoords(int index, int totalTiles) {
-    if (totalTiles == 42) {
-      if (index <= 11) return (0, index); // Top: left -> right (0..11)
-      if (index <= 20) return (index - 11, 11); // Right: top -> bottom (12..20)
-      if (index <= 32) {
-        return (10, 11 - (index - 21)); // Bottom: right -> left (21..32)
+    if (totalTiles == 40) {
+      if (index <= 10) return (0, index); // Top: left -> right (0..10)
+      if (index <= 19) return (index - 10, 10); // Right: top -> bottom (11..19)
+      if (index <= 30) {
+        return (10, 10 - (index - 20)); // Bottom: right -> left (20..30)
       }
-      return (10 - (index - 32), 0); // Left: bottom -> top (33..41)
+      return (10 - (index - 30), 0); // Left: bottom -> top (31..39)
+    }
+    if (totalTiles == 42) {
+      if (index <= 11) return (0, index);
+      if (index <= 20) return (index - 11, 11);
+      if (index <= 32) {
+        return (10, 11 - (index - 21));
+      }
+      return (10 - (index - 32), 0);
     }
     final i = index % 36;
     if (i < 9) return (0, i);
@@ -412,15 +424,17 @@ class _CardStackWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isTradeWinds = deckId == 'tradeWinds';
-    final icon = isTradeWinds ? Icons.air_rounded : Icons.inventory_2_rounded;
+    final isLeftStack = deckId == 'courierPost' || deckId == 'tradeWinds';
+    final icon = isLeftStack
+        ? Icons.local_post_office_rounded
+        : Icons.inventory_2_rounded;
     final tint =
-        isTradeWinds ? const Color(0xFF475569) : const Color(0xFF6D5A47);
+        isLeftStack ? const Color(0xFF475569) : const Color(0xFF6D5A47);
 
     return GestureDetector(
       onTap: onTap,
       child: Transform.rotate(
-        angle: isTradeWinds ? -0.05 : 0.05,
+        angle: isLeftStack ? -0.05 : 0.05,
         child: Stack(
           clipBehavior: Clip.none,
           children: [

@@ -116,11 +116,11 @@ void main() {
     final boardFinder = find.byType(BoardMiniMap);
     expect(boardFinder, findsOneWidget);
     expect(
-      find.descendant(of: boardFinder, matching: find.text('Trade Winds')),
+      find.descendant(of: boardFinder, matching: find.text('Courier Post')),
       findsWidgets,
     );
     expect(
-      find.descendant(of: boardFinder, matching: find.text('Village Granary')),
+      find.descendant(of: boardFinder, matching: find.text("Farmer's Guild")),
       findsWidgets,
     );
     expect(

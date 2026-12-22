@@ -183,6 +183,8 @@ class GameController extends ChangeNotifier {
 
   String deckDisplayName(String deckId) {
     return switch (deckId) {
+      'courierPost' => 'Courier Post',
+      'farmersGuild' => "Farmer's Guild",
       'tradeWinds' => 'Trade Winds',
       'villageGranary' => 'Village Granary',
       _ => 'Events',
