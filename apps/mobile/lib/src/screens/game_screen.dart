@@ -5,6 +5,7 @@ import '../game_controller.dart';
 import '../theme.dart';
 import '../widgets/board_track_view.dart';
 import '../widgets/mini_map.dart';
+import '../widgets/property_card.dart';
 import '../widgets/turn_modals.dart';
 import 'farm_screen.dart';
 import 'market_screen.dart';
@@ -197,6 +198,13 @@ class _GameScreenState extends State<GameScreen> {
                     'Unowned',
                 ].join(' • '),
               ),
+              trailing: inspectedDef.isOwnable
+                  ? OutlinedButton(
+                      onPressed: () =>
+                          showPropertyDeedDialog(context, ctrl, inspectedDef.index),
+                      child: const Text('Deed Card'),
+                    )
+                  : null,
             ),
           ),
         ),
@@ -490,6 +498,12 @@ class _ActionDock extends StatelessWidget {
               OutlinedButton(
                 onPressed: () => controller.dispatch(const DeclineBuy()),
                 child: const Text('Decline → Auction'),
+              ),
+              TextButton.icon(
+                onPressed: () =>
+                    showPropertyDeedDialog(context, controller, player.position),
+                icon: const Icon(Icons.badge_rounded, size: 18),
+                label: const Text('Deed Card'),
               ),
             ],
             if (state.phase == TurnPhase.postRoll) ...[

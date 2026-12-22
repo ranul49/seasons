@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import 'property_card.dart';
 
 class AuctionPanel extends StatelessWidget {
   final GameController controller;
@@ -41,6 +42,11 @@ class AuctionPanel extends StatelessWidget {
                       fontSize: 15,
                     ),
                   ),
+                ),
+                TextButton(
+                  onPressed: () => showPropertyDeedDialog(
+                      context, controller, auction.tileIndex),
+                  child: const Text('Deed Card'),
                 ),
               ],
             ),

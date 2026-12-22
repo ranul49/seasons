@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import '../widgets/property_card.dart';
 
 class FarmScreen extends StatelessWidget {
   final GameController controller;
@@ -198,6 +199,13 @@ class _OwnedTileCard extends StatelessWidget {
                       fontSize: 14.5,
                     ),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Deed Card',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.badge_rounded, size: 18),
+                  onPressed: () =>
+                      showPropertyDeedDialog(context, controller, def.index),
                 ),
                 if (def.type == TileType.farm && fullRegion)
                   Container(
