@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import '../widgets/animated_dice.dart';
 import '../widgets/board_track_view.dart';
 import '../widgets/cartoon_chrome.dart';
 import '../widgets/game_icons.dart';
@@ -152,19 +153,19 @@ class _GameScreenState extends State<GameScreen> {
     final inspectedIdx = _inspectedTile ?? ctrl.currentPlayer.position;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
             child: _PlayerStrip(controller: ctrl),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
+                constraints: const BoxConstraints(maxWidth: 520),
                 child: BoardMiniMap(
                   controller: ctrl,
                   selectedTileIndex: inspectedIdx,
@@ -174,9 +175,9 @@ class _GameScreenState extends State<GameScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: _ActionDock(
               controller: ctrl,
               onPlayAgain: () => Navigator.of(context).pop(),
@@ -185,10 +186,10 @@ class _GameScreenState extends State<GameScreen> {
           ),
           if (state.lastDisasterCardId != null || state.lastEventCardId != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
               child: _LatestCardReveal(controller: ctrl),
             ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           BoardTrackView(
             controller: ctrl,
             selectedTileIndex: inspectedIdx,
@@ -327,7 +328,7 @@ class _SeasonBanner extends StatelessWidget {
         state.players.fold<int>(0, (sum, p) => sum + p.money);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: sColor.withValues(alpha: 0.14),
         border: Border(bottom: BorderSide(color: sColor.withValues(alpha: 0.35))),
@@ -677,6 +678,33 @@ class _ActionDock extends StatelessWidget {
                 ),
               ],
             ),
+          if (state.lastRoll != null &&
+              (state.phase == TurnPhase.awaitingBuyDecision ||
+                  state.phase == TurnPhase.postRoll)) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                AnimatedDicePair(
+                  die1: state.lastRoll!.die1,
+                  die2: state.lastRoll!.die2,
+                  rollTick: controller.rollAnimationTick,
+                  dieSize: 26,
+                  showOutcomeBadge: true,
+                ),
+                const Spacer(),
+                Text(
+                  'At ${landedDef.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.mutedText,
+                  ),
+                ),
+              ],
+            ),
+          ],
           if ((state.phase == TurnPhase.awaitingRoll && player.inCustomsHold) ||
               state.phase == TurnPhase.awaitingBuyDecision ||
               (state.phase == TurnPhase.postRoll &&

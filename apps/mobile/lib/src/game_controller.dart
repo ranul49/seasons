@@ -51,6 +51,7 @@ class GameController extends ChangeNotifier {
   final List<String> _log = [];
   Timer? _botTimer;
   bool _disposed = false;
+  int _rollAnimationTick = 0;
 
   GameController({
     required this.config,
@@ -108,6 +109,7 @@ class GameController extends ChangeNotifier {
   GameState get state => _state;
   String? get lastError => _lastError;
   List<String> get log => List.unmodifiable(_log);
+  int get rollAnimationTick => _rollAnimationTick;
 
   String get actingPlayerId {
     if (_state.phase == TurnPhase.auction && _state.auction != null) {
@@ -252,10 +254,17 @@ class GameController extends ChangeNotifier {
       final actor = playerById(actingPlayerId);
 
       _state = applyAction(_state, action, config);
+      if (action is RollDice) {
+        _rollAnimationTick++;
+      }
       _lastError = null;
       _recordLog(actor.name, action, prevSeason, prevEvent, prevDisaster);
       notifyListeners();
-      _scheduleBotStepIfNeeded();
+      _scheduleBotStepIfNeeded(
+        delay: action is RollDice
+            ? const Duration(milliseconds: 680)
+            : const Duration(milliseconds: 220),
+      );
       return true;
     } on RuleViolationException catch (e) {
       _lastError = e.message;
@@ -276,10 +285,12 @@ class GameController extends ChangeNotifier {
     _scheduleBotStepIfNeeded();
   }
 
-  void _scheduleBotStepIfNeeded() {
+  void _scheduleBotStepIfNeeded({
+    Duration delay = const Duration(milliseconds: 220),
+  }) {
     _botTimer?.cancel();
     if (_disposed || !isCurrentActorBot) return;
-    _botTimer = Timer(const Duration(milliseconds: 220), () {
+    _botTimer = Timer(delay, () {
       if (!_disposed && isCurrentActorBot) {
         stepBotOnce();
       }

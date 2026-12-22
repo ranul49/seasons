@@ -25,12 +25,25 @@ void main() {
 
     expect(find.text('Roll 2d6'), findsOneWidget);
     expect(find.text('Planting • Year 1'), findsOneWidget);
+    expect(find.text('FARM-TO-MARKET SUPPLY LOOP'), findsOneWidget);
+    expect(find.text('Buy & Plant'), findsOneWidget);
+    expect(find.text('Sell at Stalls'), findsOneWidget);
 
-    // Roll 2d6 for Player 1
+    // Roll 2d6 for Player 1 (triggers 700ms AnimatedDicePair tumble animation)
     await tester.ensureVisible(find.text('Roll 2d6'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Roll 2d6'));
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            ((w.data?.startsWith('Total ') ?? false) ||
+                (w.data?.contains('DOUBLES!') ?? false)),
+      ),
+      findsWidgets,
+    );
 
     // Switch to My Farm tab and Market tab
     await tester.tap(find.text('My Farm'));
