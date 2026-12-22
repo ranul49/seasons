@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import 'game_icons.dart';
 
 /// Full tabletop perimeter board displaying every tile's name directly inside
 /// its space, 8 color groups exclusively on farm tiles, neutral slate on
@@ -223,8 +224,9 @@ class BoardMiniMap extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             if (!def.isOwnable || isCorner)
-                              Icon(
-                                tileIcon(def.type),
+                              GameTileIcon(
+                                type: def.type,
+                                deckId: def.deckId,
                                 size: isCorner ? 16 : 13,
                                 color: AppColors.soilDark.withValues(alpha: 0.85),
                               ),
@@ -468,7 +470,6 @@ class _DieFace extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: AppColors.soilDark, width: 1.5),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.1),
@@ -477,13 +478,10 @@ class _DieFace extends StatelessWidget {
           ),
         ],
       ),
-      child: Text(
-        '$value',
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w900,
-          color: AppColors.soilDark,
-        ),
+      child: DiceVectorIcon(
+        value: value,
+        size: 26,
+        color: AppColors.soilDark,
       ),
     );
   }
@@ -505,9 +503,6 @@ class _CardStackWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLeftStack = deckId == 'courierPost' || deckId == 'tradeWinds';
-    final icon = isLeftStack
-        ? Icons.local_post_office_rounded
-        : Icons.inventory_2_rounded;
     final tint =
         isLeftStack ? const Color(0xFF475569) : const Color(0xFF6D5A47);
 
@@ -569,7 +564,11 @@ class _CardStackWidget extends StatelessWidget {
                       color: tint.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(icon, size: 28, color: tint),
+                    child: CardStackIcon(
+                      deckId: deckId,
+                      size: 28,
+                      color: tint,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(

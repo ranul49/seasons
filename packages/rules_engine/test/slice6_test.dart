@@ -211,5 +211,118 @@ void main() {
       expect(state.eventDiscards['courierPost'], contains('cp_customs_pass'));
       expect(state.eventDiscards['farmersGuild'], isEmpty);
     });
+
+    test('Monopoly pricing, per-group house costs, farm rent ladder, and exponential route tolls',
+        () {
+      var state = createInitialState(
+        config: tunedConfig,
+        players: const [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+        seed: 55,
+      );
+
+      // Starting cash $1500, Start payout $200, Royal Valley $400.
+      expect(state.players[0].money, equals(1500));
+      expect(tunedConfig.rules.startPayout, equals(200));
+      expect(tunedConfig.tiles[39].price, equals(400));
+
+      // Per-group house costs: $50 on Group 0 (tile 1), $200 on Group 7 (tile 39).
+      expect(tunedConfig.upgradeCostFor(1, UpgradeType.soil), equals(50));
+      expect(tunedConfig.upgradeCostFor(39, UpgradeType.greenhouse), equals(200));
+
+      // Partial ownership of Group 7 (tile 39 only): base rent $50.
+      state = state.copyWith(
+        tiles: [
+          for (final t in state.tiles)
+            if (t.index == 39) t.copyWith(ownerId: 'p2') else t,
+        ],
+      );
+      expect(
+        calculateTileToll(state, tunedConfig, tunedConfig.tiles[39], 'p2'),
+        equals(50),
+      );
+
+      // Full Group 7 (tiles 37 & 39): unupgraded rent doubles to $100.
+      state = state.copyWith(
+        tiles: [
+          for (final t in state.tiles)
+            if (t.index == 37 || t.index == 39) t.copyWith(ownerId: 'p2') else t,
+        ],
+      );
+      expect(
+        calculateTileToll(state, tunedConfig, tunedConfig.tiles[39], 'p2'),
+        equals(100),
+      );
+
+      // With Soil, Irrigation, and 1..4 Greenhouses, rent climbs to $1700.
+      state = state.copyWith(
+        tiles: [
+          for (final t in state.tiles)
+            if (t.index == 39)
+              t.copyWith(
+                ownerId: 'p2',
+                upgrades: {
+                  UpgradeType.soil,
+                  UpgradeType.irrigation,
+                  UpgradeType.greenhouse,
+                },
+                greenhouseCount: 4,
+              )
+            else
+              t,
+        ],
+      );
+      expect(
+        calculateTileToll(state, tunedConfig, tunedConfig.tiles[39], 'p2'),
+        equals(1700),
+      );
+
+      // Landing on tile 1 (baseRent $2) with p2 owning only tile 1 deducts $2.
+      final landingState = createInitialState(
+        config: tunedConfig,
+        players: const [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+        seed: 77,
+      ).copyWith(
+        tiles: [
+          for (final t in state.tiles)
+            if (t.index == 1)
+              t.copyWith(ownerId: 'p2')
+            else if (t.index == 5 || t.index == 15 || t.index == 25)
+              t.copyWith(ownerId: 'p2')
+            else
+              t.copyWith(ownerId: null, upgrades: const {}, greenhouseCount: 0),
+        ],
+      );
+      // 3 routes owned -> $25 * 2^(3-1) = $100.
+      expect(
+        calculateTileToll(
+          landingState,
+          tunedConfig,
+          tunedConfig.tiles[5],
+          'p2',
+        ),
+        equals(100),
+      );
+
+      // Roll 1+1=2? From pos 0, let's roll 1+2=3? Wait: tile 1 requires steps=1 (impossible with 2d6).
+      // From pos 39, rolling 1+1=2 lands on tile 1 (passes Start +$200, pays $2 rent to p2).
+      final p1At39 = landingState.players[0].copyWith(position: 39);
+      final c = _findCounterForRoll(
+        landingState.seed,
+        landingState.rngCounter,
+        1,
+        1,
+      );
+      final afterRoll = applyAction(
+        landingState.copyWith(
+          players: [p1At39, landingState.players[1]],
+          rngCounter: c,
+        ),
+        const RollDice(),
+        tunedConfig,
+      );
+      expect(afterRoll.players[0].position, equals(1));
+      expect(afterRoll.players[0].money, equals(1500 + 200 - 2));
+      expect(afterRoll.players[1].money, equals(1500 + 2));
+    });
   });
 }

@@ -1,14 +1,14 @@
 {
-  "_note": "TUNED CROPS (validated via simulator). Balances fast perishables, staples, and slow cash crops.",
+  "_note": "TUNED CROPS (Monopoly $1500 economy scale). Balances fast perishables, staples, and slow cash crops.",
   "crops": [
-    { "id": "wheat",     "name": "Wheat",     "type": "staple",     "growSeasons": 2, "shelfLifeSeasons": 8, "basePrice": 8,  "volatility": 1, "sellImpact": 1, "plantCost": 2 },
-    { "id": "corn",      "name": "Corn",      "type": "staple",     "growSeasons": 1, "shelfLifeSeasons": 4, "basePrice": 7,  "volatility": 1, "sellImpact": 1, "plantCost": 2 },
-    { "id": "rice",      "name": "Rice",      "type": "staple",     "growSeasons": 3, "shelfLifeSeasons": 10,"basePrice": 11, "volatility": 1, "sellImpact": 1, "plantCost": 3 },
-    { "id": "soybeans",  "name": "Soybeans",  "type": "staple",     "growSeasons": 2, "shelfLifeSeasons": 4, "basePrice": 10, "volatility": 2, "sellImpact": 1, "plantCost": 3 },
-    { "id": "cotton",    "name": "Cotton",    "type": "cashCrop",   "growSeasons": 3, "shelfLifeSeasons": 8, "basePrice": 14, "volatility": 2, "sellImpact": 2, "plantCost": 5 },
-    { "id": "sugarcane", "name": "Sugarcane", "type": "cashCrop",   "growSeasons": 4, "shelfLifeSeasons": 3, "basePrice": 18, "volatility": 2, "sellImpact": 2, "plantCost": 6 },
-    { "id": "coffee",    "name": "Coffee",    "type": "cashCrop",   "growSeasons": 4, "shelfLifeSeasons": 8, "basePrice": 20, "volatility": 3, "sellImpact": 3, "plantCost": 9 },
-    { "id": "tomatoes",  "name": "Tomatoes",  "type": "perishable", "growSeasons": 1, "shelfLifeSeasons": 1, "basePrice": 14, "volatility": 3, "sellImpact": 2, "plantCost": 3 },
-    { "id": "potatoes",  "name": "Potatoes",  "type": "perishable", "growSeasons": 2, "shelfLifeSeasons": 3, "basePrice": 10, "volatility": 1, "sellImpact": 1, "plantCost": 2 }
+    { "id": "wheat",     "name": "Wheat",     "type": "staple",     "growSeasons": 2, "shelfLifeSeasons": 8,  "basePrice": 24, "volatility": 2, "sellImpact": 3, "plantCost": 6 },
+    { "id": "corn",      "name": "Corn",      "type": "staple",     "growSeasons": 1, "shelfLifeSeasons": 4,  "basePrice": 21, "volatility": 2, "sellImpact": 3, "plantCost": 6 },
+    { "id": "rice",      "name": "Rice",      "type": "staple",     "growSeasons": 3, "shelfLifeSeasons": 10, "basePrice": 33, "volatility": 2, "sellImpact": 3, "plantCost": 9 },
+    { "id": "soybeans",  "name": "Soybeans",  "type": "staple",     "growSeasons": 2, "shelfLifeSeasons": 4,  "basePrice": 30, "volatility": 4, "sellImpact": 3, "plantCost": 9 },
+    { "id": "cotton",    "name": "Cotton",    "type": "cashCrop",   "growSeasons": 3, "shelfLifeSeasons": 8,  "basePrice": 42, "volatility": 4, "sellImpact": 6, "plantCost": 15 },
+    { "id": "sugarcane", "name": "Sugarcane", "type": "cashCrop",   "growSeasons": 4, "shelfLifeSeasons": 3,  "basePrice": 54, "volatility": 4, "sellImpact": 6, "plantCost": 18 },
+    { "id": "coffee",    "name": "Coffee",    "type": "cashCrop",   "growSeasons": 4, "shelfLifeSeasons": 8,  "basePrice": 60, "volatility": 6, "sellImpact": 9, "plantCost": 27 },
+    { "id": "tomatoes",  "name": "Tomatoes",  "type": "perishable", "growSeasons": 1, "shelfLifeSeasons": 1,  "basePrice": 42, "volatility": 6, "sellImpact": 6, "plantCost": 9 },
+    { "id": "potatoes",  "name": "Potatoes",  "type": "perishable", "growSeasons": 2, "shelfLifeSeasons": 3,  "basePrice": 30, "volatility": 2, "sellImpact": 3, "plantCost": 6 }
   ]
 }

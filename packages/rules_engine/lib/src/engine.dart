@@ -375,7 +375,7 @@ GameState _resolveLanding(
       tileState.ownerId != playerId &&
       !tileState.isMortgaged) {
     final ownerId = tileState.ownerId!;
-    final toll = _calculateTileToll(state, config, landedDef, ownerId);
+    final toll = calculateTileToll(state, config, landedDef, ownerId);
     if (toll > 0) {
       if (player.money < toll) {
         return state.copyWith(
@@ -1269,7 +1269,7 @@ GameState _handleBuyUpgrade(
     }
   }
 
-  final cost = config.rules.upgradeCosts[upgrade]!;
+  final cost = config.upgradeCostFor(tileIndex, upgrade);
   if (player.money < cost) {
     throw RuleViolationException(
       'Insufficient funds for ${upgrade.name} ($cost required, ${player.money} available).',
@@ -1328,7 +1328,7 @@ GameState _handleSellUpgrade(
     }
   }
 
-  final refund = config.rules.upgradeCosts[upgrade]! ~/ 2;
+  final refund = config.upgradeCostFor(tileIndex, upgrade) ~/ 2;
   final updatedPlayer = player.copyWith(money: player.money + refund);
   final nextGreenhouses = upgrade == UpgradeType.greenhouse
       ? currentGreenhouses - 1
@@ -2071,19 +2071,53 @@ int _calculateLevy(GameState state, GameConfig config, String playerId) {
       upgrades * config.rules.levyPerUpgrade;
 }
 
-int _calculateTileToll(
+/// Computes the landing toll / rent owed when a non-owner lands on an
+/// unmortgaged ownable tile.
+int calculateTileToll(
   GameState state,
   GameConfig config,
   TileDef tileDef,
   String ownerId,
 ) {
-  return switch (tileDef.type) {
-    TileType.farm => 0,
-    TileType.depot || TileType.marketStall => tileDef.fee ?? 0,
-    TileType.route => (tileDef.fee ?? 0) *
-        _countOwnedUnmortgagedTiles(state, config, ownerId, TileType.route),
-    _ => 0,
-  };
+  switch (tileDef.type) {
+    case TileType.farm:
+      final schedule = config.farmRentSchedule(tileDef.index);
+      if (schedule == null) return 0;
+      final tileState = state.tiles[tileDef.index];
+      final hasFullSet = _hasActiveRegionBonus(
+        state,
+        config,
+        ownerId,
+        tileDef.effectiveColorGroup,
+      );
+      if (!hasFullSet) return schedule.base;
+      final gh = _effectiveGreenhouses(tileState);
+      if (gh > 0 && schedule.greenhouses.isNotEmpty) {
+        return schedule
+            .greenhouses[(gh - 1).clamp(0, schedule.greenhouses.length - 1)];
+      }
+      if (tileState.upgrades.contains(UpgradeType.irrigation)) {
+        return schedule.irrigation;
+      }
+      if (tileState.upgrades.contains(UpgradeType.soil)) {
+        return schedule.soil;
+      }
+      return schedule.fullSet;
+    case TileType.depot:
+    case TileType.marketStall:
+      return tileDef.fee ?? 0;
+    case TileType.route:
+      final owned =
+          _countOwnedUnmortgagedTiles(state, config, ownerId, TileType.route);
+      if (owned <= 0) return 0;
+      final baseFee = tileDef.fee ?? 0;
+      if (config.rules.exponentialRouteTolls) {
+        return baseFee * (1 << (owned - 1));
+      }
+      return baseFee * owned;
+    default:
+      return 0;
+  }
 }
 
 int _countOwnedUnmortgagedTiles(

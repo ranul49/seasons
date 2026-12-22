@@ -150,6 +150,17 @@ void main() {
     expect(
       find.descendant(
         of: deedFinder,
+        matching: find.text('Site Rent (Unowned Set)'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: deedFinder, matching: find.text('\$2')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: deedFinder,
         matching: find.text('With Full Color Set + Soil'),
       ),
       findsOneWidget,
@@ -170,7 +181,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
 
-    // Verify Route PropertyDeedCard (Tile 5: Timber Road, fee 18 -> 1..4 routes: $18..$72)
+    // Verify Route PropertyDeedCard (Tile 5: Timber Road, exponential 1..4 routes: $25..$200)
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -183,9 +194,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('If 1 Route Owned'), findsOneWidget);
-    expect(find.text('\$18 toll'), findsOneWidget);
+    expect(find.text('\$25 toll'), findsOneWidget);
     expect(find.text('If 4 Routes Owned'), findsOneWidget);
-    expect(find.text('\$72 toll'), findsOneWidget);
+    expect(find.text('\$200 toll'), findsOneWidget);
+
+    // Verify top-tier Monopoly Deed Card (Tile 39: Royal Valley, $400 price, $200 house cost, $1,700 max rent)
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: PropertyDeedCard(controller: controller, tileIndex: 39),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('\$400'), findsOneWidget);
+    expect(find.text('\$50'), findsOneWidget);
+    expect(find.textContaining('\$200 (sell +\$100)'), findsWidgets);
+    expect(find.textContaining('\$1700 rent'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();

@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import 'game_icons.dart';
 
 /// Mobile-first scrollable track view displaying previous, current, and upcoming
 /// tiles as illustrated cards around the active player's position.
@@ -233,8 +234,12 @@ class _TileTrackCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(tileIcon(def.type),
-                            size: 20, color: accent ?? AppColors.soilDark),
+                        GameTileIcon(
+                          type: def.type,
+                          deckId: def.deckId,
+                          size: 20,
+                          color: accent ?? AppColors.soilDark,
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(

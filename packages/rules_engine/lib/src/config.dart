@@ -68,11 +68,13 @@ class ColorGroupDef {
   final int id;
   final String name;
   final String colorHex;
+  final int? houseCost;
 
   const ColorGroupDef({
     required this.id,
     required this.name,
     required this.colorHex,
+    this.houseCost,
   });
 
   factory ColorGroupDef.fromJson(Map<String, dynamic> j) {
@@ -80,6 +82,7 @@ class ColorGroupDef {
       id: _reqInt(j, 'id'),
       name: _reqString(j, 'name'),
       colorHex: _reqString(j, 'colorHex'),
+      houseCost: _optInt(j, 'houseCost'),
     );
   }
 }
@@ -94,6 +97,9 @@ class TileDef {
   final String? deckId;
   final int? price;
   final int? fee;
+  final int? baseRent;
+  final List<int> houseRents;
+  final int? houseCost;
 
   const TileDef({
     required this.index,
@@ -104,6 +110,9 @@ class TileDef {
     this.deckId,
     this.price,
     this.fee,
+    this.baseRent,
+    this.houseRents = const [],
+    this.houseCost,
   });
 
   bool get isOwnable =>
@@ -129,6 +138,9 @@ class TileDef {
       deckId: _optString(j, 'deck'),
       price: _optInt(j, 'price'),
       fee: _optInt(j, 'fee'),
+      baseRent: _optInt(j, 'baseRent'),
+      houseRents: _optIntList(j, 'houseRents'),
+      houseCost: _optInt(j, 'houseCost'),
     );
   }
 }
@@ -240,6 +252,7 @@ class RuleSettings {
   final int greenhouseHarvestBonusBatches;
   final int greenhouseHarvestCashBonus;
   final int maxEventChainDepth;
+  final bool exponentialRouteTolls;
 
   const RuleSettings({
     this.startingMoney = 500,
@@ -270,6 +283,7 @@ class RuleSettings {
     this.greenhouseHarvestBonusBatches = 1,
     this.greenhouseHarvestCashBonus = 0,
     this.maxEventChainDepth = 2,
+    this.exponentialRouteTolls = false,
   });
 
   factory RuleSettings.fromJson(Map<String, dynamic> j) {
@@ -334,6 +348,8 @@ class RuleSettings {
       greenhouseHarvestCashBonus:
           _optInt(j, 'greenhouseHarvestCashBonus') ?? 0,
       maxEventChainDepth: _optInt(j, 'maxEventChainDepth') ?? 2,
+      exponentialRouteTolls:
+          (j['exponentialRouteTolls'] as bool?) ?? false,
     );
   }
 }
@@ -368,6 +384,49 @@ class GameConfig {
       if (g.id == id) return g;
     }
     return null;
+  }
+
+  /// Returns the build cost of [upgrade] on [tileIndex], preferring tile-level
+  /// [TileDef.houseCost], then color-group [ColorGroupDef.houseCost], and
+  /// falling back to [RuleSettings.upgradeCosts].
+  int upgradeCostFor(int tileIndex, UpgradeType upgrade) {
+    final tile = tiles[tileIndex];
+    final group = colorGroupById(tile.effectiveColorGroup);
+    final custom = tile.houseCost ?? group?.houseCost;
+    if (custom != null) return custom;
+    return rules.upgradeCosts[upgrade]!;
+  }
+
+  /// Returns the landing rent schedule for a farm tile, or `null` when the tile
+  /// has no configured [TileDef.baseRent].
+  ({
+    int base,
+    int fullSet,
+    int soil,
+    int irrigation,
+    List<int> greenhouses,
+  })? farmRentSchedule(int tileIndex) {
+    final tile = tiles[tileIndex];
+    final base = tile.baseRent;
+    if (tile.type != TileType.farm || base == null || base <= 0) {
+      return null;
+    }
+    final fullSet = base * 2;
+    final h1 = tile.houseRents.isNotEmpty ? tile.houseRents[0] : fullSet * 3;
+    final h2 = tile.houseRents.length > 1 ? tile.houseRents[1] : h1 * 3;
+    final h3 = tile.houseRents.length > 2 ? tile.houseRents[2] : h2 * 2;
+    final h4 =
+        tile.houseRents.length > 3 ? tile.houseRents[3] : (h3 * 5) ~/ 4;
+    final gap = h1 - fullSet;
+    final soil = gap > 0 ? fullSet + gap ~/ 3 : fullSet;
+    final irrigation = gap > 0 ? fullSet + (gap * 2) ~/ 3 : fullSet;
+    return (
+      base: base,
+      fullSet: fullSet,
+      soil: soil,
+      irrigation: irrigation,
+      greenhouses: [h1, h2, h3, h4],
+    );
   }
 
   factory GameConfig.fromJson({

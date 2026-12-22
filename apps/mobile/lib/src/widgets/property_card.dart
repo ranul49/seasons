@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import 'game_icons.dart';
 
 /// Shows a Monopoly-style Property Deed Card dialog for any purchasable tile
 /// (`farm`, `depot`, `marketStall`, `route`), displaying price, upgrade/house
@@ -79,7 +80,12 @@ class PropertyDeedCard extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(tileIcon(def.type), color: Colors.white, size: 26),
+                  GameTileIcon(
+                    type: def.type,
+                    deckId: def.deckId,
+                    color: Colors.white,
+                    size: 26,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -144,9 +150,9 @@ class PropertyDeedCard extends StatelessWidget {
                   _sectionTitle('Return & Toll Schedule'),
                   const SizedBox(height: 6),
                   if (def.type == TileType.farm)
-                    _buildFarmReturns(rules, tileState)
+                    _buildFarmReturns(config, def, rules, tileState)
                   else if (def.type == TileType.route)
-                    _buildRouteReturns(def)
+                    _buildRouteReturns(def, rules)
                   else if (def.type == TileType.depot)
                     _buildDepotReturns(def, rules)
                   else if (def.type == TileType.marketStall)
@@ -159,15 +165,15 @@ class PropertyDeedCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     _cardRow(
                       'Soil (+1 batch)',
-                      '\$${rules.upgradeCosts[UpgradeType.soil]!} (sell +\$${rules.upgradeCosts[UpgradeType.soil]! ~/ 2})',
+                      '\$${config.upgradeCostFor(def.index, UpgradeType.soil)} (sell +\$${config.upgradeCostFor(def.index, UpgradeType.soil) ~/ 2})',
                     ),
                     _cardRow(
                       'Irrigation (-1 disaster)',
-                      '\$${rules.upgradeCosts[UpgradeType.irrigation]!} (sell +\$${rules.upgradeCosts[UpgradeType.irrigation]! ~/ 2})',
+                      '\$${config.upgradeCostFor(def.index, UpgradeType.irrigation)} (sell +\$${config.upgradeCostFor(def.index, UpgradeType.irrigation) ~/ 2})',
                     ),
                     _cardRow(
                       'Greenhouse (max ${rules.maxGreenhousesPerFarm})',
-                      '\$${rules.upgradeCosts[UpgradeType.greenhouse]!} (sell +\$${rules.upgradeCosts[UpgradeType.greenhouse]! ~/ 2})',
+                      '\$${config.upgradeCostFor(def.index, UpgradeType.greenhouse)} (sell +\$${config.upgradeCostFor(def.index, UpgradeType.greenhouse) ~/ 2})',
                     ),
                   ],
 
@@ -190,7 +196,13 @@ class PropertyDeedCard extends StatelessWidget {
     );
   }
 
-  Widget _buildFarmReturns(RuleSettings rules, TileState tileState) {
+  Widget _buildFarmReturns(
+    GameConfig config,
+    TileDef def,
+    RuleSettings rules,
+    TileState tileState,
+  ) {
+    final schedule = config.farmRentSchedule(def.index);
     final ghBatches = rules.greenhouseHarvestBonusBatches;
     final ghCash = rules.greenhouseHarvestCashBonus;
     String houseLine(int count) {
@@ -199,7 +211,11 @@ class PropertyDeedCard extends StatelessWidget {
       final cash = count * ghCash;
       final pct = (count * rules.greenhouseMitigationPercent).clamp(0, 100);
       final cashStr = cash > 0 ? ' + \$$cash' : '';
-      return '$batches batches$cashStr • -$pct% dmg';
+      final rentStr =
+          (schedule != null && count - 1 < schedule.greenhouses.length)
+              ? '\$${schedule.greenhouses[count - 1]} rent • '
+              : '';
+      return '$rentStr$batches batches$cashStr • -$pct% dmg';
     }
 
     return Container(
@@ -210,11 +226,30 @@ class PropertyDeedCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _cardRow('Landing Toll (Others)', '\$0 (no toll)'),
+          _cardRow(
+            'Site Rent (Unowned Set)',
+            schedule != null ? '\$${schedule.base}' : '\$0 (no toll)',
+          ),
+          _cardRow(
+            'Full Color Set Owned',
+            schedule != null ? '\$${schedule.fullSet} (2x) • 2 batches' : '2 batches',
+          ),
+          _cardRow(
+            'With Full Color Set + Soil',
+            schedule != null ? '\$${schedule.soil} rent • 3 batches' : '3 batches',
+            highlight: tileState.upgrades.contains(UpgradeType.soil) &&
+                !tileState.upgrades.contains(UpgradeType.irrigation) &&
+                tileState.greenhouseCount == 0,
+          ),
+          _cardRow(
+            'With Irrigation (-1 disaster)',
+            schedule != null
+                ? '\$${schedule.irrigation} rent • -1 dmg'
+                : '-1 disaster level',
+            highlight: tileState.upgrades.contains(UpgradeType.irrigation) &&
+                tileState.greenhouseCount == 0,
+          ),
           const Divider(height: 12),
-          _cardRow('Base Harvest', '1 batch'),
-          _cardRow('With Full Color Set Owned', '2 batches'),
-          _cardRow('With Full Color Set + Soil', '3 batches'),
           for (var h = 1; h <= rules.maxGreenhousesPerFarm; h++)
             _cardRow(
               'With $h ${h == 1 ? 'Greenhouse' : 'Greenhouses'}',
@@ -226,7 +261,7 @@ class PropertyDeedCard extends StatelessWidget {
     );
   }
 
-  Widget _buildRouteReturns(TileDef def) {
+  Widget _buildRouteReturns(TileDef def, RuleSettings rules) {
     final baseFee = def.fee ?? 0;
     return Container(
       padding: const EdgeInsets.all(10),
@@ -239,7 +274,7 @@ class PropertyDeedCard extends StatelessWidget {
           for (var n = 1; n <= 4; n++)
             _cardRow(
               'If $n ${n == 1 ? 'Route' : 'Routes'} Owned',
-              '\$${baseFee * n} toll',
+              '\$${rules.exponentialRouteTolls ? baseFee * (1 << (n - 1)) : baseFee * n} toll',
             ),
         ],
       ),

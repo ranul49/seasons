@@ -6,6 +6,7 @@ import 'package:simulator/simulator.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import '../widgets/game_icons.dart';
 import 'game_screen.dart';
 
 class LobbyScreen extends StatefulWidget {
@@ -105,8 +106,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
                             color: Colors.white.withValues(alpha: 0.16),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(
-                            Icons.agriculture_rounded,
+                          child: const GameTileIcon(
+                            type: TileType.farm,
                             color: Colors.white,
                             size: 26,
                           ),

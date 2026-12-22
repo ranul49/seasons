@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import '../widgets/game_icons.dart';
 
 class MarketScreen extends StatefulWidget {
   final GameController controller;
@@ -48,8 +49,11 @@ class _MarketScreenState extends State<MarketScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.storefront_rounded,
-                        color: AppColors.harvestGold),
+                    const GameTileIcon(
+                      type: TileType.marketStall,
+                      color: AppColors.harvestGold,
+                      size: 24,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(

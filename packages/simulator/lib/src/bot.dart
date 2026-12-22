@@ -224,7 +224,7 @@ class HeuristicBot {
               ? t.greenhouseCount < config.rules.maxGreenhousesPerFarm
               : !t.upgrades.contains(tier);
           if (canBuild) {
-            final cost = config.rules.upgradeCosts[tier]!;
+            final cost = config.upgradeCostFor(t.index, tier);
             if (player.money >= cost + 120) {
               return BuyUpgrade(t.index, tier);
             }

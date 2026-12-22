@@ -1,0 +1,485 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:rules_engine/rules_engine.dart';
+
+/// Custom vector icon matching the Figma "Seasons" icon family for board tiles.
+class GameTileIcon extends StatelessWidget {
+  final TileType type;
+  final double size;
+  final Color color;
+  final String? deckId;
+
+  const GameTileIcon({
+    super.key,
+    required this.type,
+    this.size = 20,
+    required this.color,
+    this.deckId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _GameTileIconPainter(
+        type: type,
+        color: color,
+        deckId: deckId,
+      ),
+    );
+  }
+}
+
+/// Custom vector icon for the two Monopoly-style center card stacks.
+class CardStackIcon extends StatelessWidget {
+  final String deckId;
+  final double size;
+  final Color color;
+
+  const CardStackIcon({
+    super.key,
+    required this.deckId,
+    this.size = 28,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isGuild = deckId == 'farmersGuild' || deckId == 'landGrant';
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _CardStackPainter(isGuild: isGuild, color: color),
+    );
+  }
+}
+
+/// Custom vector icon for the 3-tier farm upgrade ladder (Soil, Irrigation, Greenhouse).
+class UpgradeTierIcon extends StatelessWidget {
+  final UpgradeType tier;
+  final double size;
+  final Color color;
+
+  const UpgradeTierIcon({
+    super.key,
+    required this.tier,
+    this.size = 18,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _UpgradeTierPainter(tier: tier, color: color),
+    );
+  }
+}
+
+/// Custom vector icon for the dice button and live rolled die faces.
+class DiceVectorIcon extends StatelessWidget {
+  final int? value;
+  final double size;
+  final Color color;
+
+  const DiceVectorIcon({
+    super.key,
+    this.value,
+    this.size = 20,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _DiceVectorPainter(value: value ?? 5, color: color),
+    );
+  }
+}
+
+class _GameTileIconPainter extends CustomPainter {
+  final TileType type;
+  final Color color;
+  final String? deckId;
+
+  const _GameTileIconPainter({
+    required this.type,
+    required this.color,
+    this.deckId,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24.0;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.9 * s
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    switch (type) {
+      case TileType.farm:
+        // farm_barn: barn gable roof + body + hayloft X
+        final outer = Path()
+          ..moveTo(3 * s, 10.5 * s)
+          ..lineTo(7 * s, 5.5 * s)
+          ..lineTo(12 * s, 3.5 * s)
+          ..lineTo(17 * s, 5.5 * s)
+          ..lineTo(21 * s, 10.5 * s)
+          ..lineTo(21 * s, 20 * s)
+          ..lineTo(3 * s, 20 * s)
+          ..close();
+        canvas.drawPath(outer, stroke);
+        final door = Rect.fromLTWH(8.5 * s, 12.5 * s, 7 * s, 7.5 * s);
+        canvas.drawRect(door, stroke);
+        canvas.drawLine(Offset(8.5 * s, 12.5 * s), Offset(15.5 * s, 20 * s), stroke);
+        canvas.drawLine(Offset(15.5 * s, 12.5 * s), Offset(8.5 * s, 20 * s), stroke);
+        canvas.drawRect(Rect.fromLTWH(10.5 * s, 7.5 * s, 3 * s, 2.5 * s), stroke);
+        break;
+
+      case TileType.marketStall:
+        // market_stall: awning scallops + counter
+        final awning = Path()
+          ..moveTo(3.5 * s, 9 * s)
+          ..lineTo(5 * s, 4.5 * s)
+          ..lineTo(19 * s, 4.5 * s)
+          ..lineTo(20.5 * s, 9 * s)
+          ..close();
+        canvas.drawPath(awning, stroke);
+        final scallop = Path()
+          ..moveTo(3.5 * s, 9 * s)
+          ..arcToPoint(Offset(9 * s, 9 * s), radius: Radius.circular(2.75 * s), clockwise: false)
+          ..arcToPoint(Offset(14.5 * s, 9 * s), radius: Radius.circular(2.75 * s), clockwise: false)
+          ..arcToPoint(Offset(20.5 * s, 9 * s), radius: Radius.circular(3 * s), clockwise: false);
+        canvas.drawPath(scallop, stroke);
+        canvas.drawLine(Offset(5 * s, 11 * s), Offset(5 * s, 19.5 * s), stroke);
+        canvas.drawLine(Offset(19 * s, 11 * s), Offset(19 * s, 19.5 * s), stroke);
+        canvas.drawLine(Offset(3.5 * s, 19.5 * s), Offset(20.5 * s, 19.5 * s), stroke);
+        canvas.drawRect(Rect.fromLTWH(7.5 * s, 13.5 * s, 9 * s, 6 * s), stroke);
+        break;
+
+      case TileType.depot:
+        // grain_silo: domed cylinder + horizontal rings + door
+        final silo = Path()
+          ..moveTo(6.5 * s, 9.5 * s)
+          ..arcToPoint(Offset(17.5 * s, 9.5 * s), radius: Radius.circular(5.5 * s))
+          ..lineTo(17.5 * s, 20 * s)
+          ..lineTo(6.5 * s, 20 * s)
+          ..close();
+        canvas.drawPath(silo, stroke);
+        canvas.drawLine(Offset(6.5 * s, 10 * s), Offset(17.5 * s, 10 * s), stroke);
+        canvas.drawLine(Offset(6.5 * s, 13.5 * s), Offset(17.5 * s, 13.5 * s), stroke);
+        canvas.drawRect(Rect.fromLTWH(10 * s, 15.5 * s, 4 * s, 4.5 * s), stroke);
+        break;
+
+      case TileType.route:
+        // freight_route: converging rails + dashed centerline
+        canvas.drawLine(Offset(7 * s, 4 * s), Offset(4 * s, 20 * s), stroke);
+        canvas.drawLine(Offset(17 * s, 4 * s), Offset(20 * s, 20 * s), stroke);
+        canvas.drawLine(Offset(12 * s, 5 * s), Offset(12 * s, 8.5 * s), stroke);
+        canvas.drawLine(Offset(12 * s, 11 * s), Offset(12 * s, 14.5 * s), stroke);
+        canvas.drawLine(Offset(12 * s, 17 * s), Offset(12 * s, 20 * s), stroke);
+        break;
+
+      case TileType.start:
+        // harvest_gate: flagpole + waving pennant
+        canvas.drawLine(Offset(6 * s, 4 * s), Offset(6 * s, 20 * s), stroke);
+        final flag = Path()
+          ..moveTo(6 * s, 5 * s)
+          ..lineTo(19 * s, 5 * s)
+          ..lineTo(16.5 * s, 9 * s)
+          ..lineTo(19 * s, 13 * s)
+          ..lineTo(6 * s, 13 * s);
+        canvas.drawPath(flag, stroke);
+        break;
+
+      case TileType.event:
+        if (deckId == 'farmersGuild' || deckId == 'landGrant') {
+          _drawShield(canvas, s, stroke);
+        } else {
+          // courier_post: envelope
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(3.5 * s, 5.5 * s, 17 * s, 13 * s),
+              Radius.circular(2.5 * s),
+            ),
+            stroke,
+          );
+          final flap = Path()
+            ..moveTo(4 * s, 6.5 * s)
+            ..lineTo(12 * s, 12.5 * s)
+            ..lineTo(20 * s, 6.5 * s);
+          canvas.drawPath(flap, stroke);
+        }
+        break;
+
+      case TileType.levy:
+        // levy_scale: civic tax building with pediment & columns
+        final roof = Path()
+          ..moveTo(4 * s, 9 * s)
+          ..lineTo(12 * s, 4 * s)
+          ..lineTo(20 * s, 9 * s)
+          ..close();
+        canvas.drawPath(roof, stroke);
+        canvas.drawLine(Offset(7 * s, 9 * s), Offset(7 * s, 18.5 * s), stroke);
+        canvas.drawLine(Offset(12 * s, 9 * s), Offset(12 * s, 18.5 * s), stroke);
+        canvas.drawLine(Offset(17 * s, 9 * s), Offset(17 * s, 18.5 * s), stroke);
+        canvas.drawLine(Offset(3.5 * s, 19.5 * s), Offset(20.5 * s, 19.5 * s), stroke);
+        break;
+
+      case TileType.customsHold:
+      case TileType.goToCustomsHold:
+        // customs_hold: padlock
+        final shackle = Path()
+          ..moveTo(8 * s, 10.5 * s)
+          ..lineTo(8 * s, 7.5 * s)
+          ..arcToPoint(Offset(16 * s, 7.5 * s), radius: Radius.circular(4 * s))
+          ..lineTo(16 * s, 10.5 * s);
+        canvas.drawPath(shackle, stroke);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(5 * s, 10.5 * s, 14 * s, 10 * s),
+            Radius.circular(2.5 * s),
+          ),
+          stroke,
+        );
+        canvas.drawCircle(Offset(12 * s, 15.5 * s), 1.3 * s, Paint()..color = color);
+        break;
+
+      case TileType.fallow:
+        // fallow_sprout: sprouting seedling over rest earth
+        canvas.drawLine(Offset(12 * s, 19.5 * s), Offset(12 * s, 10 * s), stroke);
+        final leftLeaf = Path()
+          ..moveTo(12 * s, 12.5 * s)
+          ..quadraticBezierTo(6.5 * s, 12.5 * s, 5.5 * s, 7 * s)
+          ..quadraticBezierTo(11 * s, 7 * s, 12 * s, 12.5 * s);
+        final rightLeaf = Path()
+          ..moveTo(12 * s, 10.5 * s)
+          ..quadraticBezierTo(17.5 * s, 10.5 * s, 18.5 * s, 5 * s)
+          ..quadraticBezierTo(13 * s, 5 * s, 12 * s, 10.5 * s);
+        canvas.drawPath(leftLeaf, stroke);
+        canvas.drawPath(rightLeaf, stroke);
+        canvas.drawLine(Offset(7 * s, 19.5 * s), Offset(17 * s, 19.5 * s), stroke);
+        break;
+    }
+  }
+
+  void _drawShield(Canvas canvas, double s, Paint stroke) {
+    final shield = Path()
+      ..moveTo(12 * s, 3.5 * s)
+      ..lineTo(19 * s, 6.2 * s)
+      ..lineTo(19 * s, 12 * s)
+      ..quadraticBezierTo(19 * s, 17.5 * s, 12 * s, 20.5 * s)
+      ..quadraticBezierTo(5 * s, 17.5 * s, 5 * s, 12 * s)
+      ..lineTo(5 * s, 6.2 * s)
+      ..close();
+    canvas.drawPath(shield, stroke);
+    canvas.drawLine(Offset(12 * s, 7.5 * s), Offset(12 * s, 16 * s), stroke);
+    canvas.drawLine(Offset(12 * s, 11.5 * s), Offset(9.2 * s, 9 * s), stroke);
+    canvas.drawLine(Offset(12 * s, 11.5 * s), Offset(14.8 * s, 9 * s), stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant _GameTileIconPainter oldDelegate) =>
+      oldDelegate.type != type ||
+      oldDelegate.color != color ||
+      oldDelegate.deckId != deckId;
+}
+
+class _CardStackPainter extends CustomPainter {
+  final bool isGuild;
+  final Color color;
+
+  const _CardStackPainter({required this.isGuild, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24.0;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.9 * s
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    if (isGuild) {
+      final shield = Path()
+        ..moveTo(12 * s, 3.5 * s)
+        ..lineTo(19 * s, 6.2 * s)
+        ..lineTo(19 * s, 12 * s)
+        ..quadraticBezierTo(19 * s, 17.5 * s, 12 * s, 20.5 * s)
+        ..quadraticBezierTo(5 * s, 17.5 * s, 5 * s, 12 * s)
+        ..lineTo(5 * s, 6.2 * s)
+        ..close();
+      canvas.drawPath(shield, stroke);
+      canvas.drawLine(Offset(12 * s, 7.5 * s), Offset(12 * s, 16.5 * s), stroke);
+      canvas.drawLine(Offset(12 * s, 11.5 * s), Offset(9 * s, 9 * s), stroke);
+      canvas.drawLine(Offset(12 * s, 11.5 * s), Offset(15 * s, 9 * s), stroke);
+      canvas.drawLine(Offset(12 * s, 14 * s), Offset(9.5 * s, 12 * s), stroke);
+      canvas.drawLine(Offset(12 * s, 14 * s), Offset(14.5 * s, 12 * s), stroke);
+    } else {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(3.5 * s, 5.5 * s, 17 * s, 13 * s),
+          Radius.circular(2.5 * s),
+        ),
+        stroke,
+      );
+      final flap = Path()
+        ..moveTo(4 * s, 6.5 * s)
+        ..lineTo(12 * s, 12.5 * s)
+        ..lineTo(20 * s, 6.5 * s);
+      canvas.drawPath(flap, stroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CardStackPainter oldDelegate) =>
+      oldDelegate.isGuild != isGuild || oldDelegate.color != color;
+}
+
+class _UpgradeTierPainter extends CustomPainter {
+  final UpgradeType tier;
+  final Color color;
+
+  const _UpgradeTierPainter({required this.tier, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24.0;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.9 * s
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    switch (tier) {
+      case UpgradeType.soil:
+        // soil_tier: furrow waves + seedling
+        canvas.drawLine(Offset(3.5 * s, 16.5 * s), Offset(20.5 * s, 16.5 * s), stroke);
+        canvas.drawLine(Offset(5.5 * s, 19.5 * s), Offset(18.5 * s, 19.5 * s), stroke);
+        canvas.drawLine(Offset(12 * s, 16.5 * s), Offset(12 * s, 8.5 * s), stroke);
+        final leaf = Path()
+          ..moveTo(12 * s, 11 * s)
+          ..quadraticBezierTo(17 * s, 11 * s, 17.5 * s, 5.5 * s)
+          ..quadraticBezierTo(12.5 * s, 5.5 * s, 12 * s, 11 * s);
+        canvas.drawPath(leaf, stroke);
+        break;
+
+      case UpgradeType.irrigation:
+        // irrigation_tier: water droplet
+        final drop = Path()
+          ..moveTo(12 * s, 3.5 * s)
+          ..cubicTo(12 * s, 3.5 * s, 18.5 * s, 10.5 * s, 18.5 * s, 14.5 * s)
+          ..arcToPoint(
+            Offset(5.5 * s, 14.5 * s),
+            radius: Radius.circular(6.5 * s),
+          )
+          ..cubicTo(5.5 * s, 10.5 * s, 12 * s, 3.5 * s, 12 * s, 3.5 * s)
+          ..close();
+        canvas.drawPath(drop, stroke);
+        final shine = Path()
+          ..moveTo(9.5 * s, 14.5 * s)
+          ..arcToPoint(
+            Offset(12 * s, 17 * s),
+            radius: Radius.circular(2.5 * s),
+            clockwise: false,
+          );
+        canvas.drawPath(shine, stroke);
+        break;
+
+      case UpgradeType.greenhouse:
+        // greenhouse_tier: glasshouse gable + mullions
+        final house = Path()
+          ..moveTo(3.5 * s, 11 * s)
+          ..lineTo(12 * s, 4.5 * s)
+          ..lineTo(20.5 * s, 11 * s)
+          ..lineTo(20.5 * s, 19.5 * s)
+          ..lineTo(3.5 * s, 19.5 * s)
+          ..close();
+        canvas.drawPath(house, stroke);
+        canvas.drawLine(Offset(12 * s, 4.5 * s), Offset(12 * s, 19.5 * s), stroke);
+        canvas.drawLine(Offset(3.5 * s, 13 * s), Offset(20.5 * s, 13 * s), stroke);
+        break;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _UpgradeTierPainter oldDelegate) =>
+      oldDelegate.tier != tier || oldDelegate.color != color;
+}
+
+class _DiceVectorPainter extends CustomPainter {
+  final int value;
+  final Color color;
+
+  const _DiceVectorPainter({required this.value, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24.0;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.9 * s
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(3.5 * s, 3.5 * s, 17 * s, 17 * s),
+        Radius.circular(4 * s),
+      ),
+      stroke,
+    );
+
+    final pipPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    void pip(double x, double y) {
+      canvas.drawCircle(Offset(x * s, y * s), 1.45 * s, pipPaint);
+    }
+
+    switch (value.clamp(1, 6)) {
+      case 1:
+        pip(12, 12);
+        break;
+      case 2:
+        pip(8.2, 8.2);
+        pip(15.8, 15.8);
+        break;
+      case 3:
+        pip(8.0, 8.0);
+        pip(12, 12);
+        pip(16.0, 16.0);
+        break;
+      case 4:
+        pip(8.2, 8.2);
+        pip(15.8, 8.2);
+        pip(8.2, 15.8);
+        pip(15.8, 15.8);
+        break;
+      case 5:
+        pip(8.2, 8.2);
+        pip(15.8, 8.2);
+        pip(12, 12);
+        pip(8.2, 15.8);
+        pip(15.8, 15.8);
+        break;
+      case 6:
+        pip(8.2, 7.6);
+        pip(15.8, 7.6);
+        pip(8.2, 12);
+        pip(15.8, 12);
+        pip(8.2, 16.4);
+        pip(15.8, 16.4);
+        break;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DiceVectorPainter oldDelegate) =>
+      oldDelegate.value != value || oldDelegate.color != color;
+}

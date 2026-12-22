@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import '../widgets/game_icons.dart';
 import '../widgets/property_card.dart';
 
 class FarmScreen extends StatelessWidget {
@@ -43,8 +44,8 @@ class FarmScreen extends StatelessWidget {
                         color: AppColors.skyBlue.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(
-                        Icons.warehouse_rounded,
+                      child: const GameTileIcon(
+                        type: TileType.depot,
                         color: AppColors.skyBlue,
                         size: 20,
                       ),
@@ -348,7 +349,12 @@ class _OwnedTileCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(tileIcon(def.type), color: accent),
+                GameTileIcon(
+                  type: def.type,
+                  deckId: def.deckId,
+                  color: accent,
+                  size: 22,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -452,6 +458,7 @@ class _OwnedTileCard extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   _upgradeChip(
+                    tier: UpgradeType.soil,
                     label: 'Soil',
                     built: tileState.upgrades.contains(UpgradeType.soil),
                     canBuy: canAct &&
@@ -460,13 +467,14 @@ class _OwnedTileCard extends StatelessWidget {
                     canSell: canAct &&
                         tileState.upgrades.contains(UpgradeType.soil) &&
                         !tileState.upgrades.contains(UpgradeType.irrigation),
-                    cost: config.rules.upgradeCosts[UpgradeType.soil]!,
+                    cost: config.upgradeCostFor(def.index, UpgradeType.soil),
                     onBuy: () => controller
                         .dispatch(BuyUpgrade(def.index, UpgradeType.soil)),
                     onSell: () => controller
                         .dispatch(SellUpgrade(def.index, UpgradeType.soil)),
                   ),
                   _upgradeChip(
+                    tier: UpgradeType.irrigation,
                     label: 'Irrigation',
                     built: tileState.upgrades.contains(UpgradeType.irrigation),
                     canBuy: canAct &&
@@ -476,13 +484,15 @@ class _OwnedTileCard extends StatelessWidget {
                     canSell: canAct &&
                         tileState.upgrades.contains(UpgradeType.irrigation) &&
                         greenhouses == 0,
-                    cost: config.rules.upgradeCosts[UpgradeType.irrigation]!,
+                    cost: config.upgradeCostFor(
+                        def.index, UpgradeType.irrigation),
                     onBuy: () => controller.dispatch(
                         BuyUpgrade(def.index, UpgradeType.irrigation)),
                     onSell: () => controller.dispatch(
                         SellUpgrade(def.index, UpgradeType.irrigation)),
                   ),
                   _upgradeChip(
+                    tier: UpgradeType.greenhouse,
                     label:
                         'Greenhouse ($greenhouses/${config.rules.maxGreenhousesPerFarm})',
                     built: greenhouses > 0,
@@ -491,7 +501,8 @@ class _OwnedTileCard extends StatelessWidget {
                         tileState.upgrades.contains(UpgradeType.irrigation) &&
                         greenhouses < config.rules.maxGreenhousesPerFarm,
                     canSell: canAct && greenhouses > 0,
-                    cost: config.rules.upgradeCosts[UpgradeType.greenhouse]!,
+                    cost: config.upgradeCostFor(
+                        def.index, UpgradeType.greenhouse),
                     onBuy: () => controller.dispatch(
                         BuyUpgrade(def.index, UpgradeType.greenhouse)),
                     onSell: () => controller.dispatch(
@@ -527,6 +538,7 @@ class _OwnedTileCard extends StatelessWidget {
   }
 
   Widget _upgradeChip({
+    required UpgradeType tier,
     required String label,
     required bool built,
     required bool canBuy,
@@ -549,6 +561,12 @@ class _OwnedTileCard extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          UpgradeTierIcon(
+            tier: tier,
+            size: 14,
+            color: built ? AppColors.leafGreen : AppColors.soilDark,
+          ),
+          const SizedBox(width: 5),
           Text(
             label,
             style: TextStyle(

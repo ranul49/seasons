@@ -4,6 +4,7 @@ import 'package:rules_engine/rules_engine.dart';
 import '../game_controller.dart';
 import '../theme.dart';
 import '../widgets/board_track_view.dart';
+import '../widgets/game_icons.dart';
 import '../widgets/mini_map.dart';
 import '../widgets/property_card.dart';
 import '../widgets/turn_modals.dart';
@@ -103,17 +104,35 @@ class _GameScreenState extends State<GameScreen> {
           bottomNavigationBar: NavigationBar(
             selectedIndex: _tabIndex,
             onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-            destinations: const [
+            destinations: [
               NavigationDestination(
-                icon: Icon(Icons.map_rounded),
+                icon: GameTileIcon(
+                  type: TileType.start,
+                  size: 22,
+                  color: _tabIndex == 0
+                      ? AppColors.leafGreen
+                      : AppColors.soilDark,
+                ),
                 label: 'Board',
               ),
               NavigationDestination(
-                icon: Icon(Icons.agriculture_rounded),
+                icon: GameTileIcon(
+                  type: TileType.farm,
+                  size: 22,
+                  color: _tabIndex == 1
+                      ? AppColors.leafGreen
+                      : AppColors.soilDark,
+                ),
                 label: 'My Farm',
               ),
               NavigationDestination(
-                icon: Icon(Icons.storefront_rounded),
+                icon: GameTileIcon(
+                  type: TileType.marketStall,
+                  size: 22,
+                  color: _tabIndex == 2
+                      ? AppColors.leafGreen
+                      : AppColors.soilDark,
+                ),
                 label: 'Market',
               ),
             ],
@@ -554,7 +573,7 @@ class _ActionDock extends StatelessWidget {
             if (state.phase == TurnPhase.awaitingRoll) ...[
               FilledButton.icon(
                 onPressed: () => controller.dispatch(const RollDice()),
-                icon: const Icon(Icons.casino_rounded),
+                icon: const DiceVectorIcon(size: 18, color: Colors.white),
                 label: Text(
                   player.inCustomsHold
                       ? 'Roll for Doubles (${player.customsHoldTries}/3)'
@@ -597,7 +616,7 @@ class _ActionDock extends StatelessWidget {
               if (state.canRollAgain)
                 FilledButton.icon(
                   onPressed: () => controller.dispatch(const RollDice()),
-                  icon: const Icon(Icons.casino_rounded),
+                  icon: const DiceVectorIcon(size: 18, color: Colors.white),
                   label: const Text('Roll Doubles Again'),
                 )
               else
@@ -610,7 +629,11 @@ class _ActionDock extends StatelessWidget {
                   player.storage.isNotEmpty)
                 FilledButton.tonalIcon(
                   onPressed: onOpenMarket,
-                  icon: const Icon(Icons.storefront_rounded),
+                  icon: const GameTileIcon(
+                    type: TileType.marketStall,
+                    size: 18,
+                    color: AppColors.soilDark,
+                  ),
                   label: const Text('Sell Crops Here'),
                 ),
             ],
