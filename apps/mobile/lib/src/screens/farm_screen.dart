@@ -160,9 +160,12 @@ class _OwnedTileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final config = controller.config;
     final state = controller.state;
-    final region = config.regions.firstWhere((r) => r.id == def.region);
-    final regionColor = AppColors.regionColor(def.region);
-    final fullRegion = controller.ownsFullRegion(player.id, def.region);
+    final groupLabel = controller.tileGroupLabel(def);
+    final accent = tileAccentColor(def, config) ?? AppColors.neutralUtility;
+    final fullGroup = controller.ownsFullColorGroup(
+      player.id,
+      def.effectiveColorGroup,
+    );
 
     final planted = player.plantings
         .where((p) => p.tileIndex == def.index)
@@ -189,11 +192,11 @@ class _OwnedTileCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(tileIcon(def.type), color: regionColor),
+                Icon(tileIcon(def.type), color: accent),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${def.name} (${region.name})',
+                    '${def.name} ($groupLabel)',
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 14.5,
@@ -207,20 +210,20 @@ class _OwnedTileCard extends StatelessWidget {
                   onPressed: () =>
                       showPropertyDeedDialog(context, controller, def.index),
                 ),
-                if (def.type == TileType.farm && fullRegion)
+                if (def.type == TileType.farm && fullGroup)
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
-                      color: AppColors.leafGreen.withValues(alpha: 0.16),
+                      color: accent.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Text(
-                      'Region +1',
+                    child: Text(
+                      'Color Set +1',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.leafGreen,
+                        color: accent,
                       ),
                     ),
                   ),
@@ -296,7 +299,7 @@ class _OwnedTileCard extends StatelessWidget {
                     label: 'Soil',
                     built: tileState.upgrades.contains(UpgradeType.soil),
                     canBuy: canAct &&
-                        fullRegion &&
+                        fullGroup &&
                         !tileState.upgrades.contains(UpgradeType.soil),
                     canSell: canAct &&
                         tileState.upgrades.contains(UpgradeType.soil) &&
@@ -311,7 +314,7 @@ class _OwnedTileCard extends StatelessWidget {
                     label: 'Irrigation',
                     built: tileState.upgrades.contains(UpgradeType.irrigation),
                     canBuy: canAct &&
-                        fullRegion &&
+                        fullGroup &&
                         tileState.upgrades.contains(UpgradeType.soil) &&
                         !tileState.upgrades.contains(UpgradeType.irrigation),
                     canSell: canAct &&
@@ -328,7 +331,7 @@ class _OwnedTileCard extends StatelessWidget {
                         'Greenhouse ($greenhouses/${config.rules.maxGreenhousesPerFarm})',
                     built: greenhouses > 0,
                     canBuy: canAct &&
-                        fullRegion &&
+                        fullGroup &&
                         tileState.upgrades.contains(UpgradeType.irrigation) &&
                         greenhouses < config.rules.maxGreenhousesPerFarm,
                     canSell: canAct && greenhouses > 0,

@@ -130,85 +130,148 @@ class _GameScreenState extends State<GameScreen> {
     GameConfig config,
   ) {
     final inspectedIdx = _inspectedTile ?? ctrl.currentPlayer.position;
-    final inspectedDef = config.tiles[inspectedIdx];
-    final inspectedState = state.tiles[inspectedIdx];
 
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: 16),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _PlayerStrip(controller: ctrl),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 132,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: _PlayerStrip(controller: ctrl),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
                 child: BoardMiniMap(
                   controller: ctrl,
                   selectedTileIndex: inspectedIdx,
-                  onTileTap: (idx) => setState(() => _inspectedTile = idx),
+                  onTileTap: (idx) => _handleTileTap(context, ctrl, idx),
+                  onDeckTap: (deckId) => _showDeckDialog(context, ctrl, deckId),
                 ),
               ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: _ActionDock(
+              controller: ctrl,
+              onPlayAgain: () => Navigator.of(context).pop(),
+              onOpenMarket: () => setState(() => _tabIndex = 2),
+            ),
+          ),
+          if (state.lastDisasterCardId != null || state.lastEventCardId != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: _LatestCardReveal(controller: ctrl),
+            ),
+          const SizedBox(height: 10),
+          BoardTrackView(
+            controller: ctrl,
+            selectedTileIndex: inspectedIdx,
+            onTileTap: (idx) => _handleTileTap(context, ctrl, idx),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _handleTileTap(
+    BuildContext context,
+    GameController ctrl,
+    int index,
+  ) {
+    setState(() => _inspectedTile = index);
+    final def = ctrl.config.tiles[index];
+    if (def.isOwnable) {
+      showPropertyDeedDialog(context, ctrl, index);
+      return;
+    }
+
+    final rules = ctrl.config.rules;
+    final detail = switch (def.type) {
+      TileType.start =>
+        'Pass or land here to collect \$${rules.startPayout}. Buying unlocks after ${rules.lapsBeforeBuy} passes.',
+      TileType.event =>
+        'Draw the top card from the ${ctrl.deckDisplayName(def.deckId ?? 'default')} stack.',
+      TileType.levy =>
+        'Pay \$${rules.levyPerFarm} per owned farm plus \$${rules.levyPerUpgrade} per farm upgrade.',
+      TileType.customsHold =>
+        'Held players can exit by paying \$${rules.customsHoldFee}, using a pass, or rolling doubles (up to 3 tries).',
+      TileType.goToCustomsHold =>
+        'Move directly to Customs Hold without collecting Start payout.',
+      TileType.fallow => 'Safe rest tile. No toll or fee.',
+      _ => tileTypeLabel(def.type),
+    };
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(tileIcon(def.type), color: AppColors.soilDark),
+            const SizedBox(width: 8),
+            Expanded(child: Text(def.name)),
+          ],
+        ),
+        content: Text(detail),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDeckDialog(
+    BuildContext context,
+    GameController ctrl,
+    String deckId,
+  ) {
+    final title = ctrl.deckDisplayName(deckId);
+    final remaining = ctrl.deckRemainingCount(deckId);
+    final discardCount = (ctrl.state.eventDiscards[deckId] ?? const []).length;
+    final cards = ctrl.config.eventCardsById.values
+        .where((c) => c.deck == deckId)
+        .toList();
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('$title Card Stack'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$remaining in stack • $discardCount in discard',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.mutedText,
+                ),
+              ),
+              const SizedBox(height: 10),
+              for (final card in cards)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text('• ${card.name}: ${card.description}'),
+                ),
             ],
           ),
         ),
-        BoardTrackView(
-          controller: ctrl,
-          selectedTileIndex: inspectedIdx,
-          onTileTap: (idx) => setState(() => _inspectedTile = idx),
-        ),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: _ActionDock(
-            controller: ctrl,
-            onPlayAgain: () => Navigator.of(context).pop(),
-            onOpenMarket: () => setState(() => _tabIndex = 2),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
           ),
-        ),
-        if (state.lastDisasterCardId != null || state.lastEventCardId != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: _LatestCardReveal(controller: ctrl),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Card(
-            child: ListTile(
-              dense: true,
-              leading: Icon(
-                tileIcon(inspectedDef.type),
-                color: AppColors.regionColor(inspectedDef.region),
-              ),
-              title: Text(
-                '#${inspectedDef.index} ${inspectedDef.name} (${tileTypeLabel(inspectedDef.type)})',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                [
-                  if (inspectedDef.price != null) 'Price \$${inspectedDef.price}',
-                  if (inspectedDef.fee != null) 'Toll \$${inspectedDef.fee}',
-                  if (inspectedState.ownerId != null)
-                    'Owner: ${ctrl.playerById(inspectedState.ownerId!).name}'
-                  else if (inspectedDef.isOwnable)
-                    'Unowned',
-                ].join(' • '),
-              ),
-              trailing: inspectedDef.isOwnable
-                  ? OutlinedButton(
-                      onPressed: () =>
-                          showPropertyDeedDialog(context, ctrl, inspectedDef.index),
-                      child: const Text('Deed Card'),
-                    )
-                  : null,
-            ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

@@ -47,8 +47,8 @@ class PropertyDeedCard extends StatelessWidget {
     final def = config.tiles[tileIndex];
     final tileState = state.tiles[tileIndex];
     final rules = config.rules;
-    final region = config.regions.firstWhere((r) => r.id == def.region);
-    final regionColor = AppColors.regionColor(def.region);
+    final groupLabel = controller.tileGroupLabel(def);
+    final headerColor = tileAccentColor(def, config) ?? AppColors.neutralUtility;
 
     final price = def.price ?? 0;
     final mortgageValue = price ~/ 2;
@@ -69,11 +69,11 @@ class PropertyDeedCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Colored Deed Header (like a Monopoly property card header)
+            // Colored Deed Header (color group for farms, neutral slate for utilities)
             Container(
               padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
               decoration: BoxDecoration(
-                color: regionColor,
+                color: headerColor,
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(15)),
               ),
@@ -86,7 +86,9 @@ class PropertyDeedCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${region.name.toUpperCase()} • ${tileTypeLabel(def.type).toUpperCase()}',
+                          def.type == TileType.farm
+                              ? '${groupLabel.toUpperCase()} • FARM'
+                              : tileTypeLabel(def.type).toUpperCase(),
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 10.5,
@@ -153,7 +155,7 @@ class PropertyDeedCard extends StatelessWidget {
                   if (def.type == TileType.farm) ...[
                     const SizedBox(height: 12),
                     _sectionTitle(
-                        'Upgrade & House Costs (Requires Full ${region.name} Region)'),
+                        'Upgrade & House Costs (Requires Full $groupLabel Set)'),
                     const SizedBox(height: 6),
                     _cardRow(
                       'Soil Upgrade',
@@ -192,7 +194,7 @@ class PropertyDeedCard extends StatelessWidget {
     final ghBatches = rules.greenhouseHarvestBonusBatches;
     final ghCash = rules.greenhouseHarvestCashBonus;
     String houseLine(int count) {
-      final batches = 1 + 1 + 1 + count * ghBatches; // base + region + soil + GH
+      final batches = 1 + 1 + 1 + count * ghBatches; // base + color set + soil + GH
       final cash = count * ghCash;
       final cashStr = cash > 0 ? ' + \$$cash cash' : '';
       return '$batches batches$cashStr (-${(count * rules.greenhouseMitigationPercent).clamp(0, 100)}% disaster)';
@@ -209,8 +211,8 @@ class PropertyDeedCard extends StatelessWidget {
           _cardRow('Landing Toll (Others)', '\$0 (Farms charge no toll)'),
           const Divider(height: 12),
           _cardRow('Base Harvest', '1 batch per harvest'),
-          _cardRow('With Full Region Owned', '2 batches per harvest'),
-          _cardRow('With Full Region + Soil', '3 batches per harvest'),
+          _cardRow('With Full Color Set Owned', '2 batches per harvest'),
+          _cardRow('With Full Color Set + Soil', '3 batches per harvest'),
           for (var h = 1; h <= rules.maxGreenhousesPerFarm; h++)
             _cardRow(
               'With $h ${h == 1 ? 'Greenhouse' : 'Greenhouses'}',

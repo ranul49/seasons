@@ -4,79 +4,81 @@ import 'package:rules_engine/rules_engine.dart';
 import '../game_controller.dart';
 import '../theme.dart';
 
-/// Compact perimeter mini-map of the 36-tile board loop showing regions,
-/// ownership, mortgaged tiles, and active player tokens.
+/// Full perimeter board view showing every tile's name directly on the tile,
+/// 8 color groups exclusively on farm tiles, neutral slate on buyable
+/// utilities, uncolored non-buyable tiles, player tokens, and the two center
+/// card stacks (Trade Winds & Village Granary).
 class BoardMiniMap extends StatelessWidget {
   final GameController controller;
   final int? selectedTileIndex;
   final ValueChanged<int>? onTileTap;
+  final ValueChanged<String>? onDeckTap;
 
   const BoardMiniMap({
     super.key,
     required this.controller,
     this.selectedTileIndex,
     this.onTileTap,
+    this.onDeckTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final state = controller.state;
-    final tiles = controller.config.tiles;
+    final config = controller.config;
+    final tiles = config.tiles;
     final currentTile = controller.currentPlayer.position;
+
+    final is42 = tiles.length == 42;
+    final cols = is42 ? 12 : 10;
+    final rows = is42 ? 11 : 10;
+    const cellSize = 74.0;
+    final boardW = cols * cellSize;
+    final boardH = rows * cellSize;
 
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(6),
         child: AspectRatio(
-          aspectRatio: 1,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              const grid = 10;
-              final cell = constraints.maxWidth / grid;
-              return Stack(
-                children: [
-                  Positioned.fill(
-                    child: Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(cell * 1.4),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Y${state.year}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12,
-                                color: AppColors.soilDark,
-                              ),
-                            ),
-                            Text(
-                              seasonLabel(state.season),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: seasonColor(state.season),
-                              ),
-                            ),
-                          ],
-                        ),
+          aspectRatio: cols / rows,
+          child: InteractiveViewer(
+            minScale: 1.0,
+            maxScale: 3.0,
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: SizedBox(
+                width: boardW,
+                height: boardH,
+                child: Stack(
+                  children: [
+                    // Inner board field with center card stacks
+                    Positioned(
+                      left: cellSize + 4,
+                      top: cellSize + 4,
+                      right: cellSize + 4,
+                      bottom: cellSize + 4,
+                      child: _BoardCenterField(
+                        controller: controller,
+                        onDeckTap: onDeckTap,
                       ),
                     ),
-                  ),
-                  for (var i = 0; i < tiles.length; i++)
-                    _buildCell(
-                      i,
-                      cell,
-                      tiles[i],
-                      state.tiles[i],
-                      currentTile == i,
-                      selectedTileIndex == i,
-                      state,
-                    ),
-                ],
-              );
-            },
+                    for (var i = 0; i < tiles.length; i++)
+                      _buildCell(
+                        i,
+                        tiles.length,
+                        cellSize,
+                        tiles[i],
+                        state.tiles[i],
+                        currentTile == i,
+                        selectedTileIndex == i,
+                        state,
+                        config,
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -85,15 +87,19 @@ class BoardMiniMap extends StatelessWidget {
 
   Widget _buildCell(
     int index,
+    int totalTiles,
     double cell,
     TileDef def,
     TileState tileState,
     bool isCurrent,
     bool isSelected,
     GameState state,
+    GameConfig config,
   ) {
-    final (row, col) = _perimeterCoords(index);
-    final regionColor = AppColors.regionColor(def.region);
+    final (row, col) = _perimeterCoords(index, totalTiles);
+    final accent = tileAccentColor(def, config);
+    final isFarm = def.type == TileType.farm;
+    final isCorner = _isCorner(index, totalTiles);
     final ownerColor = tileState.ownerId != null
         ? AppColors.playerColor(controller.playerIndex(tileState.ownerId!))
         : null;
@@ -105,57 +111,145 @@ class BoardMiniMap extends StatelessWidget {
           pIdx,
     ];
 
+    final bgColor = tileState.isMortgaged
+        ? const Color(0xFFE5E7EB)
+        : (def.isOwnable ? Colors.white : AppColors.uncoloredBg);
+
+    final borderColor = isCurrent
+        ? AppColors.harvestGold
+        : (isSelected
+            ? AppColors.soilDark
+            : (accent?.withValues(alpha: 0.7) ?? AppColors.uncoloredBorder));
+
     return Positioned(
-      left: col * cell,
-      top: row * cell,
-      width: cell - 1.5,
-      height: cell - 1.5,
+      left: col * cell + 1,
+      top: row * cell + 1,
+      width: cell - 2,
+      height: cell - 2,
       child: GestureDetector(
         onTap: onTileTap == null ? null : () => onTileTap!(index),
         child: Container(
           decoration: BoxDecoration(
-            color: tileState.isMortgaged
-                ? Colors.grey.shade300
-                : (ownerColor?.withValues(alpha: 0.25) ??
-                    regionColor.withValues(alpha: 0.12)),
-            borderRadius: BorderRadius.circular(3),
+            color: bgColor,
+            borderRadius: BorderRadius.circular(5),
             border: Border.all(
-              color: isSelected
-                  ? AppColors.soilDark
-                  : (isCurrent
-                      ? AppColors.harvestGold
-                      : regionColor.withValues(alpha: 0.55)),
-              width: (isSelected || isCurrent) ? 1.8 : 0.8,
+              color: borderColor,
+              width: isCurrent ? 2.4 : (isSelected ? 2.0 : 1.0),
             ),
           ),
-          child: Stack(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (ownerColor != null)
-                Align(
-                  alignment: Alignment.topRight,
-                  child: Container(
-                    width: cell * 0.34,
-                    height: cell * 0.34,
-                    decoration: BoxDecoration(
-                      color: ownerColor,
-                      shape: BoxShape.circle,
+              // Only buyable tiles carry a top band:
+              // - Farms use their 8-group color
+              // - Utilities (Route/Depot/Market Stall) use neutral slate
+              // - Non-buyable tiles have NO color band
+              if (accent != null)
+                Container(
+                  height: isFarm ? 10 : 7,
+                  color: accent,
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      if (tileState.greenhouseCount > 0 ||
+                          tileState.upgrades.isNotEmpty)
+                        Text(
+                          [
+                            if (tileState.upgrades.contains(UpgradeType.soil))
+                              'S',
+                            if (tileState.upgrades
+                                .contains(UpgradeType.irrigation))
+                              'I',
+                            if (tileState.greenhouseCount > 0)
+                              'G${tileState.greenhouseCount}',
+                          ].join(''),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 6.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      if (ownerColor != null)
+                        Container(
+                          width: 6.5,
+                          height: 6.5,
+                          decoration: BoxDecoration(
+                            color: ownerColor,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 0.8),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: cell - 10,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (!def.isOwnable || isCorner)
+                              Icon(
+                                tileIcon(def.type),
+                                size: isCorner ? 14 : 12,
+                                color: AppColors.soilDark.withValues(alpha: 0.82),
+                              ),
+                            Text(
+                              def.name,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: isCorner ? 8.2 : 8.0,
+                                fontWeight: FontWeight.w800,
+                                height: 1.08,
+                                color: AppColors.soilDark,
+                              ),
+                            ),
+                            if (def.price != null)
+                              Text(
+                                '\$${def.price}',
+                                style: TextStyle(
+                                  fontSize: 7.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: tileState.isMortgaged
+                                      ? AppColors.dangerRed
+                                      : AppColors.mutedText,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
+              ),
               if (playersHere.isNotEmpty)
-                Center(
-                  child: Wrap(
-                    spacing: 1,
-                    runSpacing: 1,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       for (final pIdx in playersHere)
                         Container(
-                          width: cell * 0.36,
-                          height: cell * 0.36,
+                          width: 9,
+                          height: 9,
+                          margin: const EdgeInsets.symmetric(horizontal: 1),
                           decoration: BoxDecoration(
                             color: AppColors.playerColor(pIdx),
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 0.8),
+                            border: Border.all(color: Colors.white, width: 1.0),
                           ),
                         ),
                     ],
@@ -168,12 +262,243 @@ class BoardMiniMap extends StatelessWidget {
     );
   }
 
-  /// Maps 0..35 clockwise around a 10x10 perimeter (9 tiles per side).
-  (int row, int col) _perimeterCoords(int index) {
+  bool _isCorner(int index, int totalTiles) {
+    if (totalTiles == 42) {
+      return index == 0 || index == 11 || index == 21 || index == 32;
+    }
     final i = index % 36;
-    if (i < 9) return (0, i); // Top: left -> right (0..8)
-    if (i < 18) return (i - 9, 9); // Right: top -> bottom (9..17)
-    if (i < 27) return (9, 9 - (i - 18)); // Bottom: right -> left (18..26)
-    return (9 - (i - 27), 0); // Left: bottom -> top (27..35)
+    return i == 0 || i == 9 || i == 18 || i == 27;
+  }
+
+  /// Maps 42 tiles clockwise around a 12x11 perimeter (corners 0, 11, 21, 32),
+  /// or falls back to a 10x10 perimeter for legacy 36-tile configs.
+  (int row, int col) _perimeterCoords(int index, int totalTiles) {
+    if (totalTiles == 42) {
+      if (index <= 11) return (0, index); // Top: left -> right (0..11)
+      if (index <= 20) return (index - 11, 11); // Right: top -> bottom (12..20)
+      if (index <= 32) {
+        return (10, 11 - (index - 21)); // Bottom: right -> left (21..32)
+      }
+      return (10 - (index - 32), 0); // Left: bottom -> top (33..41)
+    }
+    final i = index % 36;
+    if (i < 9) return (0, i);
+    if (i < 18) return (i - 9, 9);
+    if (i < 27) return (9, 9 - (i - 18));
+    return (9 - (i - 27), 0);
+  }
+}
+
+class _BoardCenterField extends StatelessWidget {
+  final GameController controller;
+  final ValueChanged<String>? onDeckTap;
+
+  const _BoardCenterField({
+    required this.controller,
+    this.onDeckTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final state = controller.state;
+    final decks = controller.deckIds;
+    final lastCard = state.lastEventCardId != null
+        ? controller.config.eventCardsById[state.lastEventCardId]
+        : null;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.cream.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.soilDark.withValues(alpha: 0.14),
+        ),
+      ),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            children: [
+              const Text(
+                'SEASONS',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 3,
+                  color: AppColors.soilDark,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: seasonColor(state.season).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: seasonColor(state.season).withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Text(
+                  'Year ${state.year} • ${seasonLabel(state.season)}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: seasonColor(state.season),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // Two Monopoly-style card stacks placed inside the board center
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (final deckId in decks)
+                _CardStackWidget(
+                  deckId: deckId,
+                  title: controller.deckDisplayName(deckId),
+                  remainingCount: controller.deckRemainingCount(deckId),
+                  onTap: onDeckTap == null ? null : () => onDeckTap!(deckId),
+                ),
+            ],
+          ),
+
+          // Status / Last drawn card footer inside center
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.85),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AppColors.soilDark.withValues(alpha: 0.1),
+              ),
+            ),
+            child: Text(
+              lastCard != null
+                  ? '${controller.deckDisplayName(lastCard.deck)}: ${lastCard.name}'
+                  : 'Pinch to zoom • Tap any tile on the board for details',
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.mutedText,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CardStackWidget extends StatelessWidget {
+  final String deckId;
+  final String title;
+  final int remainingCount;
+  final VoidCallback? onTap;
+
+  const _CardStackWidget({
+    required this.deckId,
+    required this.title,
+    required this.remainingCount,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isTradeWinds = deckId == 'tradeWinds';
+    final icon = isTradeWinds ? Icons.air_rounded : Icons.inventory_2_rounded;
+    final tint =
+        isTradeWinds ? const Color(0xFF475569) : const Color(0xFF6D5A47);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Transform.rotate(
+        angle: isTradeWinds ? -0.05 : 0.05,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // Bottom stacked card shadows
+            Positioned(
+              left: 5,
+              top: 5,
+              child: Container(
+                width: 170,
+                height: 112,
+                decoration: BoxDecoration(
+                  color: AppColors.uncoloredHeader,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.uncoloredBorder),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 2.5,
+              top: 2.5,
+              child: Container(
+                width: 170,
+                height: 112,
+                decoration: BoxDecoration(
+                  color: AppColors.uncoloredBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.uncoloredBorder),
+                ),
+              ),
+            ),
+            // Top card of stack (neutral/parchment deck style)
+            Container(
+              width: 170,
+              height: 112,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: tint, width: 1.6),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 6,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 28, color: tint),
+                  const SizedBox(height: 6),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.soilDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$remainingCount cards left',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.mutedText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

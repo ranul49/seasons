@@ -55,13 +55,25 @@ GameState createInitialState({
       entry.key: entry.value.basePrice,
   };
 
-  final eventIds = config.eventCardsById.keys.toList()..sort();
-  final (shuffledEvents, counterAfterEvents) =
-      SeededRng.shuffle(seed, 0, eventIds);
+  final byDeck = <String, List<String>>{};
+  for (final card in config.eventCardsById.values) {
+    byDeck.putIfAbsent(card.deck, () => <String>[]).add(card.id);
+  }
+  final deckNames = byDeck.keys.toList()..sort();
+  var counter = 0;
+  final shuffledDecks = <String, List<String>>{};
+  final emptyDiscards = <String, List<String>>{};
+  for (final deckName in deckNames) {
+    final ids = byDeck[deckName]!..sort();
+    final (shuffled, nextCounter) = SeededRng.shuffle(seed, counter, ids);
+    shuffledDecks[deckName] = shuffled;
+    emptyDiscards[deckName] = const [];
+    counter = nextCounter;
+  }
 
   final disasterIds = config.disasterCardsById.keys.toList()..sort();
   final (shuffledDisasters, counterAfterDisasters) =
-      SeededRng.shuffle(seed, counterAfterEvents, disasterIds);
+      SeededRng.shuffle(seed, counter, disasterIds);
 
   return GameState(
     mode: mode,
@@ -75,7 +87,9 @@ GameState createInitialState({
     players: initialPlayers,
     tiles: initialTiles,
     market: MarketState(initialPrices),
-    eventDeck: shuffledEvents,
+    eventDeck: shuffledDecks['default'] ?? const [],
+    eventDecks: Map<String, List<String>>.unmodifiable(shuffledDecks),
+    eventDiscards: Map<String, List<String>>.unmodifiable(emptyDiscards),
     disasterDeck: shuffledDisasters,
   );
 }
@@ -396,17 +410,42 @@ GameState _resolveLanding(
   return state.copyWith(phase: TurnPhase.postRoll);
 }
 
+bool _stringListEquals(List<String> a, List<String> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
 GameState _drawAndApplyEventCard(
   GameState state,
   String playerId,
   GameConfig config,
 ) {
-  if (state.eventDeck.isEmpty && state.eventDiscard.isEmpty) {
+  final currentPos = _findPlayer(state, playerId).position;
+  final deckId = config.tiles[currentPos].deckId ?? 'default';
+
+  final useLegacyDefault = deckId == 'default' &&
+      (!state.eventDecks.containsKey('default') ||
+          !_stringListEquals(state.eventDeck, state.eventDecks['default']!) ||
+          !_stringListEquals(
+            state.eventDiscard,
+            state.eventDiscards['default'] ?? const [],
+          ));
+
+  var deck = useLegacyDefault
+      ? state.eventDeck
+      : (state.eventDecks[deckId] ?? const <String>[]);
+  var discard = useLegacyDefault
+      ? state.eventDiscard
+      : (state.eventDiscards[deckId] ?? const <String>[]);
+
+  if (deck.isEmpty && discard.isEmpty) {
     return state.copyWith(phase: TurnPhase.postRoll);
   }
 
-  var deck = state.eventDeck;
-  var discard = state.eventDiscard;
   var counter = state.rngCounter;
 
   if (deck.isEmpty) {
@@ -424,10 +463,21 @@ GameState _drawAndApplyEventCard(
       ? List<String>.unmodifiable(discard)
       : List<String>.unmodifiable([...discard, cardId]);
 
+  final nextDecks = Map<String, List<String>>.unmodifiable({
+    ...state.eventDecks,
+    deckId: remainingDeck,
+  });
+  final nextDiscards = Map<String, List<String>>.unmodifiable({
+    ...state.eventDiscards,
+    deckId: nextDiscard,
+  });
+
   var nextState = state.copyWith(
     rngCounter: counter,
-    eventDeck: remainingDeck,
-    eventDiscard: nextDiscard,
+    eventDeck: deckId == 'default' ? remainingDeck : null,
+    eventDiscard: deckId == 'default' ? nextDiscard : null,
+    eventDecks: nextDecks,
+    eventDiscards: nextDiscards,
     lastEventCardId: cardId,
   );
 
@@ -867,11 +917,38 @@ GameState _handleUseGetOutCard(GameState state, GameConfig config) {
     );
   }
 
-  var nextDiscard = state.eventDiscard;
+  EventCard? cardToReturn;
   for (final card in config.eventCardsById.values) {
-    if (card.effectKind == EventEffectKind.getOutOfCustomsHold) {
-      nextDiscard = List<String>.unmodifiable([...nextDiscard, card.id]);
+    if (card.effectKind != EventEffectKind.getOutOfCustomsHold) continue;
+    final deckId = card.deck;
+    final inDeck = deckId == 'default' && !state.eventDecks.containsKey('default')
+        ? state.eventDeck.contains(card.id)
+        : (state.eventDecks[deckId]?.contains(card.id) ?? false);
+    final inDiscard =
+        deckId == 'default' && !state.eventDiscards.containsKey('default')
+            ? state.eventDiscard.contains(card.id)
+            : (state.eventDiscards[deckId]?.contains(card.id) ?? false);
+    if (!inDeck && !inDiscard) {
+      cardToReturn = card;
       break;
+    }
+    cardToReturn ??= card;
+  }
+
+  var nextDiscard = state.eventDiscard;
+  var nextDiscards = state.eventDiscards;
+  if (cardToReturn != null) {
+    final deckId = cardToReturn.deck;
+    if (deckId == 'default') {
+      nextDiscard =
+          List<String>.unmodifiable([...nextDiscard, cardToReturn.id]);
+    }
+    if (nextDiscards.containsKey(deckId) || deckId != 'default') {
+      final existing = nextDiscards[deckId] ?? const [];
+      nextDiscards = Map<String, List<String>>.unmodifiable({
+        ...nextDiscards,
+        deckId: List<String>.unmodifiable([...existing, cardToReturn.id]),
+      });
     }
   }
 
@@ -880,7 +957,10 @@ GameState _handleUseGetOutCard(GameState state, GameConfig config) {
     inCustomsHold: false,
     customsHoldTries: 0,
   );
-  return _replacePlayer(state, released).copyWith(eventDiscard: nextDiscard);
+  return _replacePlayer(state, released).copyWith(
+    eventDiscard: nextDiscard,
+    eventDiscards: nextDiscards,
+  );
 }
 
 // --------------------------------------------------------------- supply chain
@@ -976,8 +1056,14 @@ GameState _handleHarvestCrop(
     );
   }
 
-  final regionBonus =
-      _hasActiveRegionBonus(state, config, player.id, tileDef.region) ? 1 : 0;
+  final regionBonus = _hasActiveRegionBonus(
+    state,
+    config,
+    player.id,
+    tileDef.effectiveColorGroup,
+  )
+      ? 1
+      : 0;
   final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
   final greenhouses = _effectiveGreenhouses(tileState);
   final greenhouseBonus =
@@ -1155,9 +1241,10 @@ GameState _handleBuyUpgrade(
   if (tileState.ownerId != player.id) {
     throw RuleViolationException('You do not own farm tile $tileIndex.');
   }
-  if (!_hasActiveRegionBonus(state, config, player.id, tileDef.region)) {
+  if (!_hasActiveRegionBonus(
+      state, config, player.id, tileDef.effectiveColorGroup)) {
     throw const RuleViolationException(
-      'Upgrading a farm requires owning all unmortgaged farms in its region.',
+      'Upgrading a farm requires owning all unmortgaged farms in its color group.',
     );
   }
   final currentGreenhouses = _effectiveGreenhouses(tileState);
@@ -2049,12 +2136,13 @@ bool _hasActiveRegionBonus(
   GameState state,
   GameConfig config,
   String playerId,
-  int regionId,
+  int? groupId,
 ) {
+  if (groupId == null) return false;
   var farmCount = 0;
   for (var i = 0; i < config.tiles.length; i++) {
     final def = config.tiles[i];
-    if (def.region == regionId && def.type == TileType.farm) {
+    if (def.effectiveColorGroup == groupId && def.type == TileType.farm) {
       farmCount++;
       if (state.tiles[i].ownerId != playerId || state.tiles[i].isMortgaged) {
         return false;
@@ -2069,13 +2157,20 @@ Set<int> _completeFarmRegionsOwned(
   GameConfig config,
   String playerId,
 ) {
+  final groupIds = <int>{};
+  for (final def in config.tiles) {
+    final gid = def.effectiveColorGroup;
+    if (def.type == TileType.farm && gid != null) {
+      groupIds.add(gid);
+    }
+  }
   final result = <int>{};
-  for (final r in config.regions) {
+  for (final gid in groupIds) {
     var farmCount = 0;
     var ownsAll = true;
     for (var i = 0; i < config.tiles.length; i++) {
       final def = config.tiles[i];
-      if (def.region == r.id && def.type == TileType.farm) {
+      if (def.effectiveColorGroup == gid && def.type == TileType.farm) {
         farmCount++;
         if (state.tiles[i].ownerId != playerId) {
           ownsAll = false;
@@ -2084,7 +2179,7 @@ Set<int> _completeFarmRegionsOwned(
       }
     }
     if (farmCount > 0 && ownsAll) {
-      result.add(r.id);
+      result.add(gid);
     }
   }
   return result;
@@ -2106,7 +2201,7 @@ GameState _stripUpgradesFromBrokenRegions(
     final def = config.tiles[i];
     final tile = nextState.tiles[i];
     if (def.type == TileType.farm &&
-        broken.contains(def.region) &&
+        broken.contains(def.effectiveColorGroup) &&
         tile.ownerId == playerId &&
         tile.upgrades.isNotEmpty) {
       nextState = _replaceTile(

@@ -48,7 +48,7 @@ class CropDef {
   }
 }
 
-/// Static board region definition.
+/// Static board region definition (board sides used by regional disasters).
 class RegionDef {
   final int id;
   final String name;
@@ -63,12 +63,35 @@ class RegionDef {
   }
 }
 
+/// Static color group definition for farm monopoly sets (8 color groups).
+class ColorGroupDef {
+  final int id;
+  final String name;
+  final String colorHex;
+
+  const ColorGroupDef({
+    required this.id,
+    required this.name,
+    required this.colorHex,
+  });
+
+  factory ColorGroupDef.fromJson(Map<String, dynamic> j) {
+    return ColorGroupDef(
+      id: _reqInt(j, 'id'),
+      name: _reqString(j, 'name'),
+      colorHex: _reqString(j, 'colorHex'),
+    );
+  }
+}
+
 /// Static board tile definition loaded from JSON.
 class TileDef {
   final int index;
   final TileType type;
   final String name;
   final int region;
+  final int? colorGroup;
+  final String? deckId;
   final int? price;
   final int? fee;
 
@@ -77,6 +100,8 @@ class TileDef {
     required this.type,
     required this.name,
     required this.region,
+    this.colorGroup,
+    this.deckId,
     this.price,
     this.fee,
   });
@@ -87,12 +112,21 @@ class TileDef {
       type == TileType.depot ||
       type == TileType.route;
 
+  /// Only farm tiles belong to a color group. Falls back to [region] for
+  /// legacy configs that omit `colorGroup`.
+  int? get effectiveColorGroup =>
+      type == TileType.farm ? (colorGroup ?? region) : null;
+
   factory TileDef.fromJson(Map<String, dynamic> j) {
+    final type =
+        _parseEnum(TileType.values, _reqString(j, 'type'), 'tile.type');
     return TileDef(
       index: _reqInt(j, 'index'),
-      type: _parseEnum(TileType.values, _reqString(j, 'type'), 'tile.type'),
+      type: type,
       name: _reqString(j, 'name'),
       region: _reqInt(j, 'region'),
+      colorGroup: _optInt(j, 'colorGroup'),
+      deckId: _optString(j, 'deck'),
       price: _optInt(j, 'price'),
       fee: _optInt(j, 'fee'),
     );
@@ -135,11 +169,12 @@ class DisasterCard {
   }
 }
 
-/// An event card drawn on Event tiles.
+/// An event card drawn on Event tiles (supports multiple named card stacks).
 class EventCard {
   final String id;
   final String name;
   final String description;
+  final String deck;
   final EventEffectKind effectKind;
   final int? amount;
   final int? targetTileIndex;
@@ -150,6 +185,7 @@ class EventCard {
     required this.id,
     required this.name,
     required this.description,
+    this.deck = 'default',
     required this.effectKind,
     this.amount,
     this.targetTileIndex,
@@ -163,6 +199,7 @@ class EventCard {
       id: _reqString(j, 'id'),
       name: _reqString(j, 'name'),
       description: _reqString(j, 'description'),
+      deck: _optString(j, 'deck') ?? 'default',
       effectKind: _parseEnum(
         EventEffectKind.values,
         _reqString(effect, 'kind'),
@@ -305,6 +342,7 @@ class RuleSettings {
 class GameConfig {
   final Map<String, CropDef> cropsById;
   final List<RegionDef> regions;
+  final List<ColorGroupDef> colorGroups;
   final List<TileDef> tiles;
   final Map<String, EventCard> eventCardsById;
   final Map<String, DisasterCard> disasterCardsById;
@@ -313,6 +351,7 @@ class GameConfig {
   GameConfig({
     required Map<String, CropDef> cropsById,
     required List<RegionDef> regions,
+    this.colorGroups = const [],
     required List<TileDef> tiles,
     required Map<String, EventCard> eventCardsById,
     required Map<String, DisasterCard> disasterCardsById,
@@ -322,6 +361,14 @@ class GameConfig {
         tiles = List.unmodifiable(tiles),
         eventCardsById = Map.unmodifiable(eventCardsById),
         disasterCardsById = Map.unmodifiable(disasterCardsById);
+
+  ColorGroupDef? colorGroupById(int? id) {
+    if (id == null) return null;
+    for (final g in colorGroups) {
+      if (g.id == id) return g;
+    }
+    return null;
+  }
 
   factory GameConfig.fromJson({
     required Map<String, dynamic> cropsJson,
@@ -370,6 +417,22 @@ class GameConfig {
       throw const ConfigValidationException('At least one region is required.');
     }
 
+    final colorGroupsRaw =
+        (boardAndCardsJson['colorGroups'] as List<dynamic>?) ?? const [];
+    final colorGroups = <ColorGroupDef>[];
+    final colorGroupIds = <int>{};
+    for (final item in colorGroupsRaw) {
+      if (item is! Map<String, dynamic>) {
+        throw const ConfigValidationException(
+            'Each colorGroup must be a JSON object.');
+      }
+      final group = ColorGroupDef.fromJson(item);
+      if (!colorGroupIds.add(group.id)) {
+        throw ConfigValidationException('Duplicate colorGroup id ${group.id}.');
+      }
+      colorGroups.add(group);
+    }
+
     final tilesRaw = _reqList(boardAndCardsJson, 'tiles');
     if (tilesRaw.isEmpty) {
       throw const ConfigValidationException('At least one tile is required.');
@@ -392,6 +455,13 @@ class GameConfig {
       if (!regionIds.contains(tile.region)) {
         throw ConfigValidationException(
           'Tile ${tile.index} ("${tile.name}") references unknown region ${tile.region}.',
+        );
+      }
+      if (colorGroupIds.isNotEmpty &&
+          tile.colorGroup != null &&
+          !colorGroupIds.contains(tile.colorGroup)) {
+        throw ConfigValidationException(
+          'Tile ${tile.index} ("${tile.name}") references unknown colorGroup ${tile.colorGroup}.',
         );
       }
       if (tile.isOwnable && (tile.price == null || tile.price! <= 0)) {
@@ -502,6 +572,7 @@ class GameConfig {
     return GameConfig(
       cropsById: cropsById,
       regions: regions,
+      colorGroups: List.unmodifiable(colorGroups),
       tiles: tiles,
       eventCardsById: eventCardsById,
       disasterCardsById: disasterCardsById,

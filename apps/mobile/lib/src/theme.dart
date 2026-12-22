@@ -13,12 +13,27 @@ class AppColors {
   static const terracotta = Color(0xFFC55738);
   static const skyBlue = Color(0xFF337AB7);
   static const dangerRed = Color(0xFFC0392B);
+  static const neutralUtility = Color(0xFF5C6B73);
+  static const uncoloredBg = Color(0xFFF7F4EE);
+  static const uncoloredHeader = Color(0xFFE7E1D6);
+  static const uncoloredBorder = Color(0xFFC8BFB0);
 
   static const List<Color> regionColors = [
     leafGreen,
     harvestGold,
     terracotta,
     skyBlue,
+  ];
+
+  static const List<Color> tileGroupPalette = [
+    Color(0xFF8D5524),
+    Color(0xFF0EA5E9),
+    Color(0xFFEC4899),
+    Color(0xFFF97316),
+    Color(0xFFEF4444),
+    Color(0xFFEAB308),
+    Color(0xFF10B981),
+    Color(0xFF1D4ED8),
   ];
 
   static const List<Color> playerColors = [
@@ -33,6 +48,41 @@ class AppColors {
 
   static Color playerColor(int index) =>
       playerColors[index % playerColors.length];
+
+  static Color parseHex(String hex, {Color fallback = leafGreen}) {
+    final cleaned = hex.replaceFirst('#', '').trim();
+    if (cleaned.length == 6) {
+      final value = int.tryParse('FF$cleaned', radix: 16);
+      if (value != null) return Color(value);
+    } else if (cleaned.length == 8) {
+      final value = int.tryParse(cleaned, radix: 16);
+      if (value != null) return Color(value);
+    }
+    return fallback;
+  }
+}
+
+/// Returns the Monopoly-style header color for [def]:
+/// - Farm tiles get their color group's color (8 distinct groups).
+/// - Ownable non-farm tiles (route, depot, marketStall) get a neutral slate.
+/// - Non-buyable tiles return null (no color).
+Color? tileAccentColor(TileDef def, GameConfig config) {
+  if (def.type == TileType.farm) {
+    final groupId = def.effectiveColorGroup;
+    final groupDef = config.colorGroupById(groupId);
+    if (groupDef != null) {
+      return AppColors.parseHex(groupDef.colorHex);
+    }
+    if (groupId != null) {
+      return AppColors
+          .tileGroupPalette[groupId % AppColors.tileGroupPalette.length];
+    }
+    return AppColors.leafGreen;
+  }
+  if (def.isOwnable) {
+    return AppColors.neutralUtility;
+  }
+  return null;
 }
 
 ThemeData buildAppTheme() {
@@ -81,7 +131,7 @@ String tileTypeLabel(TileType type) {
     TileType.marketStall => 'Market Stall',
     TileType.depot => 'Depot',
     TileType.route => 'Route',
-    TileType.event => 'Event',
+    TileType.event => 'Card Draw',
     TileType.fallow => 'Fallow Rest',
     TileType.levy => 'Levy',
     TileType.customsHold => 'Customs Hold',

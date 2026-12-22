@@ -7,6 +7,7 @@ import 'package:rules_engine/rules_engine.dart';
 import 'package:seasons_mobile/main.dart';
 import 'package:seasons_mobile/src/game_controller.dart';
 import 'package:seasons_mobile/src/screens/game_screen.dart';
+import 'package:seasons_mobile/src/widgets/mini_map.dart';
 import 'package:seasons_mobile/src/widgets/property_card.dart';
 
 void main() {
@@ -23,6 +24,8 @@ void main() {
     expect(find.text('Planting • Year 1'), findsOneWidget);
 
     // Roll 2d6 for Player 1
+    await tester.ensureVisible(find.text('Roll 2d6'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Roll 2d6'));
     await tester.pumpAndSettle();
 
@@ -103,30 +106,66 @@ void main() {
       seed: 88,
     );
 
-    // Tile 1 is Riverside Farm (price 60)
+    // Tile 1 is Riverside Farm (price 60); board tiles hold their own names directly.
     await tester.pumpWidget(
       MaterialApp(
         home: GameScreen(controller: controller, ownsController: false),
       ),
     );
-    await tester.tap(find.textContaining('Riverside Farm').first);
-    await tester.pumpAndSettle();
-
-    await tester.scrollUntilVisible(
-      find.text('Deed Card'),
-      150,
-      scrollable: find.byType(Scrollable).first,
+    // Both center card stacks and all tile names are shown directly on BoardMiniMap.
+    final boardFinder = find.byType(BoardMiniMap);
+    expect(boardFinder, findsOneWidget);
+    expect(
+      find.descendant(of: boardFinder, matching: find.text('Trade Winds')),
+      findsWidgets,
     );
-    expect(find.text('Deed Card'), findsOneWidget);
-    await tester.tap(find.text('Deed Card'));
+    expect(
+      find.descendant(of: boardFinder, matching: find.text('Village Granary')),
+      findsWidgets,
+    );
+    expect(
+      find.descendant(of: boardFinder, matching: find.text('Riverside Farm')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: boardFinder, matching: find.text('Royal Valley')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(of: boardFinder, matching: find.text('Riverside Farm')),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Purchase Price'), findsOneWidget);
-    expect(find.text('\$60'), findsOneWidget);
-    expect(find.text('With Full Region + Soil'), findsOneWidget);
-    expect(find.text('With 4 Greenhouses'), findsOneWidget);
-    expect(find.text('Mortgage Return'), findsOneWidget);
-    expect(find.text('+\$30'), findsOneWidget);
+    final deedFinder = find.byType(PropertyDeedCard);
+    expect(deedFinder, findsOneWidget);
+    expect(
+      find.descendant(of: deedFinder, matching: find.text('Purchase Price')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: deedFinder, matching: find.text('\$60')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: deedFinder,
+        matching: find.text('With Full Color Set + Soil'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: deedFinder, matching: find.text('With 4 Greenhouses')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: deedFinder, matching: find.text('Mortgage Return')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: deedFinder, matching: find.text('+\$30')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();

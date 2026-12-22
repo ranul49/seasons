@@ -137,7 +137,10 @@ class HeuristicBot {
       if (planted.seasonsGrown < crop.growSeasons) continue;
 
       final def = config.tiles[planted.tileIndex];
-      final regionBonus = _hasRegionBonus(state, config, player.id, def.region) ? 1 : 0;
+      final regionBonus =
+          _hasRegionBonus(state, config, player.id, def.effectiveColorGroup)
+              ? 1
+              : 0;
       final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
       final greenhouses = tileState.greenhouseCount > 0
           ? tileState.greenhouseCount
@@ -211,7 +214,7 @@ class HeuristicBot {
       if (t.ownerId == player.id &&
           def.type == TileType.farm &&
           !t.isMortgaged &&
-          _hasRegionBonus(state, config, player.id, def.region)) {
+          _hasRegionBonus(state, config, player.id, def.effectiveColorGroup)) {
         for (final tier in [
           UpgradeType.soil,
           UpgradeType.irrigation,
@@ -283,12 +286,13 @@ class HeuristicBot {
     GameState state,
     GameConfig config,
     String playerId,
-    int regionId,
+    int? groupId,
   ) {
+    if (groupId == null) return false;
     var count = 0;
     for (var i = 0; i < config.tiles.length; i++) {
       final def = config.tiles[i];
-      if (def.region == regionId && def.type == TileType.farm) {
+      if (def.effectiveColorGroup == groupId && def.type == TileType.farm) {
         count++;
         if (state.tiles[i].ownerId != playerId || state.tiles[i].isMortgaged) {
           return false;

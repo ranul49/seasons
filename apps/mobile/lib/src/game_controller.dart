@@ -153,11 +153,12 @@ class GameController extends ChangeNotifier {
     return free < 0 ? 0 : free;
   }
 
-  bool ownsFullRegion(String playerId, int regionId) {
+  bool ownsFullColorGroup(String playerId, int? groupId) {
+    if (groupId == null) return false;
     var count = 0;
     for (var i = 0; i < config.tiles.length; i++) {
       final def = config.tiles[i];
-      if (def.region == regionId && def.type == TileType.farm) {
+      if (def.effectiveColorGroup == groupId && def.type == TileType.farm) {
         count++;
         if (_state.tiles[i].ownerId != playerId ||
             _state.tiles[i].isMortgaged) {
@@ -168,16 +169,61 @@ class GameController extends ChangeNotifier {
     return count > 0;
   }
 
+  String tileGroupLabel(TileDef def) {
+    if (def.type == TileType.farm) {
+      final group = config.colorGroupById(def.effectiveColorGroup);
+      if (group != null) return group.name;
+      return config.regions.firstWhere((r) => r.id == def.region).name;
+    }
+    if (def.type == TileType.event && def.deckId != null) {
+      return deckDisplayName(def.deckId!);
+    }
+    return tileTypeLabel(def.type);
+  }
+
+  String deckDisplayName(String deckId) {
+    return switch (deckId) {
+      'tradeWinds' => 'Trade Winds',
+      'villageGranary' => 'Village Granary',
+      _ => 'Events',
+    };
+  }
+
+  List<String> get deckIds {
+    final ids = <String>[];
+    for (final tile in config.tiles) {
+      if (tile.type == TileType.event) {
+        final d = tile.deckId ?? 'default';
+        if (!ids.contains(d)) ids.add(d);
+      }
+    }
+    if (ids.isEmpty && _state.eventDecks.isNotEmpty) {
+      ids.addAll(_state.eventDecks.keys);
+    }
+    return ids;
+  }
+
+  int deckRemainingCount(String deckId) {
+    if (_state.eventDecks.containsKey(deckId)) {
+      return _state.eventDecks[deckId]!.length;
+    }
+    if (deckId == 'default') {
+      return _state.eventDeck.length;
+    }
+    return 0;
+  }
+
   int expectedHarvestBatches(int tileIndex, String playerId) {
     final def = config.tiles[tileIndex];
     final tileState = _state.tiles[tileIndex];
-    final regionBonus = ownsFullRegion(playerId, def.region) ? 1 : 0;
+    final groupBonus =
+        ownsFullColorGroup(playerId, def.effectiveColorGroup) ? 1 : 0;
     final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
     final greenhouses = tileState.greenhouseCount > 0
         ? tileState.greenhouseCount
         : (tileState.upgrades.contains(UpgradeType.greenhouse) ? 1 : 0);
     return 1 +
-        regionBonus +
+        groupBonus +
         soilBonus +
         greenhouses * config.rules.greenhouseHarvestBonusBatches;
   }

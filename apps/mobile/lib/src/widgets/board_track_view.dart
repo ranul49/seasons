@@ -130,8 +130,11 @@ class _TileTrackCard extends StatelessWidget {
     final state = controller.state;
     final def = config.tiles[tileIndex];
     final tileState = state.tiles[tileIndex];
-    final region = config.regions.firstWhere((r) => r.id == def.region);
-    final regionColor = AppColors.regionColor(def.region);
+    final accent = tileAccentColor(def, config);
+    final headerBg = accent ?? AppColors.uncoloredHeader;
+    final headerFg = accent != null ? Colors.white : AppColors.soilDark;
+    final subHeaderFg = accent != null ? Colors.white70 : AppColors.mutedText;
+    final headerLabel = controller.tileGroupLabel(def);
     final isCurrent = offsetFromCurrent == 0;
 
     final owner = tileState.ownerId != null
@@ -156,12 +159,15 @@ class _TileTrackCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: tileState.isMortgaged
               ? Colors.grey.shade200
-              : AppColors.cardBg,
+              : (def.isOwnable ? AppColors.cardBg : AppColors.uncoloredBg),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isCurrent
                 ? AppColors.harvestGold
-                : (isSelected ? AppColors.soilDark : regionColor.withValues(alpha: 0.35)),
+                : (isSelected
+                    ? AppColors.soilDark
+                    : (accent?.withValues(alpha: 0.45) ??
+                        AppColors.uncoloredBorder)),
             width: isCurrent ? 2.5 : (isSelected ? 2 : 1),
           ),
           boxShadow: isCurrent
@@ -180,26 +186,29 @@ class _TileTrackCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: regionColor,
+                color: headerBg,
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(14)),
               ),
               child: Row(
                 children: [
-                  Text(
-                    '#${def.index} ${region.name}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      '#${def.index} $headerLabel',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: headerFg,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   if (offsetFromCurrent == 0)
-                    const Text(
+                    Text(
                       'HERE',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: headerFg,
                         fontSize: 10,
                         fontWeight: FontWeight.w900,
                       ),
@@ -207,8 +216,8 @@ class _TileTrackCard extends StatelessWidget {
                   else if (offsetFromCurrent > 0)
                     Text(
                       '+$offsetFromCurrent',
-                      style: const TextStyle(
-                        color: Colors.white70,
+                      style: TextStyle(
+                        color: subHeaderFg,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
@@ -225,7 +234,7 @@ class _TileTrackCard extends StatelessWidget {
                     Row(
                       children: [
                         Icon(tileIcon(def.type),
-                            size: 20, color: regionColor),
+                            size: 20, color: accent ?? AppColors.soilDark),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(

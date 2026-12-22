@@ -248,6 +248,8 @@ class GameState {
   final MarketState market;
   final List<String> eventDeck;
   final List<String> eventDiscard;
+  final Map<String, List<String>> eventDecks;
+  final Map<String, List<String>> eventDiscards;
   final List<String> disasterDeck;
   final List<String> disasterDiscard;
   final AuctionState? auction;
@@ -276,6 +278,8 @@ class GameState {
     required this.market,
     required this.eventDeck,
     this.eventDiscard = const [],
+    this.eventDecks = const {},
+    this.eventDiscards = const {},
     required this.disasterDeck,
     this.disasterDiscard = const [],
     this.auction,
@@ -304,6 +308,8 @@ class GameState {
     MarketState? market,
     List<String>? eventDeck,
     List<String>? eventDiscard,
+    Map<String, List<String>>? eventDecks,
+    Map<String, List<String>>? eventDiscards,
     List<String>? disasterDeck,
     List<String>? disasterDiscard,
     AuctionState? auction,
@@ -335,6 +341,8 @@ class GameState {
       market: market ?? this.market,
       eventDeck: eventDeck ?? this.eventDeck,
       eventDiscard: eventDiscard ?? this.eventDiscard,
+      eventDecks: eventDecks ?? this.eventDecks,
+      eventDiscards: eventDiscards ?? this.eventDiscards,
       disasterDeck: disasterDeck ?? this.disasterDeck,
       disasterDiscard: disasterDiscard ?? this.disasterDiscard,
       auction: clearAuction ? null : (auction ?? this.auction),
