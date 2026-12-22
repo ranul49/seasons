@@ -1,0 +1,14 @@
+name: simulator
+description: Bot players and multi-game simulator for tuning the farm-to-market rules engine.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  rules_engine:
+    path: ../rules_engine
+
+dev_dependencies:
+  test: ^1.25.0

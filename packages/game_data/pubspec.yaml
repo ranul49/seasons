@@ -1,0 +1,4 @@
+name: game_data
+description: Placeholder JSON configuration files for crops, board tiles, regions, event cards, and disaster cards.
+version: 0.1.0
+publish_to: none

@@ -1,0 +1,14 @@
+{
+  "_note": "PROPOSED TUNED CROPS (for simulation comparison). Higher coffee plantCost & sellImpact; corn & tomatoes buffed so perishables/staples compete.",
+  "crops": [
+    { "id": "wheat",     "name": "Wheat",     "type": "staple",     "growSeasons": 2, "shelfLifeSeasons": 8, "basePrice": 8,  "volatility": 1, "sellImpact": 1, "plantCost": 2 },
+    { "id": "corn",      "name": "Corn",      "type": "staple",     "growSeasons": 1, "shelfLifeSeasons": 4, "basePrice": 7,  "volatility": 1, "sellImpact": 1, "plantCost": 2 },
+    { "id": "rice",      "name": "Rice",      "type": "staple",     "growSeasons": 3, "shelfLifeSeasons": 10,"basePrice": 11, "volatility": 1, "sellImpact": 1, "plantCost": 3 },
+    { "id": "soybeans",  "name": "Soybeans",  "type": "staple",     "growSeasons": 2, "shelfLifeSeasons": 4, "basePrice": 10, "volatility": 2, "sellImpact": 1, "plantCost": 3 },
+    { "id": "cotton",    "name": "Cotton",    "type": "cashCrop",   "growSeasons": 3, "shelfLifeSeasons": 8, "basePrice": 14, "volatility": 2, "sellImpact": 2, "plantCost": 5 },
+    { "id": "sugarcane", "name": "Sugarcane", "type": "cashCrop",   "growSeasons": 4, "shelfLifeSeasons": 3, "basePrice": 18, "volatility": 2, "sellImpact": 2, "plantCost": 6 },
+    { "id": "coffee",    "name": "Coffee",    "type": "cashCrop",   "growSeasons": 4, "shelfLifeSeasons": 8, "basePrice": 22, "volatility": 3, "sellImpact": 4, "plantCost": 11 },
+    { "id": "tomatoes",  "name": "Tomatoes",  "type": "perishable", "growSeasons": 1, "shelfLifeSeasons": 1, "basePrice": 13, "volatility": 3, "sellImpact": 2, "plantCost": 3 },
+    { "id": "potatoes",  "name": "Potatoes",  "type": "perishable", "growSeasons": 2, "shelfLifeSeasons": 3, "basePrice": 10, "volatility": 1, "sellImpact": 1, "plantCost": 2 }
+  ]
+}

@@ -1,0 +1,6 @@
+name: farm_market_monorepo
+description: Farm-to-market board game monorepo (Slice 1).
+publish_to: none
+
+environment:
+  sdk: ^3.5.0

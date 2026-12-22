@@ -1,0 +1,10 @@
+name: rules_engine
+description: Pure deterministic Dart rules engine for the farm-to-market board game.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dev_dependencies:
+  test: ^1.25.0

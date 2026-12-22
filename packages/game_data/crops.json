@@ -1,0 +1,22 @@
+{
+  "_note": "PLACEHOLDER VALUES. Tune these with the simulator, not by guessing. plantCost and sellImpact were added as placeholder fields per brief section 8.",
+  "_fields": {
+    "growSeasons": "seasons from planting until harvest",
+    "shelfLifeSeasons": "seasons a harvested batch can be stored before it spoils",
+    "basePrice": "price per batch when the market is at rest",
+    "volatility": "1 = low, 2 = medium, 3 = high seasonal price swings",
+    "sellImpact": "price drop per batch sold during a single sale",
+    "plantCost": "seed/planting cost per batch planted"
+  },
+  "crops": [
+    { "id": "wheat",     "name": "Wheat",     "type": "staple",     "growSeasons": 2, "shelfLifeSeasons": 8, "basePrice": 6,  "volatility": 1, "sellImpact": 1, "plantCost": 2 },
+    { "id": "corn",      "name": "Corn",      "type": "staple",     "growSeasons": 2, "shelfLifeSeasons": 8, "basePrice": 6,  "volatility": 1, "sellImpact": 1, "plantCost": 2 },
+    { "id": "rice",      "name": "Rice",      "type": "staple",     "growSeasons": 3, "shelfLifeSeasons": 8, "basePrice": 8,  "volatility": 1, "sellImpact": 1, "plantCost": 3 },
+    { "id": "soybeans",  "name": "Soybeans",  "type": "staple",     "growSeasons": 2, "shelfLifeSeasons": 4, "basePrice": 9,  "volatility": 2, "sellImpact": 1, "plantCost": 3 },
+    { "id": "cotton",    "name": "Cotton",    "type": "cashCrop",   "growSeasons": 3, "shelfLifeSeasons": 8, "basePrice": 11, "volatility": 2, "sellImpact": 2, "plantCost": 4 },
+    { "id": "sugarcane", "name": "Sugarcane", "type": "cashCrop",   "growSeasons": 4, "shelfLifeSeasons": 3, "basePrice": 14, "volatility": 2, "sellImpact": 2, "plantCost": 5 },
+    { "id": "coffee",    "name": "Coffee",    "type": "cashCrop",   "growSeasons": 4, "shelfLifeSeasons": 8, "basePrice": 20, "volatility": 3, "sellImpact": 3, "plantCost": 7 },
+    { "id": "tomatoes",  "name": "Tomatoes",  "type": "perishable", "growSeasons": 1, "shelfLifeSeasons": 1, "basePrice": 9,  "volatility": 3, "sellImpact": 2, "plantCost": 3 },
+    { "id": "potatoes",  "name": "Potatoes",  "type": "perishable", "growSeasons": 2, "shelfLifeSeasons": 2, "basePrice": 7,  "volatility": 1, "sellImpact": 1, "plantCost": 2 }
+  ]
+}

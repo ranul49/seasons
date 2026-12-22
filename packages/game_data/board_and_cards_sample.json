@@ -1,0 +1,32 @@
+{
+  "_note": "SAMPLE ONLY. The full board will have about 36 tiles in 4 regions of 9. All prices and fees are placeholders.",
+  "regions": [
+    { "id": 0, "name": "North" },
+    { "id": 1, "name": "East" },
+    { "id": 2, "name": "South" },
+    { "id": 3, "name": "West" }
+  ],
+  "tiles": [
+    { "index": 0,  "type": "start",       "name": "Start",          "region": 0 },
+    { "index": 1,  "type": "farm",        "name": "Riverside Farm", "region": 0, "price": 60 },
+    { "index": 2,  "type": "event",       "name": "Weather Watch",  "region": 0 },
+    { "index": 3,  "type": "depot",       "name": "Central Depot",  "region": 0, "price": 100, "fee": 8 },
+    { "index": 4,  "type": "farm",        "name": "Hillside Farm",  "region": 0, "price": 70 },
+    { "index": 9,  "type": "marketStall", "name": "East Market",    "region": 1, "price": 90,  "fee": 6 },
+    { "index": 10, "type": "route",       "name": "River Route",    "region": 1, "price": 120, "fee": 10 }
+  ],
+  "disasterCards": [
+    {
+      "id": "flash_flood",
+      "name": "Flash Flood",
+      "targets": { "tiles": [1, 4] },
+      "effect": { "kind": "destroyGrowingCrops", "severity": 1 }
+    },
+    {
+      "id": "northern_drought",
+      "name": "Northern Drought",
+      "targets": { "regions": [0] },
+      "effect": { "kind": "reduceYield", "severity": 2 }
+    }
+  ]
+}
