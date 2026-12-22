@@ -1,0 +1,98 @@
+name: Build & Release Seasons
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build_android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Test rules_engine
+        working-directory: packages/rules_engine
+        run: dart pub get && dart test
+      - name: Test simulator
+        working-directory: packages/simulator
+        run: dart pub get && dart test
+      - name: Build Android APK
+        working-directory: apps/mobile
+        run: |
+          flutter pub get
+          flutter test
+          flutter build apk --release
+      - name: Rename APK
+        run: cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk seasons-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seasons-android
+          path: seasons-android.apk
+
+  build_windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build Windows Desktop App
+        working-directory: apps/mobile
+        run: |
+          flutter pub get
+          flutter build windows --release
+      - name: Package Windows Zip
+        shell: pwsh
+        run: Compress-Archive -Path apps/mobile/build/windows/x64/runner/Release/* -DestinationPath seasons-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seasons-windows
+          path: seasons-windows.zip
+
+  build_web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build Web App
+        working-directory: apps/mobile
+        run: |
+          flutter pub get
+          flutter build web --release
+      - name: Package Web Zip
+        run: cd apps/mobile/build/web && zip -r ../../../../seasons-web.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seasons-web
+          path: seasons-web.zip
+
+  publish_release:
+    needs: [build_android, build_windows, build_web]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            seasons-android.apk
+            seasons-windows.zip
+            seasons-web.zip
