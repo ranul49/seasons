@@ -28,18 +28,46 @@ jobs:
       - name: Test simulator
         working-directory: packages/simulator
         run: dart pub get && dart test
-      - name: Build Android APK
+      - name: Generate non-debug release keystore
+        working-directory: apps/mobile/android
+        run: |
+          keytool -genkeypair -noprompt \
+            -keystore release-keystore.jks \
+            -alias seasons \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass seasons-release-key \
+            -keypass seasons-release-key \
+            -dname "CN=Seasons App, OU=Portfolio, O=Seasons, L=Lagos, C=NG"
+          cat << 'EOF' > key.properties
+          storePassword=seasons-release-key
+          keyPassword=seasons-release-key
+          keyAlias=seasons
+          storeFile=release-keystore.jks
+          EOF
+      - name: Build Android APKs (universal + split-per-abi)
         working-directory: apps/mobile
         run: |
           flutter pub get
           flutter test
           flutter build apk --release
-      - name: Rename APK
-        run: cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk seasons-android.apk
+          flutter build apk --release --split-per-abi
+      - name: Verify APK signatures and stage artifacts
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk seasons-android.apk
+          cp apps/mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk seasons-android-arm64.apk
+          cp apps/mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk seasons-android-armeabi-v7a.apk
+          "$APKSIGNER" verify --verbose --print-certs seasons-android.apk
+          "$APKSIGNER" verify --verbose --print-certs seasons-android-arm64.apk
       - uses: actions/upload-artifact@v4
         with:
           name: seasons-android
-          path: seasons-android.apk
+          path: |
+            seasons-android.apk
+            seasons-android-arm64.apk
+            seasons-android-armeabi-v7a.apk
 
   build_windows:
     runs-on: windows-latest
@@ -94,5 +122,7 @@ jobs:
         with:
           files: |
             seasons-android.apk
+            seasons-android-arm64.apk
+            seasons-android-armeabi-v7a.apk
             seasons-windows.zip
             seasons-web.zip

@@ -1,7 +1,7 @@
 name: seasons_mobile
 description: "Farm-to-market board game (mobile-first Flutter app + web)."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.14.0
