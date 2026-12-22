@@ -175,6 +175,11 @@ class PropertyDeedCard extends StatelessWidget {
                       'Greenhouse (max ${rules.maxGreenhousesPerFarm})',
                       '\$${config.upgradeCostFor(def.index, UpgradeType.greenhouse)} (sell +\$${config.upgradeCostFor(def.index, UpgradeType.greenhouse) ~/ 2})',
                     ),
+                    if (rules.conservatoryEnabled)
+                      _cardRow(
+                        'Export Conservatory (4 GH trade-in)',
+                        '\$${config.upgradeCostFor(def.index, UpgradeType.conservatory)} (sell +\$${config.upgradeCostFor(def.index, UpgradeType.conservatory) ~/ 2})',
+                      ),
                   ],
 
                   const Divider(height: 20),
@@ -218,6 +223,14 @@ class PropertyDeedCard extends StatelessWidget {
       return '$rentStr$batches batches$cashStr • -$pct% dmg';
     }
 
+    final conservatoryLevel = rules.maxGreenhousesPerFarm + 1;
+    final conservatoryBatches = 1 + 1 + 1 + conservatoryLevel * ghBatches;
+    final conservatoryCash = conservatoryLevel * ghCash;
+    final conservatoryCashStr =
+        conservatoryCash > 0 ? ' + \$$conservatoryCash' : '';
+    final conservatoryRentStr =
+        schedule?.conservatory != null ? '\$${schedule!.conservatory} rent • ' : '';
+
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -239,7 +252,8 @@ class PropertyDeedCard extends StatelessWidget {
             schedule != null ? '\$${schedule.soil} rent • 3 batches' : '3 batches',
             highlight: tileState.upgrades.contains(UpgradeType.soil) &&
                 !tileState.upgrades.contains(UpgradeType.irrigation) &&
-                tileState.greenhouseCount == 0,
+                tileState.greenhouseCount == 0 &&
+                !tileState.upgrades.contains(UpgradeType.conservatory),
           ),
           _cardRow(
             'With Irrigation (-1 disaster)',
@@ -247,14 +261,22 @@ class PropertyDeedCard extends StatelessWidget {
                 ? '\$${schedule.irrigation} rent • -1 dmg'
                 : '-1 disaster level',
             highlight: tileState.upgrades.contains(UpgradeType.irrigation) &&
-                tileState.greenhouseCount == 0,
+                tileState.greenhouseCount == 0 &&
+                !tileState.upgrades.contains(UpgradeType.conservatory),
           ),
           const Divider(height: 12),
           for (var h = 1; h <= rules.maxGreenhousesPerFarm; h++)
             _cardRow(
               'With $h ${h == 1 ? 'Greenhouse' : 'Greenhouses'}',
               houseLine(h),
-              highlight: tileState.greenhouseCount == h,
+              highlight: tileState.greenhouseCount == h &&
+                  !tileState.upgrades.contains(UpgradeType.conservatory),
+            ),
+          if (rules.conservatoryEnabled)
+            _cardRow(
+              'With Export Conservatory',
+              '$conservatoryRentStr$conservatoryBatches batches$conservatoryCashStr • -100% dmg',
+              highlight: tileState.upgrades.contains(UpgradeType.conservatory),
             ),
         ],
       ),

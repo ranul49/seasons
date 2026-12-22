@@ -88,8 +88,8 @@ void main() {
 
       final initialCp = List<String>.from(state.eventDecks['courierPost']!);
       final initialFg = List<String>.from(state.eventDecks['farmersGuild']!);
-      expect(initialCp, hasLength(6));
-      expect(initialFg, hasLength(6));
+      expect(initialCp, hasLength(16));
+      expect(initialFg, hasLength(16));
 
       // Place p1 at tile 0 and roll 1+1=2 to land on tile 2 (Farmer's Guild).
       state = state.copyWith(
@@ -323,6 +323,201 @@ void main() {
       expect(afterRoll.players[0].position, equals(1));
       expect(afterRoll.players[0].money, equals(1500 + 200 - 2));
       expect(afterRoll.players[1].money, equals(1500 + 2));
+    });
+
+    test('32-greenhouse bank cap blocks shortages and Export Conservatory trades 4 greenhouses back',
+        () {
+      var state = createInitialState(
+        config: tunedConfig,
+        players: const [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+        seed: 91,
+      );
+
+      // Give p1 full Group 0 (1, 3), full Group 1 (6, 8, 9), full Group 2 (11, 13, 14),
+      // and full Group 7 (37, 39) with 8 tiles at 4 greenhouses each (= 32 total on board).
+      final eightFarmsWithFour = {1, 3, 6, 8, 9, 11, 13, 14};
+      state = state.copyWith(
+        players: [state.players[0].copyWith(money: 5000), state.players[1]],
+        tiles: [
+          for (final t in state.tiles)
+            if (eightFarmsWithFour.contains(t.index))
+              t.copyWith(
+                ownerId: 'p1',
+                upgrades: const {
+                  UpgradeType.soil,
+                  UpgradeType.irrigation,
+                  UpgradeType.greenhouse,
+                },
+                greenhouseCount: 4,
+              )
+            else if (t.index == 37 || t.index == 39)
+              t.copyWith(
+                ownerId: 'p1',
+                upgrades: const {UpgradeType.soil, UpgradeType.irrigation},
+              )
+            else
+              t,
+        ],
+      );
+
+      expect(bankGreenhousesUsed(state), equals(32));
+      expect(bankGreenhousesRemaining(state, tunedConfig), equals(0));
+
+      // Bank out of greenhouses -> buying a 33rd greenhouse on tile 39 fails!
+      expect(
+        () => applyAction(
+          state,
+          const BuyUpgrade(39, UpgradeType.greenhouse),
+          tunedConfig,
+        ),
+        throwsA(isA<RuleViolationException>()),
+      );
+
+      // Upgrading tile 14 (Blossom Ridge) to Export Conservatory returns 4 greenhouses!
+      state = applyAction(
+        state,
+        const BuyUpgrade(14, UpgradeType.conservatory),
+        tunedConfig,
+      );
+      expect(
+        state.tiles[14].upgrades.contains(UpgradeType.conservatory),
+        isTrue,
+      );
+      expect(state.tiles[14].greenhouseCount, equals(0));
+      expect(bankGreenhousesUsed(state), equals(28));
+      expect(bankGreenhousesRemaining(state, tunedConfig), equals(4));
+      expect(bankConservatoriesRemaining(state, tunedConfig), equals(11));
+      expect(
+        calculateTileToll(state, tunedConfig, tunedConfig.tiles[14], 'p1'),
+        equals(900),
+      );
+
+      // Now 4 greenhouses are available again for Royal Valley (tile 39) -> Conservatory ($2,000)!
+      for (var i = 0; i < 4; i++) {
+        state = applyAction(
+          state,
+          const BuyUpgrade(39, UpgradeType.greenhouse),
+          tunedConfig,
+        );
+      }
+      state = applyAction(
+        state,
+        const BuyUpgrade(39, UpgradeType.conservatory),
+        tunedConfig,
+      );
+      expect(
+        calculateTileToll(state, tunedConfig, tunedConfig.tiles[39], 'p1'),
+        equals(2000),
+      );
+
+      // Selling Royal Valley conservatory refunds $100 and restores 4 greenhouses from bank.
+      final moneyBeforeSell = state.players[0].money;
+      state = applyAction(
+        state,
+        const SellUpgrade(39, UpgradeType.conservatory),
+        tunedConfig,
+      );
+      expect(state.players[0].money, equals(moneyBeforeSell + 100));
+      expect(state.tiles[39].upgrades.contains(UpgradeType.conservatory), isFalse);
+      expect(state.tiles[39].greenhouseCount, equals(4));
+    });
+
+    test('Expanded 16-card events handle 2x nearest route, per-upgrade assessment, and gala collect',
+        () {
+      var state = createInitialState(
+        config: tunedConfig,
+        players: const [
+          (id: 'p1', name: 'Ada'),
+          (id: 'p2', name: 'Tunde'),
+          (id: 'p3', name: 'Chidi'),
+        ],
+        seed: 77,
+      );
+
+      // p2 owns 2 routes (5, 15). p1 on tile 2 rolls 2+3=5 onto tile 7 (Courier Post)
+      // drawing cp_nearest_route_1 -> lands on tile 15 paying 2 * $50 = $100 toll!
+      state = state.copyWith(
+        players: [
+          state.players[0].copyWith(position: 2, money: 1500),
+          state.players[1].copyWith(money: 1500),
+          state.players[2].copyWith(money: 1500),
+        ],
+        tiles: [
+          for (final t in state.tiles)
+            if (t.index == 5 || t.index == 15)
+              t.copyWith(ownerId: 'p2')
+            else if (t.index == 1)
+              t.copyWith(
+                ownerId: 'p1',
+                upgrades: const {
+                  UpgradeType.soil,
+                  UpgradeType.irrigation,
+                  UpgradeType.greenhouse,
+                },
+                greenhouseCount: 3,
+              )
+            else if (t.index == 3)
+              t.copyWith(
+                ownerId: 'p1',
+                upgrades: const {
+                  UpgradeType.soil,
+                  UpgradeType.irrigation,
+                  UpgradeType.conservatory,
+                },
+              )
+            else
+              t,
+        ],
+        eventDecks: {
+          'courierPost': [
+            'cp_nearest_route_1',
+            'cp_general_repairs',
+            'cp_back_three',
+          ],
+          'farmersGuild': ['fg_harvest_gala'],
+        },
+      );
+
+      final c1 = _findCounterForRoll(state.seed, state.rngCounter, 2, 3);
+      state = applyAction(
+        state.copyWith(rngCounter: c1),
+        const RollDice(),
+        tunedConfig,
+      );
+      expect(state.players[0].position, equals(15));
+      expect(state.players[0].money, equals(1400)); // paid 2x $50 route toll
+      expect(state.players[1].money, equals(1600));
+
+      // Next roll 1+1=2 from tile 15 -> tile 17 (Farmer's Guild) draws fg_harvest_gala ($50 from p2 & p3)
+      final c2 = _findCounterForRoll(state.seed, state.rngCounter, 1, 1);
+      state = applyAction(
+        state.copyWith(
+          rngCounter: c2,
+          phase: TurnPhase.awaitingRoll,
+          canRollAgain: false,
+        ),
+        const RollDice(),
+        tunedConfig,
+      );
+      expect(state.lastEventCardId, equals('fg_harvest_gala'));
+      expect(state.players[0].money, equals(1500)); // +50 from p2, +50 from p3
+      expect(state.players[1].money, equals(1550));
+      expect(state.players[2].money, equals(1450));
+
+      // Roll 2+3=5 from tile 17 -> tile 22 (Courier Post) draws cp_general_repairs
+      // 3 greenhouses * $25 + 1 conservatory * $100 = $175.
+      final c3 = _findCounterForRoll(state.seed, state.rngCounter, 2, 3);
+      state = applyAction(
+        state.copyWith(
+          rngCounter: c3,
+          phase: TurnPhase.awaitingRoll,
+          canRollAgain: false,
+        ),
+        const RollDice(),
+        tunedConfig,
+      );
+      expect(state.lastEventCardId, equals('cp_general_repairs'));
+      expect(state.players[0].money, equals(1325));
     });
   });
 }

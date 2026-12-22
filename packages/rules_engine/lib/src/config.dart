@@ -189,6 +189,7 @@ class EventCard {
   final String deck;
   final EventEffectKind effectKind;
   final int? amount;
+  final int? conservatoryAmount;
   final int? targetTileIndex;
   final String? cropId;
   final bool keepable;
@@ -200,6 +201,7 @@ class EventCard {
     this.deck = 'default',
     required this.effectKind,
     this.amount,
+    this.conservatoryAmount,
     this.targetTileIndex,
     this.cropId,
     this.keepable = false,
@@ -218,6 +220,7 @@ class EventCard {
         'eventCard.effect.kind',
       ),
       amount: _optInt(effect, 'amount'),
+      conservatoryAmount: _optInt(effect, 'conservatoryAmount'),
       targetTileIndex: _optInt(effect, 'targetTileIndex'),
       cropId: _optString(effect, 'cropId'),
       keepable: (j['keepable'] as bool?) ?? false,
@@ -253,6 +256,9 @@ class RuleSettings {
   final int greenhouseHarvestCashBonus;
   final int maxEventChainDepth;
   final bool exponentialRouteTolls;
+  final bool conservatoryEnabled;
+  final int maxBankGreenhouses;
+  final int maxBankConservatories;
 
   const RuleSettings({
     this.startingMoney = 500,
@@ -267,6 +273,7 @@ class RuleSettings {
       UpgradeType.soil: 40,
       UpgradeType.irrigation: 60,
       UpgradeType.greenhouse: 90,
+      UpgradeType.conservatory: 90,
     },
     this.marketSellBonus = 2,
     this.emergencySaleMultiplierNumerator = 1,
@@ -284,6 +291,9 @@ class RuleSettings {
     this.greenhouseHarvestCashBonus = 0,
     this.maxEventChainDepth = 2,
     this.exponentialRouteTolls = false,
+    this.conservatoryEnabled = false,
+    this.maxBankGreenhouses = 0,
+    this.maxBankConservatories = 0,
   });
 
   factory RuleSettings.fromJson(Map<String, dynamic> j) {
@@ -292,6 +302,7 @@ class RuleSettings {
       UpgradeType.soil: 40,
       UpgradeType.irrigation: 60,
       UpgradeType.greenhouse: 90,
+      UpgradeType.conservatory: 90,
     };
     if (rawCosts != null) {
       for (final entry in rawCosts.entries) {
@@ -350,6 +361,10 @@ class RuleSettings {
       maxEventChainDepth: _optInt(j, 'maxEventChainDepth') ?? 2,
       exponentialRouteTolls:
           (j['exponentialRouteTolls'] as bool?) ?? false,
+      conservatoryEnabled:
+          (j['conservatoryEnabled'] as bool?) ?? false,
+      maxBankGreenhouses: _optInt(j, 'maxBankGreenhouses') ?? 0,
+      maxBankConservatories: _optInt(j, 'maxBankConservatories') ?? 0,
     );
   }
 }
@@ -394,7 +409,8 @@ class GameConfig {
     final group = colorGroupById(tile.effectiveColorGroup);
     final custom = tile.houseCost ?? group?.houseCost;
     if (custom != null) return custom;
-    return rules.upgradeCosts[upgrade]!;
+    return rules.upgradeCosts[upgrade] ??
+        rules.upgradeCosts[UpgradeType.greenhouse]!;
   }
 
   /// Returns the landing rent schedule for a farm tile, or `null` when the tile
@@ -405,6 +421,7 @@ class GameConfig {
     int soil,
     int irrigation,
     List<int> greenhouses,
+    int? conservatory,
   })? farmRentSchedule(int tileIndex) {
     final tile = tiles[tileIndex];
     final base = tile.baseRent;
@@ -417,6 +434,9 @@ class GameConfig {
     final h3 = tile.houseRents.length > 2 ? tile.houseRents[2] : h2 * 2;
     final h4 =
         tile.houseRents.length > 3 ? tile.houseRents[3] : (h3 * 5) ~/ 4;
+    final int? conservatory = tile.houseRents.length > 4
+        ? tile.houseRents[4]
+        : (rules.conservatoryEnabled ? (h4 * 5) ~/ 4 : null);
     final gap = h1 - fullSet;
     final soil = gap > 0 ? fullSet + gap ~/ 3 : fullSet;
     final irrigation = gap > 0 ? fullSet + (gap * 2) ~/ 3 : fullSet;
@@ -426,6 +446,7 @@ class GameConfig {
       soil: soil,
       irrigation: irrigation,
       greenhouses: [h1, h2, h3, h4],
+      conservatory: conservatory,
     );
   }
 

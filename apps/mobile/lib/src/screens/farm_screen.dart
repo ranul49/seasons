@@ -125,7 +125,11 @@ class FarmScreen extends StatelessWidget {
           _ColorSetProgressCard(controller: controller, playerId: player.id),
           const SizedBox(height: 10),
         ],
-        Row(
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
           children: [
             const Text(
               'Owned Properties & Farms',
@@ -135,25 +139,54 @@ class FarmScreen extends StatelessWidget {
                 color: AppColors.soilDark,
               ),
             ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: player.startPassCount >= config.rules.lapsBeforeBuy
-                    ? AppColors.leafGreen.withValues(alpha: 0.14)
-                    : AppColors.uncoloredHeader,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                'Passes: ${player.startPassCount}/${config.rules.lapsBeforeBuy}',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  color: player.startPassCount >= config.rules.lapsBeforeBuy
-                      ? AppColors.leafGreen
-                      : AppColors.soilDark,
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (config.rules.maxBankGreenhouses > 0)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: bankGreenhousesRemaining(state, config) == 0
+                          ? AppColors.dangerRed.withValues(alpha: 0.12)
+                          : AppColors.uncoloredHeader,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Bank GH ${bankGreenhousesRemaining(state, config)}/${config.rules.maxBankGreenhouses}'
+                      '${config.rules.maxBankConservatories > 0 ? ' • EC ${bankConservatoriesRemaining(state, config)}/${config.rules.maxBankConservatories}' : ''}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: bankGreenhousesRemaining(state, config) == 0
+                            ? AppColors.dangerRed
+                            : AppColors.soilDark,
+                      ),
+                    ),
+                  ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: player.startPassCount >= config.rules.lapsBeforeBuy
+                        ? AppColors.leafGreen.withValues(alpha: 0.14)
+                        : AppColors.uncoloredHeader,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'Passes: ${player.startPassCount}/${config.rules.lapsBeforeBuy}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: player.startPassCount >= config.rules.lapsBeforeBuy
+                          ? AppColors.leafGreen
+                          : AppColors.soilDark,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ],
         ),
@@ -483,7 +516,8 @@ class _OwnedTileCard extends StatelessWidget {
                         !tileState.upgrades.contains(UpgradeType.irrigation),
                     canSell: canAct &&
                         tileState.upgrades.contains(UpgradeType.irrigation) &&
-                        greenhouses == 0,
+                        greenhouses == 0 &&
+                        !tileState.upgrades.contains(UpgradeType.conservatory),
                     cost: config.upgradeCostFor(
                         def.index, UpgradeType.irrigation),
                     onBuy: () => controller.dispatch(
@@ -495,12 +529,17 @@ class _OwnedTileCard extends StatelessWidget {
                     tier: UpgradeType.greenhouse,
                     label:
                         'Greenhouse ($greenhouses/${config.rules.maxGreenhousesPerFarm})',
-                    built: greenhouses > 0,
+                    built: greenhouses > 0 ||
+                        tileState.upgrades.contains(UpgradeType.conservatory),
                     canBuy: canAct &&
                         fullGroup &&
                         tileState.upgrades.contains(UpgradeType.irrigation) &&
-                        greenhouses < config.rules.maxGreenhousesPerFarm,
-                    canSell: canAct && greenhouses > 0,
+                        !tileState.upgrades.contains(UpgradeType.conservatory) &&
+                        greenhouses < config.rules.maxGreenhousesPerFarm &&
+                        bankGreenhousesRemaining(state, config) > 0,
+                    canSell: canAct &&
+                        greenhouses > 0 &&
+                        !tileState.upgrades.contains(UpgradeType.conservatory),
                     cost: config.upgradeCostFor(
                         def.index, UpgradeType.greenhouse),
                     onBuy: () => controller.dispatch(
@@ -508,6 +547,28 @@ class _OwnedTileCard extends StatelessWidget {
                     onSell: () => controller.dispatch(
                         SellUpgrade(def.index, UpgradeType.greenhouse)),
                   ),
+                  if (config.rules.conservatoryEnabled)
+                    _upgradeChip(
+                      tier: UpgradeType.conservatory,
+                      label: 'Conservatory',
+                      built: tileState.upgrades
+                          .contains(UpgradeType.conservatory),
+                      canBuy: canAct &&
+                          fullGroup &&
+                          greenhouses >= config.rules.maxGreenhousesPerFarm &&
+                          !tileState.upgrades
+                              .contains(UpgradeType.conservatory) &&
+                          bankConservatoriesRemaining(state, config) > 0,
+                      canSell: canAct &&
+                          tileState.upgrades
+                              .contains(UpgradeType.conservatory),
+                      cost: config.upgradeCostFor(
+                          def.index, UpgradeType.conservatory),
+                      onBuy: () => controller.dispatch(
+                          BuyUpgrade(def.index, UpgradeType.conservatory)),
+                      onSell: () => controller.dispatch(
+                          SellUpgrade(def.index, UpgradeType.conservatory)),
+                    ),
                 ],
               ),
             ],

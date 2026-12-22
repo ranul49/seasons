@@ -402,6 +402,31 @@ class _UpgradeTierPainter extends CustomPainter {
         canvas.drawLine(Offset(12 * s, 4.5 * s), Offset(12 * s, 19.5 * s), stroke);
         canvas.drawLine(Offset(3.5 * s, 13 * s), Offset(20.5 * s, 13 * s), stroke);
         break;
+
+      case UpgradeType.conservatory:
+        // conservatory_tier: grand arched dome + twin wings + doorway
+        final wings = Path()
+          ..moveTo(3 * s, 12.5 * s)
+          ..lineTo(7 * s, 10 * s)
+          ..lineTo(7 * s, 19.5 * s)
+          ..lineTo(3 * s, 19.5 * s)
+          ..close()
+          ..moveTo(17 * s, 10 * s)
+          ..lineTo(21 * s, 12.5 * s)
+          ..lineTo(21 * s, 19.5 * s)
+          ..lineTo(17 * s, 19.5 * s)
+          ..close();
+        canvas.drawPath(wings, stroke);
+        final dome = Path()
+          ..moveTo(7 * s, 10 * s)
+          ..arcToPoint(Offset(17 * s, 10 * s), radius: Radius.circular(5 * s))
+          ..lineTo(17 * s, 19.5 * s)
+          ..lineTo(7 * s, 19.5 * s)
+          ..close();
+        canvas.drawPath(dome, stroke);
+        canvas.drawLine(Offset(12 * s, 5 * s), Offset(12 * s, 3 * s), stroke);
+        canvas.drawRect(Rect.fromLTWH(10.2 * s, 14 * s, 3.6 * s, 5.5 * s), stroke);
+        break;
     }
   }
 

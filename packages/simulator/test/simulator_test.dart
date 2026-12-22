@@ -67,4 +67,47 @@ void main() {
     expect(summary.gamesRun, 10);
     expect(summary.completedGames + summary.stalemates, 10);
   });
+
+  test('Tuned Monopoly 40-tile config completes competitive and co-op batches cleanly',
+      () {
+    final tunedCrops = jsonDecode(
+      File('../game_data/tuned_crops.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final tunedBoard = jsonDecode(
+      File('../game_data/tuned_board_and_cards.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final tunedConfig = GameConfig.fromJson(
+      cropsJson: tunedCrops,
+      boardAndCardsJson: tunedBoard,
+    );
+
+    final seats = [
+      for (var i = 1; i <= 4; i++)
+        (id: 'p$i', name: 'Mono$i', bot: const HeuristicBot()),
+    ];
+
+    final comp = SimulationRunner.runBatch(
+      config: tunedConfig,
+      seats: seats,
+      games: 12,
+      startSeed: 1000,
+      mode: GameMode.competitive,
+      maxActionsPerGame: 6000,
+    );
+    expect(comp.gamesRun, 12);
+    expect(comp.completedGames, greaterThan(0));
+    expect(comp.totalTradesAccepted, greaterThan(0));
+    expect(comp.totalConservatories, greaterThan(0));
+
+    final coop = SimulationRunner.runBatch(
+      config: tunedConfig,
+      seats: seats,
+      games: 6,
+      startSeed: 5000,
+      mode: GameMode.coop,
+      maxActionsPerGame: 6000,
+    );
+    expect(coop.gamesRun, 6);
+    expect(coop.completedGames + coop.stalemates, 6);
+  });
 }

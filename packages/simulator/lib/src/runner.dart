@@ -19,6 +19,10 @@ class MatchResult {
   final int disastersTriggered;
   final int upgradesBuilt;
   final int bankruptcies;
+  final int tradesAccepted;
+  final int conservatoriesBuilt;
+  final bool bankShortageHit;
+  final List<int> winnerCompletedColorGroups;
 
   const MatchResult({
     required this.seed,
@@ -36,6 +40,10 @@ class MatchResult {
     required this.disastersTriggered,
     required this.upgradesBuilt,
     required this.bankruptcies,
+    this.tradesAccepted = 0,
+    this.conservatoriesBuilt = 0,
+    this.bankShortageHit = false,
+    this.winnerCompletedColorGroups = const [],
   });
 }
 
@@ -58,6 +66,10 @@ class BatchSummary {
   final int totalDisasters;
   final int totalUpgrades;
   final int totalBankruptcies;
+  final int totalTradesAccepted;
+  final int totalConservatories;
+  final int shortageGames;
+  final Map<int, int> winsByColorGroup;
 
   const BatchSummary({
     required this.mode,
@@ -77,6 +89,10 @@ class BatchSummary {
     required this.totalDisasters,
     required this.totalUpgrades,
     required this.totalBankruptcies,
+    this.totalTradesAccepted = 0,
+    this.totalConservatories = 0,
+    this.shortageGames = 0,
+    this.winsByColorGroup = const {},
   });
 }
 
@@ -107,6 +123,9 @@ class SimulationRunner {
     var disasters = 0;
     var upgrades = 0;
     var bankruptcies = 0;
+    var tradesAccepted = 0;
+    var conservatories = 0;
+    var bankShortageHit = false;
     var actions = 0;
 
     while (state.phase != TurnPhase.gameOver && actions < maxActions) {
@@ -125,6 +144,11 @@ class SimulationRunner {
         plantedByCrop[action.cropId] = (plantedByCrop[action.cropId] ?? 0) + 1;
       } else if (action is BuyUpgrade) {
         upgrades++;
+        if (action.upgrade == UpgradeType.conservatory) {
+          conservatories++;
+        }
+      } else if (action is AcceptTrade) {
+        tradesAccepted++;
       } else if (action is DeclareBankruptcy) {
         bankruptcies++;
       } else if (action is HarvestCrop) {
@@ -144,6 +168,11 @@ class SimulationRunner {
             (emergencySoldByCrop[action.cropId] ?? 0) + action.batches;
       }
 
+      if (config.rules.maxBankGreenhouses > 0 &&
+          bankGreenhousesRemaining(state, config) == 0) {
+        bankShortageHit = true;
+      }
+
       if (state.disasterDiscard.length > prevDisasterCount) {
         disasters += state.disasterDiscard.length - prevDisasterCount;
       }
@@ -159,6 +188,11 @@ class SimulationRunner {
         }
       }
     }
+
+    final winnerId = state.outcome?.winnerPlayerId;
+    final winnerGroups = winnerId != null
+        ? _completedGroupsFor(state, config, winnerId)
+        : const <int>[];
 
     return MatchResult(
       seed: seed,
@@ -176,7 +210,30 @@ class SimulationRunner {
       disastersTriggered: disasters,
       upgradesBuilt: upgrades,
       bankruptcies: bankruptcies,
+      tradesAccepted: tradesAccepted,
+      conservatoriesBuilt: conservatories,
+      bankShortageHit: bankShortageHit,
+      winnerCompletedColorGroups: winnerGroups,
     );
+  }
+
+  static List<int> _completedGroupsFor(
+    GameState state,
+    GameConfig config,
+    String playerId,
+  ) {
+    final groupTiles = <int, List<int>>{};
+    for (final def in config.tiles) {
+      final gid = def.effectiveColorGroup;
+      if (def.type == TileType.farm && gid != null) {
+        groupTiles.putIfAbsent(gid, () => []).add(def.index);
+      }
+    }
+    return [
+      for (final entry in groupTiles.entries)
+        if (entry.value.every((i) => state.tiles[i].ownerId == playerId))
+          entry.key,
+    ];
   }
 
   static BatchSummary runBatch({
@@ -202,6 +259,10 @@ class SimulationRunner {
     var disasters = 0;
     var upgrades = 0;
     var bankruptcies = 0;
+    var tradesAccepted = 0;
+    var conservatories = 0;
+    var shortageGames = 0;
+    final winsByColorGroup = <int, int>{};
 
     for (var i = 0; i < games; i++) {
       final result = runMatch(
@@ -218,6 +279,9 @@ class SimulationRunner {
           if (outcome.winnerPlayerId != null) {
             final w = outcome.winnerPlayerId!;
             winsByPlayer[w] = (winsByPlayer[w] ?? 0) + 1;
+            for (final gid in result.winnerCompletedColorGroups) {
+              winsByColorGroup[gid] = (winsByColorGroup[gid] ?? 0) + 1;
+            }
           } else if (outcome.coopWon) {
             coopWins++;
           } else {
@@ -238,6 +302,9 @@ class SimulationRunner {
       disasters += result.disastersTriggered;
       upgrades += result.upgradesBuilt;
       bankruptcies += result.bankruptcies;
+      tradesAccepted += result.tradesAccepted;
+      conservatories += result.conservatoriesBuilt;
+      if (result.bankShortageHit) shortageGames++;
     }
 
     return BatchSummary(
@@ -258,6 +325,10 @@ class SimulationRunner {
       totalDisasters: disasters,
       totalUpgrades: upgrades,
       totalBankruptcies: bankruptcies,
+      totalTradesAccepted: tradesAccepted,
+      totalConservatories: conservatories,
+      shortageGames: shortageGames,
+      winsByColorGroup: Map.unmodifiable(winsByColorGroup),
     );
   }
 

@@ -214,6 +214,8 @@ void main() {
     expect(find.text('\$50'), findsOneWidget);
     expect(find.textContaining('\$200 (sell +\$100)'), findsWidgets);
     expect(find.textContaining('\$1700 rent'), findsOneWidget);
+    expect(find.text('With Export Conservatory'), findsOneWidget);
+    expect(find.textContaining('\$2000 rent'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();

@@ -3,7 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 /// Strategy preference used to compare crop families in simulation.
 enum BotCropPreference { balanced, preferStaples, preferCashCrops, preferPerishables }
 
-/// Deterministic heuristic bot that only emits valid [GameAction]s.
+/// Deterministic Monopoly-aware heuristic bot that only emits valid [GameAction]s.
 class HeuristicBot {
   final BotCropPreference cropPreference;
   final int cashReserve;
@@ -23,13 +23,22 @@ class HeuristicBot {
         return const TriggerWeatherDisaster();
 
       case TurnPhase.awaitingTradeResponse:
-        return RejectTrade(state.pendingTrade!.toPlayerId);
+        final trade = state.pendingTrade!;
+        return _shouldAcceptTrade(state, config, trade)
+            ? AcceptTrade(trade.toPlayerId)
+            : RejectTrade(trade.toPlayerId);
 
       case TurnPhase.awaitingBuyDecision:
         final player = _player(state, state.currentPlayerId);
         final tileDef = config.tiles[player.position];
         final price = tileDef.price ?? 0;
-        final reserve = tileDef.type == TileType.depot ? 20 : cashReserve;
+        final completesSet =
+            _wouldCompleteGroup(state, config, player.id, tileDef);
+        final isUtilityUrgent =
+            (tileDef.type == TileType.depot || tileDef.type == TileType.route) &&
+                _ownedCount(state, config, player.id, tileDef.type) == 0;
+        final reserve =
+            (completesSet || isUtilityUrgent) ? 15 : cashReserve;
         if (player.money >= price + reserve) {
           return BuyTile(player.position);
         }
@@ -40,11 +49,23 @@ class HeuristicBot {
         final bidder = _player(state, auction.currentBidderId);
         final tileDef = config.tiles[auction.tileIndex];
         final basePrice = tileDef.price ?? 50;
-        var maxBid = (basePrice * 85) ~/ 100;
-        if (tileDef.type == TileType.depot && _ownedCount(state, config, bidder.id, TileType.depot) == 0) {
-          maxBid = basePrice;
+        var maxBid = (basePrice * 90) ~/ 100;
+
+        if (_wouldCompleteGroup(state, config, bidder.id, tileDef)) {
+          maxBid = (basePrice * 165) ~/ 100;
+        } else if (_anyOpponentOneShort(state, config, bidder.id, tileDef)) {
+          // Block opponents from completing sets cheaply.
+          maxBid = (basePrice * 125) ~/ 100;
+        } else if (tileDef.type == TileType.route) {
+          final ownedRoutes =
+              _ownedCount(state, config, bidder.id, TileType.route);
+          maxBid = basePrice + ownedRoutes * 75;
+        } else if (tileDef.type == TileType.depot &&
+            _ownedCount(state, config, bidder.id, TileType.depot) == 0) {
+          maxBid = (basePrice * 125) ~/ 100;
         }
-        final nextBid = auction.highestBid == 0 ? 10 : auction.highestBid + 5;
+
+        final nextBid = auction.highestBid == 0 ? 10 : auction.highestBid + 10;
         if (nextBid <= maxBid && bidder.money >= nextBid + 20) {
           return PlaceBid(playerId: bidder.id, amount: nextBid);
         }
@@ -61,6 +82,9 @@ class HeuristicBot {
         }
         for (final t in state.tiles) {
           if (t.ownerId == debtor.id && t.upgrades.isNotEmpty) {
+            if (t.upgrades.contains(UpgradeType.conservatory)) {
+              return SellUpgrade(t.index, UpgradeType.conservatory);
+            }
             if (t.upgrades.contains(UpgradeType.greenhouse)) {
               return SellUpgrade(t.index, UpgradeType.greenhouse);
             }
@@ -86,11 +110,14 @@ class HeuristicBot {
         if (plant != null) return plant;
 
         if (player.inCustomsHold) {
-          if (player.getOutCards > 0) {
-            return const UseGetOutCard();
-          }
-          if (player.money >= config.rules.customsHoldFee + 150) {
-            return const PayCustomsHoldFee();
+          final stayAsSafeHouse = _shouldStayInCustomsHold(state, config, player);
+          if (!stayAsSafeHouse) {
+            if (player.getOutCards > 0) {
+              return const UseGetOutCard();
+            }
+            if (player.money >= config.rules.customsHoldFee + 120) {
+              return const PayCustomsHoldFee();
+            }
           }
         }
         return const RollDice();
@@ -115,11 +142,244 @@ class HeuristicBot {
         final unmortgage = _firstUnmortgageAction(state, config, player);
         if (unmortgage != null) return unmortgage;
 
+        if (!state.tradeAttemptedThisTurn && !state.canRollAgain) {
+          final tradeOffer = _maybeProposeTrade(state, config, player);
+          if (tradeOffer != null) return tradeOffer;
+        }
+
         if (state.canRollAgain) {
           return const RollDice();
         }
         return const EndTurn();
     }
+  }
+
+  /// Phase 3 safe-house check: stay in Customs Hold late-game when lethal
+  /// opponent monopolies exist and few unowned tiles remain to grab.
+  bool _shouldStayInCustomsHold(
+    GameState state,
+    GameConfig config,
+    Player player,
+  ) {
+    if (state.mode == GameMode.coop) return false;
+    // Urgent perishable crops waiting to sell -> leave hold to hit Market Stall.
+    if (player.storage.length >= 3) return false;
+
+    var unownedCount = 0;
+    for (var i = 0; i < config.tiles.length; i++) {
+      if (config.tiles[i].isOwnable && state.tiles[i].ownerId == null) {
+        unownedCount++;
+      }
+    }
+    if (unownedCount >= 6) return false;
+
+    final maxOppRent = _maxOpponentRent(state, config, player.id);
+    return maxOppRent >= 400;
+  }
+
+  int _maxOpponentRent(GameState state, GameConfig config, String selfId) {
+    var maxRent = 0;
+    for (var i = 0; i < config.tiles.length; i++) {
+      final t = state.tiles[i];
+      if (t.ownerId != null && t.ownerId != selfId && !t.isMortgaged) {
+        final toll =
+            calculateTileToll(state, config, config.tiles[i], t.ownerId!);
+        if (toll > maxRent) maxRent = toll;
+      }
+    }
+    return maxRent;
+  }
+
+  bool _shouldAcceptTrade(
+    GameState state,
+    GameConfig config,
+    PendingTrade trade,
+  ) {
+    final responder = _player(state, trade.toPlayerId);
+    final proposer = _player(state, trade.fromPlayerId);
+    if (responder.money < trade.requestMoney) return false;
+
+    // Never give up cash reserves dangerously below toll threshold.
+    if (responder.money - trade.requestMoney + trade.offerMoney < 50) {
+      return false;
+    }
+
+    final responderGain = _evaluateTradeFor(
+      state,
+      config,
+      self: responder,
+      opponent: proposer,
+      gainedTiles: trade.offerTileIndices,
+      lostTiles: trade.requestTileIndices,
+      cashDelta: trade.offerMoney - trade.requestMoney,
+      cardDelta: trade.offerGetOutCards - trade.requestGetOutCards,
+    );
+    return responderGain >= 20;
+  }
+
+  int _evaluateTradeFor(
+    GameState state,
+    GameConfig config, {
+    required Player self,
+    required Player opponent,
+    required List<int> gainedTiles,
+    required List<int> lostTiles,
+    required int cashDelta,
+    required int cardDelta,
+  }) {
+    var score = cashDelta + cardDelta * 45;
+
+    final selfNewGroups = _newCompletedGroups(
+      state,
+      config,
+      playerId: self.id,
+      gained: gainedTiles,
+      lost: lostTiles,
+    );
+    final oppNewGroups = _newCompletedGroups(
+      state,
+      config,
+      playerId: opponent.id,
+      gained: lostTiles,
+      lost: gainedTiles,
+    );
+
+    final postCash = self.money + cashDelta;
+    for (final gid in selfNewGroups) {
+      final houseCost = config.colorGroupById(gid)?.houseCost ?? 100;
+      // Monopoly timing: completing a set you can immediately upgrade is huge!
+      score += postCash >= houseCost * 3 ? 420 : 240;
+    }
+    final oppPostCash = opponent.money - cashDelta;
+    for (final gid in oppNewGroups) {
+      final houseCost = config.colorGroupById(gid)?.houseCost ?? 100;
+      score -= oppPostCash >= houseCost * 3 ? 340 : 180;
+    }
+
+    for (final idx in gainedTiles) {
+      final def = config.tiles[idx];
+      score += def.price ?? 60;
+      if (def.type == TileType.route) score += 60;
+    }
+    for (final idx in lostTiles) {
+      final def = config.tiles[idx];
+      score -= def.price ?? 60;
+      if (def.type == TileType.route) score -= 60;
+    }
+    return score;
+  }
+
+  Set<int> _newCompletedGroups(
+    GameState state,
+    GameConfig config, {
+    required String playerId,
+    required List<int> gained,
+    required List<int> lost,
+  }) {
+    final gainedSet = gained.toSet();
+    final lostSet = lost.toSet();
+    final groupTiles = <int, List<int>>{};
+    for (final def in config.tiles) {
+      final gid = def.effectiveColorGroup;
+      if (def.type == TileType.farm && gid != null) {
+        groupTiles.putIfAbsent(gid, () => []).add(def.index);
+      }
+    }
+
+    final completed = <int>{};
+    for (final entry in groupTiles.entries) {
+      final indices = entry.value;
+      final beforeOwned = indices
+          .where((i) => state.tiles[i].ownerId == playerId)
+          .length;
+      final afterOwned = indices.where((i) {
+        if (lostSet.contains(i)) return false;
+        if (gainedSet.contains(i)) return true;
+        return state.tiles[i].ownerId == playerId;
+      }).length;
+      if (beforeOwned < indices.length && afterOwned == indices.length) {
+        completed.add(entry.key);
+      }
+    }
+    return completed;
+  }
+
+  OfferTrade? _maybeProposeTrade(
+    GameState state,
+    GameConfig config,
+    Player player,
+  ) {
+    final groupTiles = <int, List<int>>{};
+    for (final def in config.tiles) {
+      final gid = def.effectiveColorGroup;
+      if (def.type == TileType.farm && gid != null) {
+        groupTiles.putIfAbsent(gid, () => []).add(def.index);
+      }
+    }
+
+    for (final entry in groupTiles.entries) {
+      final indices = entry.value;
+      final missing = <int>[];
+      var owned = 0;
+      for (final idx in indices) {
+        final owner = state.tiles[idx].ownerId;
+        if (owner == player.id) {
+          owned++;
+        } else if (owner != null && state.tiles[idx].upgrades.isEmpty) {
+          missing.add(idx);
+        }
+      }
+      if (owned != indices.length - 1 || missing.length != 1) continue;
+
+      final targetIdx = missing.first;
+      final targetOwnerId = state.tiles[targetIdx].ownerId!;
+      final targetOwner = _player(state, targetOwnerId);
+      if (targetOwner.role != PlayerRole.active) continue;
+
+      final houseCost = config.colorGroupById(entry.key)?.houseCost ?? 100;
+      // Only push for a monopoly when we can build at least 1-2 houses after.
+      if (player.money < houseCost * 2 + 80) continue;
+
+      // Look for an unupgraded spare farm we own to swap cleanly.
+      for (final candidate in state.tiles) {
+        final cDef = config.tiles[candidate.index];
+        if (candidate.ownerId != player.id ||
+            candidate.upgrades.isNotEmpty ||
+            !cDef.isOwnable ||
+            cDef.effectiveColorGroup == entry.key) {
+          continue;
+        }
+        // Do not give up a set we already completed or hold 2/3 of if opponent is rich.
+        if (_hasRegionBonus(state, config, player.id, cDef.effectiveColorGroup)) {
+          continue;
+        }
+        final targetPrice = config.tiles[targetIdx].price ?? 100;
+        final offerPrice = cDef.price ?? 100;
+        final cashSweetener =
+            targetPrice > offerPrice ? (targetPrice - offerPrice) + 60 : 40;
+        if (player.money < cashSweetener + houseCost * 2 + 50) continue;
+
+        final recipientEval = _evaluateTradeFor(
+          state,
+          config,
+          self: targetOwner,
+          opponent: player,
+          gainedTiles: [candidate.index],
+          lostTiles: [targetIdx],
+          cashDelta: cashSweetener,
+          cardDelta: 0,
+        );
+        if (recipientEval >= 20) {
+          return OfferTrade(
+            toPlayerId: targetOwnerId,
+            offerTileIndices: [candidate.index],
+            requestTileIndices: [targetIdx],
+            offerMoney: cashSweetener,
+          );
+        }
+      }
+    }
+    return null;
   }
 
   GameAction? _firstHarvestableAction(
@@ -132,7 +392,7 @@ class HeuristicBot {
 
     for (final planted in player.plantings) {
       final tileState = state.tiles[planted.tileIndex];
-      if (tileState.isMortgaged) continue;
+      if (tileState.ownerId != player.id || tileState.isMortgaged) continue;
       final crop = config.cropsById[planted.cropId]!;
       if (planted.seasonsGrown < crop.growSeasons) continue;
 
@@ -142,11 +402,13 @@ class HeuristicBot {
               ? 1
               : 0;
       final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
-      final greenhouses = tileState.greenhouseCount > 0
-          ? tileState.greenhouseCount
-          : (tileState.upgrades.contains(UpgradeType.greenhouse) ? 1 : 0);
+      final buildingLevel = tileState.upgrades.contains(UpgradeType.conservatory)
+          ? config.rules.maxGreenhousesPerFarm + 1
+          : (tileState.greenhouseCount > 0
+              ? tileState.greenhouseCount
+              : (tileState.upgrades.contains(UpgradeType.greenhouse) ? 1 : 0));
       final greenhouseBonus =
-          greenhouses * config.rules.greenhouseHarvestBonusBatches;
+          buildingLevel * config.rules.greenhouseHarvestBonusBatches;
       final needed = 1 + regionBonus + soilBonus + greenhouseBonus;
       if (freeSpace >= needed) {
         return HarvestCrop(planted.tileIndex);
@@ -209,26 +471,96 @@ class HeuristicBot {
     GameConfig config,
     Player player,
   ) {
-    for (final t in state.tiles) {
-      final def = config.tiles[t.index];
-      if (t.ownerId == player.id &&
-          def.type == TileType.farm &&
-          !t.isMortgaged &&
-          _hasRegionBonus(state, config, player.id, def.effectiveColorGroup)) {
-        for (final tier in [
-          UpgradeType.soil,
-          UpgradeType.irrigation,
-          UpgradeType.greenhouse,
-        ]) {
-          final canBuild = tier == UpgradeType.greenhouse
-              ? t.greenhouseCount < config.rules.maxGreenhousesPerFarm
-              : !t.upgrades.contains(tier);
-          if (canBuild) {
-            final cost = config.upgradeCostFor(t.index, tier);
-            if (player.money >= cost + 120) {
-              return BuyUpgrade(t.index, tier);
-            }
-            break;
+    final bankGh = bankGreenhousesRemaining(state, config);
+    final bankCon = bankConservatoriesRemaining(state, config);
+    final maxOppRent = _maxOpponentRent(state, config, player.id);
+    final safetyReserve = (maxOppRent ~/ 4).clamp(120, 320);
+
+    final eligibleFarms = <TileState>[
+      for (final t in state.tiles)
+        if (t.ownerId == player.id &&
+            config.tiles[t.index].type == TileType.farm &&
+            !t.isMortgaged &&
+            _hasRegionBonus(
+              state,
+              config,
+              player.id,
+              config.tiles[t.index].effectiveColorGroup,
+            ))
+          t,
+    ];
+    if (eligibleFarms.isEmpty) return null;
+
+    // Step 1: Soil & Irrigation first on any owned monopoly set.
+    for (final t in eligibleFarms) {
+      if (!t.upgrades.contains(UpgradeType.soil)) {
+        final cost = config.upgradeCostFor(t.index, UpgradeType.soil);
+        if (player.money >= cost + safetyReserve) {
+          return BuyUpgrade(t.index, UpgradeType.soil);
+        }
+      } else if (!t.upgrades.contains(UpgradeType.irrigation)) {
+        final cost = config.upgradeCostFor(t.index, UpgradeType.irrigation);
+        if (player.money >= cost + safetyReserve) {
+          return BuyUpgrade(t.index, UpgradeType.irrigation);
+        }
+      }
+    }
+
+    // Step 2: Build evenly up to 3 Greenhouses first (the 3-House Sweet Spot),
+    // prioritizing high-ROI groups (e.g., 6-9 spaces out of Customs Hold).
+    if (bankGh > 0) {
+      for (var targetGh = 1; targetGh <= 3; targetGh++) {
+        final candidates = [
+          for (final t in eligibleFarms)
+            if (t.upgrades.contains(UpgradeType.irrigation) &&
+                !t.upgrades.contains(UpgradeType.conservatory) &&
+                t.greenhouseCount < targetGh &&
+                t.greenhouseCount < config.rules.maxGreenhousesPerFarm)
+              t,
+        ]..sort((a, b) {
+            final defA = config.tiles[a.index];
+            final defB = config.tiles[b.index];
+            final roiA =
+                (defA.houseRents.length > 2 ? defA.houseRents[2] : 100) /
+                    config.upgradeCostFor(a.index, UpgradeType.greenhouse);
+            final roiB =
+                (defB.houseRents.length > 2 ? defB.houseRents[2] : 100) /
+                    config.upgradeCostFor(b.index, UpgradeType.greenhouse);
+            return roiB.compareTo(roiA);
+          });
+
+        for (final t in candidates) {
+          final cost = config.upgradeCostFor(t.index, UpgradeType.greenhouse);
+          if (player.money >= cost + safetyReserve) {
+            return BuyUpgrade(t.index, UpgradeType.greenhouse);
+          }
+        }
+      }
+
+      // Step 3: Push to 4 Greenhouses (triggers Housing Shortage Lock when low).
+      for (final t in eligibleFarms) {
+        if (t.upgrades.contains(UpgradeType.irrigation) &&
+            !t.upgrades.contains(UpgradeType.conservatory) &&
+            t.greenhouseCount < config.rules.maxGreenhousesPerFarm) {
+          final cost = config.upgradeCostFor(t.index, UpgradeType.greenhouse);
+          if (player.money >= cost + safetyReserve + 80) {
+            return BuyUpgrade(t.index, UpgradeType.greenhouse);
+          }
+        }
+      }
+    }
+
+    // Step 4: Trade 4 Greenhouses -> Export Conservatory only when we hold ample
+    // cash AND aren't intentionally locking a tight greenhouse shortage on cheap groups.
+    if (config.rules.conservatoryEnabled && bankCon > 0) {
+      for (final t in eligibleFarms) {
+        if (t.greenhouseCount >= config.rules.maxGreenhousesPerFarm &&
+            !t.upgrades.contains(UpgradeType.conservatory)) {
+          final cost = config.upgradeCostFor(t.index, UpgradeType.conservatory);
+          final lockingShortage =
+              config.rules.maxBankGreenhouses > 0 && bankGh <= 6 && cost <= 100;
+          if (!lockingShortage && player.money >= cost + safetyReserve + 250) {
+            return BuyUpgrade(t.index, UpgradeType.conservatory);
           }
         }
       }
@@ -251,6 +583,43 @@ class HeuristicBot {
       }
     }
     return null;
+  }
+
+  bool _wouldCompleteGroup(
+    GameState state,
+    GameConfig config,
+    String playerId,
+    TileDef tileDef,
+  ) {
+    final gid = tileDef.effectiveColorGroup;
+    if (tileDef.type != TileType.farm || gid == null) return false;
+    var total = 0;
+    var owned = 0;
+    for (var i = 0; i < config.tiles.length; i++) {
+      final d = config.tiles[i];
+      if (d.type == TileType.farm && d.effectiveColorGroup == gid) {
+        total++;
+        if (i == tileDef.index || state.tiles[i].ownerId == playerId) {
+          owned++;
+        }
+      }
+    }
+    return total > 0 && owned == total;
+  }
+
+  bool _anyOpponentOneShort(
+    GameState state,
+    GameConfig config,
+    String selfId,
+    TileDef tileDef,
+  ) {
+    final gid = tileDef.effectiveColorGroup;
+    if (tileDef.type != TileType.farm || gid == null) return false;
+    for (final p in state.players) {
+      if (p.id == selfId || p.role != PlayerRole.active) continue;
+      if (_wouldCompleteGroup(state, config, p.id, tileDef)) return true;
+    }
+    return false;
   }
 
   Player _player(GameState state, String id) =>

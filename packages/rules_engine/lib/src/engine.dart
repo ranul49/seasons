@@ -295,6 +295,7 @@ GameState _applyPositionChangeAndLand(
   required int newPos,
   required int startPasses,
   required GameConfig config,
+  int tollMultiplier = 1,
 }) {
   final player = _findPlayer(state, playerId);
   final newStartPassCount = player.startPassCount + startPasses;
@@ -317,15 +318,22 @@ GameState _applyPositionChangeAndLand(
     }
   }
 
-  return _resolveLanding(nextState, playerId, newPos, config);
+  return _resolveLanding(
+    nextState,
+    playerId,
+    newPos,
+    config,
+    tollMultiplier: tollMultiplier,
+  );
 }
 
 GameState _resolveLanding(
   GameState state,
   String playerId,
   int pos,
-  GameConfig config,
-) {
+  GameConfig config, {
+  int tollMultiplier = 1,
+}) {
   final landedDef = config.tiles[pos];
   if (landedDef.type == TileType.goToCustomsHold) {
     return _sendToCustomsHold(
@@ -375,7 +383,8 @@ GameState _resolveLanding(
       tileState.ownerId != playerId &&
       !tileState.isMortgaged) {
     final ownerId = tileState.ownerId!;
-    final toll = calculateTileToll(state, config, landedDef, ownerId);
+    final toll =
+        calculateTileToll(state, config, landedDef, ownerId) * tollMultiplier;
     if (toll > 0) {
       if (player.money < toll) {
         return state.copyWith(
@@ -555,6 +564,83 @@ GameState _drawAndApplyEventCard(
         config: config,
       );
 
+    case EventEffectKind.moveToNearestRouteDoubleToll:
+      return _moveToNextMatchingTileAndLand(
+        nextState,
+        playerId,
+        config,
+        matches: (t) => t.type == TileType.route,
+        tollMultiplier: 2,
+      );
+
+    case EventEffectKind.moveToNearestUtilityDoubleToll:
+      return _moveToNextMatchingTileAndLand(
+        nextState,
+        playerId,
+        config,
+        matches: (t) =>
+            t.type == TileType.depot || t.type == TileType.marketStall,
+        tollMultiplier: 2,
+      );
+
+    case EventEffectKind.perUpgradeAssessment:
+      final perGh = card.amount ?? 0;
+      final perCon = card.conservatoryAmount ?? 0;
+      var totalCost = 0;
+      for (var i = 0; i < config.tiles.length; i++) {
+        if (config.tiles[i].type == TileType.farm &&
+            nextState.tiles[i].ownerId == playerId) {
+          final ts = nextState.tiles[i];
+          if (ts.upgrades.contains(UpgradeType.conservatory)) {
+            totalCost += perCon;
+          } else {
+            totalCost += _effectiveGreenhouses(ts) * perGh;
+          }
+        }
+      }
+      if (totalCost <= 0) {
+        return nextState.copyWith(phase: TurnPhase.postRoll);
+      }
+      if (player.money < totalCost) {
+        return nextState.copyWith(
+          phase: TurnPhase.resolvingDebt,
+          pendingDebt: PendingDebt(
+            debtorId: playerId,
+            amount: totalCost,
+            reason: 'event:${card.id}',
+          ),
+        );
+      }
+      nextState = _replacePlayer(
+        nextState,
+        player.copyWith(money: player.money - totalCost),
+      );
+      return nextState.copyWith(phase: TurnPhase.postRoll);
+
+    case EventEffectKind.collectFromEachPlayer:
+      final perPlayer = card.amount ?? 0;
+      if (perPlayer <= 0) {
+        return nextState.copyWith(phase: TurnPhase.postRoll);
+      }
+      var collected = 0;
+      for (final other in nextState.players) {
+        if (other.id == playerId || other.role != PlayerRole.active) continue;
+        final paid = other.money < perPlayer ? other.money : perPlayer;
+        if (paid > 0) {
+          nextState = _replacePlayer(
+            nextState,
+            other.copyWith(money: other.money - paid),
+          );
+          collected += paid;
+        }
+      }
+      final updatedDrawer = _findPlayer(nextState, playerId);
+      nextState = _replacePlayer(
+        nextState,
+        updatedDrawer.copyWith(money: updatedDrawer.money + collected),
+      );
+      return nextState.copyWith(phase: TurnPhase.postRoll);
+
     case EventEffectKind.changeMarketPrice:
       final cropId = card.cropId!;
       final delta = card.amount ?? 0;
@@ -615,6 +701,38 @@ GameState _drawAndApplyEventCard(
         phase: TurnPhase.postRoll,
       );
   }
+}
+
+GameState _moveToNextMatchingTileAndLand(
+  GameState state,
+  String playerId,
+  GameConfig config, {
+  required bool Function(TileDef) matches,
+  int tollMultiplier = 1,
+}) {
+  final player = _findPlayer(state, playerId);
+  final boardSize = config.tiles.length;
+  final startIndex = _findTileIndex(config, TileType.start);
+  for (var step = 1; step <= boardSize; step++) {
+    final idx = (player.position + step) % boardSize;
+    if (matches(config.tiles[idx])) {
+      var passes = 0;
+      for (var s = 1; s <= step; s++) {
+        if ((player.position + s) % boardSize == startIndex) {
+          passes++;
+        }
+      }
+      return _applyPositionChangeAndLand(
+        state,
+        playerId,
+        newPos: idx,
+        startPasses: passes,
+        config: config,
+        tollMultiplier: tollMultiplier,
+      );
+    }
+  }
+  return state.copyWith(phase: TurnPhase.postRoll);
 }
 
 GameState _sendToCustomsHold(
@@ -1065,9 +1183,9 @@ GameState _handleHarvestCrop(
       ? 1
       : 0;
   final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
-  final greenhouses = _effectiveGreenhouses(tileState);
+  final buildingLevel = _effectiveUpgradeLevel(tileState, config);
   final greenhouseBonus =
-      greenhouses * config.rules.greenhouseHarvestBonusBatches;
+      buildingLevel * config.rules.greenhouseHarvestBonusBatches;
   final yieldBatches = 1 + regionBonus + soilBonus + greenhouseBonus;
   final freeSpace = _freeStorageCapacity(state, config, player);
   if (freeSpace < yieldBatches) {
@@ -1084,7 +1202,7 @@ GameState _handleHarvestCrop(
     ...player.storage,
     CropLot(cropId: crop.id, batches: yieldBatches, ageInSeasons: 0),
   ];
-  final cashGain = greenhouses * config.rules.greenhouseHarvestCashBonus;
+  final cashGain = buildingLevel * config.rules.greenhouseHarvestCashBonus;
 
   final updatedPlayer = player.copyWith(
     money: player.money + cashGain,
@@ -1217,6 +1335,7 @@ const _upgradeOrder = [
   UpgradeType.soil,
   UpgradeType.irrigation,
   UpgradeType.greenhouse,
+  UpgradeType.conservatory,
 ];
 
 GameState _handleBuyUpgrade(
@@ -1248,24 +1367,66 @@ GameState _handleBuyUpgrade(
     );
   }
   final currentGreenhouses = _effectiveGreenhouses(tileState);
-  if (upgrade == UpgradeType.greenhouse) {
+  final hasConservatory = tileState.upgrades.contains(UpgradeType.conservatory);
+
+  if (upgrade == UpgradeType.conservatory) {
+    if (!config.rules.conservatoryEnabled) {
+      throw const RuleViolationException(
+        'Export Conservatory upgrades are not enabled in this config.',
+      );
+    }
+    if (hasConservatory) {
+      throw RuleViolationException(
+        'Farm $tileIndex already has upgrade ${upgrade.name}.',
+      );
+    }
+    if (currentGreenhouses < config.rules.maxGreenhousesPerFarm) {
+      throw RuleViolationException(
+        'Must build ${config.rules.maxGreenhousesPerFarm} greenhouses before ${upgrade.name}.',
+      );
+    }
+    if (config.rules.maxBankConservatories > 0 &&
+        bankConservatoriesRemaining(state, config) <= 0) {
+      throw RuleViolationException(
+        'Bank is out of conservatories (${config.rules.maxBankConservatories} built on board).',
+      );
+    }
+  } else if (upgrade == UpgradeType.greenhouse) {
+    if (hasConservatory) {
+      throw RuleViolationException(
+        'Farm $tileIndex already has an Export Conservatory.',
+      );
+    }
     if (currentGreenhouses >= config.rules.maxGreenhousesPerFarm) {
       throw RuleViolationException(
         'Farm $tileIndex already has max greenhouses (${config.rules.maxGreenhousesPerFarm}).',
       );
     }
-  } else if (tileState.upgrades.contains(upgrade)) {
-    throw RuleViolationException(
-      'Farm $tileIndex already has upgrade ${upgrade.name}.',
-    );
-  }
-  final tierIndex = _upgradeOrder.indexOf(upgrade);
-  if (tierIndex > 0) {
-    final prevUpgrade = _upgradeOrder[tierIndex - 1];
-    if (!tileState.upgrades.contains(prevUpgrade)) {
-      throw RuleViolationException(
-        'Must install ${prevUpgrade.name} before ${upgrade.name}.',
+    if (!tileState.upgrades.contains(UpgradeType.irrigation)) {
+      throw const RuleViolationException(
+        'Must install irrigation before greenhouse.',
       );
+    }
+    if (config.rules.maxBankGreenhouses > 0 &&
+        bankGreenhousesRemaining(state, config) <= 0) {
+      throw RuleViolationException(
+        'Bank is out of greenhouses (${config.rules.maxBankGreenhouses} built on board).',
+      );
+    }
+  } else {
+    if (tileState.upgrades.contains(upgrade)) {
+      throw RuleViolationException(
+        'Farm $tileIndex already has upgrade ${upgrade.name}.',
+      );
+    }
+    final tierIndex = _upgradeOrder.indexOf(upgrade);
+    if (tierIndex > 0) {
+      final prevUpgrade = _upgradeOrder[tierIndex - 1];
+      if (!tileState.upgrades.contains(prevUpgrade)) {
+        throw RuleViolationException(
+          'Must install ${prevUpgrade.name} before ${upgrade.name}.',
+        );
+      }
     }
   }
 
@@ -1277,11 +1438,28 @@ GameState _handleBuyUpgrade(
   }
 
   final updatedPlayer = player.copyWith(money: player.money - cost);
-  final nextGreenhouses = upgrade == UpgradeType.greenhouse
-      ? currentGreenhouses + 1
-      : currentGreenhouses;
+  late final Set<UpgradeType> nextUpgrades;
+  late final int nextGreenhouses;
+  if (upgrade == UpgradeType.conservatory) {
+    // Trading in 4 greenhouses returns them to the bank pool.
+    nextUpgrades = Set<UpgradeType>.unmodifiable({
+      for (final u in tileState.upgrades)
+        if (u != UpgradeType.greenhouse) u,
+      UpgradeType.conservatory,
+    });
+    nextGreenhouses = 0;
+  } else if (upgrade == UpgradeType.greenhouse) {
+    nextUpgrades =
+        Set<UpgradeType>.unmodifiable({...tileState.upgrades, upgrade});
+    nextGreenhouses = currentGreenhouses + 1;
+  } else {
+    nextUpgrades =
+        Set<UpgradeType>.unmodifiable({...tileState.upgrades, upgrade});
+    nextGreenhouses = currentGreenhouses;
+  }
+
   final updatedTile = tileState.copyWith(
-    upgrades: Set<UpgradeType>.unmodifiable({...tileState.upgrades, upgrade}),
+    upgrades: nextUpgrades,
     greenhouseCount: nextGreenhouses,
   );
   return _replaceTile(_replacePlayer(state, updatedPlayer), updatedTile);
@@ -1309,37 +1487,73 @@ GameState _handleSellUpgrade(
     throw RuleViolationException('You do not own farm tile $tileIndex.');
   }
   final currentGreenhouses = _effectiveGreenhouses(tileState);
-  if (upgrade == UpgradeType.greenhouse) {
+  final hasConservatory = tileState.upgrades.contains(UpgradeType.conservatory);
+
+  if (upgrade == UpgradeType.conservatory) {
+    if (!hasConservatory) {
+      throw RuleViolationException(
+        'Farm $tileIndex does not have upgrade ${upgrade.name}.',
+      );
+    }
+  } else if (upgrade == UpgradeType.greenhouse) {
+    if (hasConservatory) {
+      throw const RuleViolationException(
+        'Must sell conservatory before greenhouse.',
+      );
+    }
     if (currentGreenhouses <= 0) {
       throw RuleViolationException('Farm $tileIndex has no greenhouse to sell.');
     }
-  } else if (!tileState.upgrades.contains(upgrade)) {
-    throw RuleViolationException(
-      'Farm $tileIndex does not have upgrade ${upgrade.name}.',
-    );
-  }
-  final tierIndex = _upgradeOrder.indexOf(upgrade);
-  if (tierIndex < _upgradeOrder.length - 1) {
-    final nextUpgrade = _upgradeOrder[tierIndex + 1];
-    if (tileState.upgrades.contains(nextUpgrade)) {
+  } else {
+    if (!tileState.upgrades.contains(upgrade)) {
       throw RuleViolationException(
-        'Must sell ${nextUpgrade.name} before ${upgrade.name}.',
+        'Farm $tileIndex does not have upgrade ${upgrade.name}.',
+      );
+    }
+    if (upgrade == UpgradeType.irrigation &&
+        (currentGreenhouses > 0 || hasConservatory)) {
+      throw RuleViolationException(
+        'Must sell ${hasConservatory ? 'conservatory' : 'greenhouse'} before irrigation.',
+      );
+    }
+    if (upgrade == UpgradeType.soil &&
+        tileState.upgrades.contains(UpgradeType.irrigation)) {
+      throw const RuleViolationException(
+        'Must sell irrigation before soil.',
       );
     }
   }
 
   final refund = config.upgradeCostFor(tileIndex, upgrade) ~/ 2;
   final updatedPlayer = player.copyWith(money: player.money + refund);
-  final nextGreenhouses = upgrade == UpgradeType.greenhouse
-      ? currentGreenhouses - 1
-      : currentGreenhouses;
-  final removeType =
-      upgrade != UpgradeType.greenhouse || nextGreenhouses == 0;
-  final remainingUpgrades = removeType
-      ? Set<UpgradeType>.unmodifiable(
-          tileState.upgrades.where((u) => u != upgrade),
-        )
-      : tileState.upgrades;
+  late final Set<UpgradeType> remainingUpgrades;
+  late final int nextGreenhouses;
+
+  if (upgrade == UpgradeType.conservatory) {
+    final availableGh = bankGreenhousesRemaining(state, config);
+    final restoredGh = availableGh >= config.rules.maxGreenhousesPerFarm
+        ? config.rules.maxGreenhousesPerFarm
+        : availableGh;
+    nextGreenhouses = restoredGh;
+    remainingUpgrades = Set<UpgradeType>.unmodifiable({
+      for (final u in tileState.upgrades)
+        if (u != UpgradeType.conservatory) u,
+      if (restoredGh > 0) UpgradeType.greenhouse,
+    });
+  } else if (upgrade == UpgradeType.greenhouse) {
+    nextGreenhouses = currentGreenhouses - 1;
+    remainingUpgrades = nextGreenhouses == 0
+        ? Set<UpgradeType>.unmodifiable(
+            tileState.upgrades.where((u) => u != UpgradeType.greenhouse),
+          )
+        : tileState.upgrades;
+  } else {
+    nextGreenhouses = currentGreenhouses;
+    remainingUpgrades = Set<UpgradeType>.unmodifiable(
+      tileState.upgrades.where((u) => u != upgrade),
+    );
+  }
+
   final updatedTile = tileState.copyWith(
     upgrades: remainingUpgrades,
     greenhouseCount: nextGreenhouses,
@@ -1499,6 +1713,7 @@ GameState _handleOfferTrade(
 
   return state.copyWith(
     phase: TurnPhase.awaitingTradeResponse,
+    tradeAttemptedThisTurn: true,
     pendingTrade: PendingTrade(
       fromPlayerId: fromPlayer.id,
       toPlayerId: toPlayer.id,
@@ -1556,15 +1771,36 @@ GameState _handleAcceptTrade(
     toPlayer.id,
   );
 
+  final offeredSet = trade.offerTileIndices.toSet();
+  final requestedSet = trade.requestTileIndices.toSet();
+  final movedToRecipient = [
+    for (final p in fromPlayer.plantings)
+      if (offeredSet.contains(p.tileIndex)) p,
+  ];
+  final movedToProposer = [
+    for (final p in toPlayer.plantings)
+      if (requestedSet.contains(p.tileIndex)) p,
+  ];
+
   final updatedFrom = fromPlayer.copyWith(
     money: fromPlayer.money - trade.offerMoney + trade.requestMoney,
     getOutCards:
         fromPlayer.getOutCards - trade.offerGetOutCards + trade.requestGetOutCards,
+    plantings: List<PlantedCrop>.unmodifiable([
+      for (final p in fromPlayer.plantings)
+        if (!offeredSet.contains(p.tileIndex)) p,
+      ...movedToProposer,
+    ]),
   );
   final updatedTo = toPlayer.copyWith(
     money: toPlayer.money + trade.offerMoney - trade.requestMoney,
     getOutCards:
         toPlayer.getOutCards + trade.offerGetOutCards - trade.requestGetOutCards,
+    plantings: List<PlantedCrop>.unmodifiable([
+      for (final p in toPlayer.plantings)
+        if (!requestedSet.contains(p.tileIndex)) p,
+      ...movedToRecipient,
+    ]),
   );
 
   var nextState = _replacePlayer(_replacePlayer(state, updatedFrom), updatedTo);
@@ -1861,9 +2097,9 @@ GameState _drawAndApplyDisasterCard(GameState state, GameConfig config) {
     if (tileState.upgrades.contains(UpgradeType.irrigation)) {
       effectiveSeverity -= 1;
     }
-    final greenhouses = _effectiveGreenhouses(tileState);
-    if (effectiveSeverity > 0 && greenhouses > 0) {
-      final rawPct = greenhouses * config.rules.greenhouseMitigationPercent;
+    final buildingLevel = _effectiveUpgradeLevel(tileState, config);
+    if (effectiveSeverity > 0 && buildingLevel > 0) {
+      final rawPct = buildingLevel * config.rules.greenhouseMitigationPercent;
       final cappedPct = rawPct > 100 ? 100 : rawPct;
       effectiveSeverity =
           (effectiveSeverity * (100 - cappedPct) + 99) ~/ 100;
@@ -1872,7 +2108,7 @@ GameState _drawAndApplyDisasterCard(GameState state, GameConfig config) {
 
     final effectiveEffect =
         (card.effectKind == DisasterEffectKind.destroyGrowingCrops &&
-                greenhouses > 0)
+                buildingLevel > 0)
             ? DisasterEffectKind.reduceYield
             : card.effectKind;
 
@@ -1979,6 +2215,7 @@ GameState _advanceToNextTurn(GameState state, GameConfig config) {
   var nextState = _replacePlayer(state, endingPlayer).copyWith(
     currentPlayerId: nextPlayer.id,
     canRollAgain: false,
+    tradeAttemptedThisTurn: false,
     clearLastRoll: true,
   );
 
@@ -2010,9 +2247,51 @@ GameState _advanceToNextTurn(GameState state, GameConfig config) {
 
 // ------------------------------------------------------------------- helpers
 
+/// Number of Greenhouses currently placed across all farm tiles.
+int bankGreenhousesUsed(GameState state) {
+  var used = 0;
+  for (final t in state.tiles) {
+    used += _effectiveGreenhouses(t);
+  }
+  return used;
+}
+
+/// Number of Greenhouses remaining in the bank pool (or 9999 if uncapped).
+int bankGreenhousesRemaining(GameState state, GameConfig config) {
+  final cap = config.rules.maxBankGreenhouses;
+  if (cap <= 0) return 9999;
+  final rem = cap - bankGreenhousesUsed(state);
+  return rem < 0 ? 0 : rem;
+}
+
+/// Number of Export Conservatories currently placed across all farm tiles.
+int bankConservatoriesUsed(GameState state) {
+  var used = 0;
+  for (final t in state.tiles) {
+    if (t.upgrades.contains(UpgradeType.conservatory)) used++;
+  }
+  return used;
+}
+
+/// Number of Export Conservatories remaining in the bank pool (or 9999 if uncapped).
+int bankConservatoriesRemaining(GameState state, GameConfig config) {
+  final cap = config.rules.maxBankConservatories;
+  if (cap <= 0) return 9999;
+  final rem = cap - bankConservatoriesUsed(state);
+  return rem < 0 ? 0 : rem;
+}
+
 int _effectiveGreenhouses(TileState tile) {
+  if (tile.upgrades.contains(UpgradeType.conservatory)) return 0;
   if (tile.greenhouseCount > 0) return tile.greenhouseCount;
   return tile.upgrades.contains(UpgradeType.greenhouse) ? 1 : 0;
+}
+
+int _effectiveUpgradeLevel(TileState tile, GameConfig config) {
+  if (tile.upgrades.contains(UpgradeType.conservatory)) {
+    return config.rules.maxGreenhousesPerFarm + 1;
+  }
+  return _effectiveGreenhouses(tile);
 }
 
 void _validateTileIndex(int tileIndex, GameConfig config) {
@@ -2062,9 +2341,11 @@ int _calculateLevy(GameState state, GameConfig config, String playerId) {
         state.tiles[i].ownerId == playerId) {
       farms++;
       final t = state.tiles[i];
-      final nonGreenhouse =
-          t.upgrades.where((u) => u != UpgradeType.greenhouse).length;
-      upgrades += nonGreenhouse + _effectiveGreenhouses(t);
+      final nonBuilding = t.upgrades
+          .where((u) =>
+              u != UpgradeType.greenhouse && u != UpgradeType.conservatory)
+          .length;
+      upgrades += nonBuilding + _effectiveUpgradeLevel(t, config);
     }
   }
   return farms * config.rules.levyPerFarm +
@@ -2091,6 +2372,10 @@ int calculateTileToll(
         tileDef.effectiveColorGroup,
       );
       if (!hasFullSet) return schedule.base;
+      if (tileState.upgrades.contains(UpgradeType.conservatory) &&
+          schedule.conservatory != null) {
+        return schedule.conservatory!;
+      }
       final gh = _effectiveGreenhouses(tileState);
       if (gh > 0 && schedule.greenhouses.isNotEmpty) {
         return schedule

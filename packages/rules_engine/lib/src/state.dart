@@ -259,6 +259,7 @@ class GameState {
   final PendingTrade? pendingTrade;
   final String? lastDisasterCardId;
   final String? lastEventCardId;
+  final bool tradeAttemptedThisTurn;
   final GameOutcome? outcome;
 
   const GameState({
@@ -289,6 +290,7 @@ class GameState {
     this.pendingTrade,
     this.lastDisasterCardId,
     this.lastEventCardId,
+    this.tradeAttemptedThisTurn = false,
     this.outcome,
   });
 
@@ -322,6 +324,7 @@ class GameState {
     bool clearPendingTrade = false,
     String? lastDisasterCardId,
     String? lastEventCardId,
+    bool? tradeAttemptedThisTurn,
     GameOutcome? outcome,
   }) {
     return GameState(
@@ -354,6 +357,8 @@ class GameState {
           clearPendingTrade ? null : (pendingTrade ?? this.pendingTrade),
       lastDisasterCardId: lastDisasterCardId ?? this.lastDisasterCardId,
       lastEventCardId: lastEventCardId ?? this.lastEventCardId,
+      tradeAttemptedThisTurn:
+          tradeAttemptedThisTurn ?? this.tradeAttemptedThisTurn,
       outcome: outcome ?? this.outcome,
     );
   }

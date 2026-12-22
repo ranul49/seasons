@@ -19,7 +19,7 @@ enum TileType {
 }
 
 /// Ordered ladder of farm upgrades.
-enum UpgradeType { soil, irrigation, greenhouse }
+enum UpgradeType { soil, irrigation, greenhouse, conservatory }
 
 /// Supported game modes.
 enum GameMode { competitive, coop }
@@ -51,6 +51,10 @@ enum EventEffectKind {
   changeMoney,
   moveToTile,
   moveRelative,
+  moveToNearestRouteDoubleToll,
+  moveToNearestUtilityDoubleToll,
+  perUpgradeAssessment,
+  collectFromEachPlayer,
   changeMarketPrice,
   addCrop,
   removeCrop,
