@@ -1,12 +1,12 @@
 {
-  "_note": "PROPOSED TUNED BOARD & HARD CO-OP CONFIG (for simulation comparison). Lower startPayout, 2 levy tiles, higher tolls/levies, and harder Co-op target + seasonal + round disasters.",
+  "_note": "TUNED BOARD & CO-OP CONFIG (validated via simulator). Balances competitive completion with active crop sales and challenging Co-op.",
   "rules": {
     "startingMoney": 500,
-    "startPayout": 40,
+    "startPayout": 65,
     "lapsBeforeBuy": 2,
-    "customsHoldFee": 60,
-    "levyPerFarm": 45,
-    "levyPerUpgrade": 25,
+    "customsHoldFee": 50,
+    "levyPerFarm": 35,
+    "levyPerUpgrade": 20,
     "baseStorageCapacity": 0,
     "depotCapacity": 4,
     "upgradeCosts": {
@@ -20,9 +20,9 @@
     "seasonAdvanceRule": "firstPlayerStartPasses",
     "seasonsEveryNRounds": 1,
     "startPassesPerSeason": 2,
-    "coopWealthTarget": 4500,
+    "coopWealthTarget": 2800,
     "coopDisasterEscalationPerYear": 1,
-    "coopAutoDisasterEveryNRounds": 2,
+    "coopAutoDisasterEveryNRounds": 0,
     "coopDisasterOnSeasonChange": true,
     "maxGreenhousesPerFarm": 4,
     "greenhouseMitigationPercent": 25,
@@ -41,40 +41,40 @@
     { "index": 1,  "type": "farm",            "name": "Riverside Farm",     "region": 0, "price": 60 },
     { "index": 2,  "type": "event",           "name": "Weather Watch",      "region": 0 },
     { "index": 3,  "type": "farm",            "name": "Hillside Farm",      "region": 0, "price": 65 },
-    { "index": 4,  "type": "depot",           "name": "North Grain Silo",   "region": 0, "price": 100, "fee": 20 },
-    { "index": 5,  "type": "route",           "name": "Timber Road",        "region": 0, "price": 120, "fee": 25 },
+    { "index": 4,  "type": "depot",           "name": "North Grain Silo",   "region": 0, "price": 100, "fee": 14 },
+    { "index": 5,  "type": "route",           "name": "Timber Road",        "region": 0, "price": 120, "fee": 18 },
     { "index": 6,  "type": "farm",            "name": "Clover Meadow",      "region": 0, "price": 70 },
-    { "index": 7,  "type": "marketStall",     "name": "North Square Stall", "region": 0, "price": 90,  "fee": 18 },
+    { "index": 7,  "type": "marketStall",     "name": "North Square Stall", "region": 0, "price": 90,  "fee": 12 },
     { "index": 8,  "type": "levy",            "name": "Land Levy Office",   "region": 0 },
 
     { "index": 9,  "type": "customsHold",     "name": "Customs Hold",       "region": 1 },
     { "index": 10, "type": "farm",            "name": "Sunrise Orchard",    "region": 1, "price": 80 },
     { "index": 11, "type": "event",           "name": "Market Bulletin",    "region": 1 },
     { "index": 12, "type": "farm",            "name": "Terrace Plot",       "region": 1, "price": 85 },
-    { "index": 13, "type": "depot",           "name": "East Cold Store",    "region": 1, "price": 110, "fee": 22 },
-    { "index": 14, "type": "route",           "name": "River Barge",        "region": 1, "price": 120, "fee": 25 },
+    { "index": 13, "type": "depot",           "name": "East Cold Store",    "region": 1, "price": 110, "fee": 16 },
+    { "index": 14, "type": "route",           "name": "River Barge",        "region": 1, "price": 120, "fee": 18 },
     { "index": 15, "type": "farm",            "name": "Breeze Valley",      "region": 1, "price": 90 },
-    { "index": 16, "type": "marketStall",     "name": "East Harbor Stall",  "region": 1, "price": 95,  "fee": 20 },
+    { "index": 16, "type": "marketStall",     "name": "East Harbor Stall",  "region": 1, "price": 95,  "fee": 14 },
     { "index": 17, "type": "event",           "name": "Co-op Dispatch",     "region": 1 },
 
     { "index": 18, "type": "fallow",          "name": "Fallow Grounds",     "region": 2 },
     { "index": 19, "type": "farm",            "name": "Redclay Acre",       "region": 2, "price": 100 },
     { "index": 20, "type": "event",           "name": "Seasonal Almanac",   "region": 2 },
     { "index": 21, "type": "farm",            "name": "Willow Bend",        "region": 2, "price": 105 },
-    { "index": 22, "type": "depot",           "name": "South Barn",         "region": 2, "price": 120, "fee": 24 },
-    { "index": 23, "type": "route",           "name": "Rail Siding",        "region": 2, "price": 120, "fee": 25 },
+    { "index": 22, "type": "depot",           "name": "South Barn",         "region": 2, "price": 120, "fee": 18 },
+    { "index": 23, "type": "route",           "name": "Rail Siding",        "region": 2, "price": 120, "fee": 18 },
     { "index": 24, "type": "farm",            "name": "Sunbelt Ridge",      "region": 2, "price": 110 },
-    { "index": 25, "type": "marketStall",     "name": "South Bazaar Stall", "region": 2, "price": 105, "fee": 22 },
+    { "index": 25, "type": "marketStall",     "name": "South Bazaar Stall", "region": 2, "price": 105, "fee": 16 },
     { "index": 26, "type": "levy",            "name": "Produce Tax Office", "region": 2 },
 
     { "index": 27, "type": "goToCustomsHold", "name": "Border Inspection",  "region": 3 },
     { "index": 28, "type": "farm",            "name": "Highland Terrace",   "region": 3, "price": 130 },
     { "index": 29, "type": "event",           "name": "Trade Gazette",      "region": 3 },
     { "index": 30, "type": "farm",            "name": "Misty Foothills",    "region": 3, "price": 135 },
-    { "index": 31, "type": "depot",           "name": "West Granary",       "region": 3, "price": 130, "fee": 28 },
-    { "index": 32, "type": "route",           "name": "Mountain Pass",      "region": 3, "price": 120, "fee": 25 },
+    { "index": 31, "type": "depot",           "name": "West Granary",       "region": 3, "price": 130, "fee": 20 },
+    { "index": 32, "type": "route",           "name": "Mountain Pass",      "region": 3, "price": 120, "fee": 18 },
     { "index": 33, "type": "farm",            "name": "Crown Estates",      "region": 3, "price": 150 },
-    { "index": 34, "type": "marketStall",     "name": "West Grand Stall",   "region": 3, "price": 120, "fee": 25 },
+    { "index": 34, "type": "marketStall",     "name": "West Grand Stall",   "region": 3, "price": 120, "fee": 18 },
     { "index": 35, "type": "event",           "name": "Harvest Courier",    "region": 3 }
   ],
   "eventCards": [
@@ -95,7 +95,7 @@
       "id": "equipment_repair",
       "name": "Cart Axle Repair",
       "description": "Pay for emergency cart repairs.",
-      "effect": { "kind": "changeMoney", "amount": -60 }
+      "effect": { "kind": "changeMoney", "amount": -50 }
     },
     {
       "id": "courier_to_start",
@@ -131,7 +131,7 @@
       "id": "seasonal_inspection",
       "name": "Emergency Market Inspection",
       "description": "Pay a sudden inspection fine.",
-      "effect": { "kind": "changeMoney", "amount": -80 }
+      "effect": { "kind": "changeMoney", "amount": -60 }
     }
   ],
   "disasterCards": [
@@ -145,7 +145,7 @@
       "id": "northern_drought",
       "name": "Northern & Eastern Drought",
       "targets": { "regions": [0, 1] },
-      "effect": { "kind": "reduceYield", "severity": 3 }
+      "effect": { "kind": "reduceYield", "severity": 2 }
     },
     {
       "id": "eastern_blight",

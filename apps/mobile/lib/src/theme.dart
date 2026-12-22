@@ -1,0 +1,108 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:rules_engine/rules_engine.dart';
+
+class AppColors {
+  const AppColors._();
+
+  static const cream = Color(0xFFFAF5E8);
+  static const cardBg = Color(0xFFFFFFFF);
+  static const soilDark = Color(0xFF3E2C1C);
+  static const mutedText = Color(0xFF6B5B4B);
+  static const leafGreen = Color(0xFF3A8644);
+  static const harvestGold = Color(0xFFD99824);
+  static const terracotta = Color(0xFFC55738);
+  static const skyBlue = Color(0xFF337AB7);
+  static const dangerRed = Color(0xFFC0392B);
+
+  static const List<Color> regionColors = [
+    leafGreen,
+    harvestGold,
+    terracotta,
+    skyBlue,
+  ];
+
+  static const List<Color> playerColors = [
+    Color(0xFF2E7D32),
+    Color(0xFFD84315),
+    Color(0xFF1565C0),
+    Color(0xFF8E24AA),
+  ];
+
+  static Color regionColor(int regionId) =>
+      regionColors[regionId % regionColors.length];
+
+  static Color playerColor(int index) =>
+      playerColors[index % playerColors.length];
+}
+
+ThemeData buildAppTheme() {
+  return ThemeData(
+    useMaterial3: true,
+    scaffoldBackgroundColor: AppColors.cream,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: AppColors.leafGreen,
+      surface: AppColors.cream,
+    ),
+    cardTheme: CardThemeData(
+      color: AppColors.cardBg,
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: AppColors.soilDark.withValues(alpha: 0.1)),
+      ),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.soilDark,
+      foregroundColor: Colors.white,
+      centerTitle: false,
+    ),
+  );
+}
+
+IconData tileIcon(TileType type) {
+  return switch (type) {
+    TileType.start => Icons.flag_rounded,
+    TileType.farm => Icons.agriculture_rounded,
+    TileType.marketStall => Icons.storefront_rounded,
+    TileType.depot => Icons.warehouse_rounded,
+    TileType.route => Icons.alt_route_rounded,
+    TileType.event => Icons.style_rounded,
+    TileType.fallow => Icons.spa_rounded,
+    TileType.levy => Icons.account_balance_rounded,
+    TileType.customsHold => Icons.gavel_rounded,
+    TileType.goToCustomsHold => Icons.local_police_rounded,
+  };
+}
+
+String tileTypeLabel(TileType type) {
+  return switch (type) {
+    TileType.start => 'Start',
+    TileType.farm => 'Farm',
+    TileType.marketStall => 'Market Stall',
+    TileType.depot => 'Depot',
+    TileType.route => 'Route',
+    TileType.event => 'Event',
+    TileType.fallow => 'Fallow Rest',
+    TileType.levy => 'Levy',
+    TileType.customsHold => 'Customs Hold',
+    TileType.goToCustomsHold => 'Border Check',
+  };
+}
+
+String seasonLabel(Season s) {
+  return switch (s) {
+    Season.planting => 'Planting',
+    Season.growing => 'Growing',
+    Season.harvest => 'Harvest',
+    Season.offSeason => 'Off-season',
+  };
+}
+
+Color seasonColor(Season s) {
+  return switch (s) {
+    Season.planting => AppColors.leafGreen,
+    Season.growing => AppColors.skyBlue,
+    Season.harvest => AppColors.harvestGold,
+    Season.offSeason => AppColors.terracotta,
+  };
+}
