@@ -14,10 +14,12 @@ void main() {
   testWidgets('Lobby renders and starts a game onto Board, Farm, and Market tabs',
       (tester) async {
     await tester.pumpWidget(const SeasonsApp());
-    expect(find.text('Seasons • Farm to Market'), findsOneWidget);
-    expect(find.text('Start Game'), findsOneWidget);
+    expect(find.text('SEASONS'), findsOneWidget);
+    expect(find.text('PLAY COMPETITIVE'), findsOneWidget);
+    expect(find.text('CO-OP HARVEST'), findsOneWidget);
+    expect(find.text('Quick Play (3 Farmers)'), findsOneWidget);
 
-    await tester.tap(find.text('Start Game'));
+    await tester.tap(find.text('Quick Play (3 Farmers)'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
 
@@ -225,11 +227,10 @@ void main() {
   testWidgets('Lobby adds up to 8 players with farm object tokens and starts game cleanly',
       (tester) async {
     await tester.pumpWidget(const SeasonsApp());
-    await tester.scrollUntilVisible(
-      find.text('Players (3/8)'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.tap(find.text('PLAY COMPETITIVE'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Match Setup'), findsOneWidget);
     expect(find.text('Players (3/8)'), findsOneWidget);
 
     for (var n = 4; n <= 8; n++) {

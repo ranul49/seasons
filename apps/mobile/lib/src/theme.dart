@@ -4,8 +4,9 @@ import 'package:rules_engine/rules_engine.dart';
 class AppColors {
   const AppColors._();
 
-  static const cream = Color(0xFFFAF5E8);
-  static const cardBg = Color(0xFFFFFFFF);
+  static const cream = Color(0xFFF6EED9);
+  static const parchment = Color(0xFFFFFBF0);
+  static const cardBg = Color(0xFFFFFBF0);
   static const soilDark = Color(0xFF3E2C1C);
   static const mutedText = Color(0xFF6B5B4B);
   static const leafGreen = Color(0xFF3A8644);
@@ -17,8 +18,12 @@ class AppColors {
   static const uncoloredBg = Color(0xFFF7F4EE);
   static const uncoloredHeader = Color(0xFFE7E1D6);
   static const uncoloredBorder = Color(0xFFC8BFB0);
-  static const boardFelt = Color(0xFFE3ECE0);
-  static const boardFrame = Color(0xFF4D3723);
+  static const boardFelt = Color(0xFFD6ECCB);
+  static const boardFrame = Color(0xFF5B3A1E);
+  static const woodLight = Color(0xFF9E663A);
+  static const woodMedium = Color(0xFF774924);
+  static const woodLip = Color(0xFF4B2B12);
+  static const brassGold = Color(0xFFF4C542);
 
   static const List<Color> regionColors = [
     leafGreen,
@@ -93,28 +98,37 @@ ThemeData buildAppTheme() {
     scaffoldBackgroundColor: AppColors.cream,
     colorScheme: ColorScheme.fromSeed(
       seedColor: AppColors.leafGreen,
-      surface: AppColors.cream,
+      surface: AppColors.parchment,
     ),
     cardTheme: CardThemeData(
-      color: AppColors.cardBg,
-      elevation: 1.5,
-      shadowColor: AppColors.soilDark.withValues(alpha: 0.08),
+      color: AppColors.parchment,
+      elevation: 2,
+      shadowColor: AppColors.soilDark.withValues(alpha: 0.12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: AppColors.soilDark.withValues(alpha: 0.12)),
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: AppColors.soilDark.withValues(alpha: 0.32),
+          width: 1.5,
+        ),
       ),
     ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.soilDark,
+      backgroundColor: AppColors.woodMedium,
       foregroundColor: Colors.white,
       centerTitle: false,
       elevation: 0,
+      titleTextStyle: TextStyle(
+        color: Colors.white,
+        fontSize: 18,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 0.2,
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: AppColors.leafGreen.withValues(alpha: 0.16),
-      elevation: 3,
-      height: 64,
+      backgroundColor: AppColors.parchment,
+      indicatorColor: AppColors.leafGreen.withValues(alpha: 0.18),
+      elevation: 4,
+      height: 66,
     ),
   );
 }

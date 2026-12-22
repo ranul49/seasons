@@ -4,6 +4,7 @@ import 'package:rules_engine/rules_engine.dart';
 import '../game_controller.dart';
 import '../theme.dart';
 import '../widgets/board_track_view.dart';
+import '../widgets/cartoon_chrome.dart';
 import '../widgets/game_icons.dart';
 import '../widgets/mini_map.dart';
 import '../widgets/property_card.dart';
@@ -415,89 +416,98 @@ class _PlayerStrip extends StatelessWidget {
       final isCurrent = p.id == state.currentPlayerId;
       final isEliminated = p.role == PlayerRole.weather;
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
           color: isCurrent
-              ? AppColors.leafGreen.withValues(alpha: 0.13)
-              : Colors.white,
-          borderRadius: BorderRadius.circular(12),
+              ? const Color(0xFF2B6733)
+              : const Color(0xFFD6C7AC),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: isCurrent
                 ? AppColors.leafGreen
-                : AppColors.soilDark.withValues(alpha: 0.15),
-            width: isCurrent ? 1.8 : 1,
+                : AppColors.soilDark.withValues(alpha: 0.45),
+            width: isCurrent ? 1.8 : 1.3,
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(2.5),
-                  decoration: BoxDecoration(
-                    color: isEliminated
-                        ? Colors.grey.shade200
-                        : AppColors.cream,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: AppColors.soilDark.withValues(alpha: 0.16),
+        padding: const EdgeInsets.only(bottom: 2.5),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: BoxDecoration(
+            color: isCurrent ? const Color(0xFFEAF7EB) : AppColors.parchment,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: BoxDecoration(
+                      color: isEliminated
+                          ? Colors.grey.shade200
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(
+                        color: isCurrent
+                            ? AppColors.leafGreen
+                            : AppColors.soilDark.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: PlayerTokenIcon(
+                      token: p.token,
+                      size: 13,
+                      color: isEliminated
+                          ? AppColors.mutedText
+                          : AppColors.soilDark,
                     ),
                   ),
-                  child: PlayerTokenIcon(
-                    token: p.token,
-                    size: 13,
-                    color: isEliminated
-                        ? AppColors.mutedText
-                        : AppColors.soilDark,
-                  ),
-                ),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    p.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 11.5,
-                      color: AppColors.soilDark,
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      p.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11.5,
+                        color: AppColors.soilDark,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Row(
-              children: [
-                Text(
-                  p.role == PlayerRole.weather ? 'Weather' : '\$${p.money}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 13,
-                    color: p.role == PlayerRole.weather
-                        ? AppColors.mutedText
-                        : AppColors.soilDark,
-                  ),
-                ),
-                const Spacer(),
-                if (p.role == PlayerRole.active)
+                ],
+              ),
+              const SizedBox(height: 3),
+              Row(
+                children: [
                   Text(
-                    p.inCustomsHold
-                        ? 'Hold'
-                        : '${p.startPassCount}/$lapsRequired',
+                    p.role == PlayerRole.weather ? 'Weather' : '\$${p.money}',
                     style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: p.inCustomsHold
-                          ? AppColors.dangerRed
-                          : AppColors.mutedText,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13,
+                      color: p.role == PlayerRole.weather
+                          ? AppColors.mutedText
+                          : AppColors.soilDark,
                     ),
                   ),
-              ],
-            ),
-          ],
+                  const Spacer(),
+                  if (p.role == PlayerRole.active)
+                    Text(
+                      p.inCustomsHold
+                          ? 'Hold'
+                          : '${p.startPassCount}/$lapsRequired',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: p.inCustomsHold
+                            ? AppColors.dangerRed
+                            : AppColors.mutedText,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -519,13 +529,13 @@ class _PlayerStrip extends StatelessWidget {
     }
 
     return SizedBox(
-      height: 60,
+      height: 64,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: state.players.length,
         separatorBuilder: (_, _) => const SizedBox(width: 6),
         itemBuilder: (context, i) => SizedBox(
-          width: 124,
+          width: 126,
           child: buildCard(i),
         ),
       ),
@@ -584,96 +594,142 @@ class _ActionDock extends StatelessWidget {
 
     final landedDef = config.tiles[player.position];
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            if (state.phase == TurnPhase.weatherTurn)
-              FilledButton.icon(
-                onPressed: () =>
-                    controller.dispatch(const TriggerWeatherDisaster()),
-                icon: const Icon(Icons.thunderstorm_rounded),
-                label: const Text('Draw Weather Disaster'),
-              ),
-            if (state.phase == TurnPhase.awaitingRoll) ...[
-              FilledButton.icon(
-                onPressed: () => controller.dispatch(const RollDice()),
-                icon: const DiceVectorIcon(size: 18, color: Colors.white),
-                label: Text(
-                  player.inCustomsHold
-                      ? 'Roll for Doubles (${player.customsHoldTries}/3)'
-                      : 'Roll 2d6',
-                ),
-              ),
-              if (player.inCustomsHold)
-                OutlinedButton(
-                  onPressed: player.money >= config.rules.customsHoldFee
-                      ? () => controller.dispatch(const PayCustomsHoldFee())
-                      : null,
-                  child: Text('Pay Fee (\$${config.rules.customsHoldFee})'),
-                ),
-              if (player.inCustomsHold && player.getOutCards > 0)
-                OutlinedButton(
-                  onPressed: () => controller.dispatch(const UseGetOutCard()),
-                  child: Text('Use Pass (${player.getOutCards})'),
-                ),
-            ],
-            if (state.phase == TurnPhase.awaitingBuyDecision) ...[
-              FilledButton.icon(
-                onPressed: player.money >= (landedDef.price ?? 0)
-                    ? () => controller.dispatch(BuyTile(player.position))
-                    : null,
-                icon: const Icon(Icons.shopping_bag_rounded),
-                label: Text('Buy ${landedDef.name} (\$${landedDef.price ?? 0})'),
-              ),
-              OutlinedButton(
-                onPressed: () => controller.dispatch(const DeclineBuy()),
-                child: const Text('Decline → Auction'),
-              ),
-              TextButton.icon(
-                onPressed: () =>
-                    showPropertyDeedDialog(context, controller, player.position),
-                icon: const Icon(Icons.badge_rounded, size: 18),
-                label: const Text('Deed Card'),
-              ),
-            ],
-            if (state.phase == TurnPhase.postRoll) ...[
-              if (state.canRollAgain)
-                FilledButton.icon(
-                  onPressed: () => controller.dispatch(const RollDice()),
-                  icon: const DiceVectorIcon(size: 18, color: Colors.white),
-                  label: const Text('Roll Doubles Again'),
-                )
-              else
-                FilledButton.icon(
-                  onPressed: () => controller.dispatch(const EndTurn()),
-                  icon: const Icon(Icons.skip_next_rounded),
-                  label: const Text('End Turn'),
-                ),
-              if (landedDef.type == TileType.marketStall &&
-                  player.storage.isNotEmpty)
-                FilledButton.tonalIcon(
-                  onPressed: onOpenMarket,
-                  icon: const GameTileIcon(
-                    type: TileType.marketStall,
-                    size: 18,
-                    color: AppColors.soilDark,
+    return ParchmentGameCard(
+      padding: const EdgeInsets.all(11),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (state.phase == TurnPhase.weatherTurn)
+            TactileGameButton.amber(
+              label: 'Draw Weather Disaster',
+              icon: Icons.thunderstorm_rounded,
+              minHeight: 46,
+              onPressed: () =>
+                  controller.dispatch(const TriggerWeatherDisaster()),
+            )
+          else if (state.phase == TurnPhase.awaitingRoll)
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: TactileGameButton(
+                    label: player.inCustomsHold
+                        ? 'Roll Doubles (${player.customsHoldTries}/3)'
+                        : 'Roll 2d6',
+                    customIcon:
+                        const DiceVectorIcon(size: 18, color: Colors.white),
+                    minHeight: 46,
+                    onPressed: () => controller.dispatch(const RollDice()),
                   ),
-                  label: const Text('Sell Crops Here'),
                 ),
-            ],
-            if (state.phase == TurnPhase.awaitingRoll ||
-                state.phase == TurnPhase.postRoll)
-              OutlinedButton.icon(
-                onPressed: () => showTradeBuilderDialog(context, controller),
-                icon: const Icon(Icons.swap_horiz_rounded),
-                label: const Text('Trade'),
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TactileGameButton.wood(
+                    label: 'Trade',
+                    icon: Icons.swap_horiz_rounded,
+                    minHeight: 46,
+                    onPressed: () =>
+                        showTradeBuilderDialog(context, controller),
+                  ),
+                ),
+              ],
+            )
+          else if (state.phase == TurnPhase.awaitingBuyDecision)
+            TactileGameButton(
+              label: 'Buy ${landedDef.name} (\$${landedDef.price ?? 0})',
+              icon: Icons.shopping_bag_rounded,
+              minHeight: 46,
+              onPressed: player.money >= (landedDef.price ?? 0)
+                  ? () => controller.dispatch(BuyTile(player.position))
+                  : null,
+            )
+          else if (state.phase == TurnPhase.postRoll)
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: state.canRollAgain
+                      ? TactileGameButton(
+                          label: 'Roll Doubles Again',
+                          customIcon: const DiceVectorIcon(
+                              size: 18, color: Colors.white),
+                          minHeight: 46,
+                          onPressed: () =>
+                              controller.dispatch(const RollDice()),
+                        )
+                      : TactileGameButton.amber(
+                          label: 'End Turn',
+                          icon: Icons.skip_next_rounded,
+                          minHeight: 46,
+                          onPressed: () =>
+                              controller.dispatch(const EndTurn()),
+                        ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TactileGameButton.wood(
+                    label: 'Trade',
+                    icon: Icons.swap_horiz_rounded,
+                    minHeight: 46,
+                    onPressed: () =>
+                        showTradeBuilderDialog(context, controller),
+                  ),
+                ),
+              ],
+            ),
+          if ((state.phase == TurnPhase.awaitingRoll && player.inCustomsHold) ||
+              state.phase == TurnPhase.awaitingBuyDecision ||
+              (state.phase == TurnPhase.postRoll &&
+                  landedDef.type == TileType.marketStall &&
+                  player.storage.isNotEmpty)) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (state.phase == TurnPhase.awaitingRoll &&
+                    player.inCustomsHold)
+                  OutlinedButton(
+                    onPressed: player.money >= config.rules.customsHoldFee
+                        ? () => controller.dispatch(const PayCustomsHoldFee())
+                        : null,
+                    child: Text('Pay Fee (\$${config.rules.customsHoldFee})'),
+                  ),
+                if (state.phase == TurnPhase.awaitingRoll &&
+                    player.inCustomsHold &&
+                    player.getOutCards > 0)
+                  OutlinedButton(
+                    onPressed: () => controller.dispatch(const UseGetOutCard()),
+                    child: Text('Use Pass (${player.getOutCards})'),
+                  ),
+                if (state.phase == TurnPhase.awaitingBuyDecision) ...[
+                  OutlinedButton(
+                    onPressed: () => controller.dispatch(const DeclineBuy()),
+                    child: const Text('Decline → Auction'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => showPropertyDeedDialog(
+                        context, controller, player.position),
+                    icon: const Icon(Icons.badge_rounded, size: 18),
+                    label: const Text('Deed Card'),
+                  ),
+                ],
+                if (state.phase == TurnPhase.postRoll &&
+                    landedDef.type == TileType.marketStall &&
+                    player.storage.isNotEmpty)
+                  FilledButton.tonalIcon(
+                    onPressed: onOpenMarket,
+                    icon: const GameTileIcon(
+                      type: TileType.marketStall,
+                      size: 18,
+                      color: AppColors.soilDark,
+                    ),
+                    label: const Text('Sell Crops Here'),
+                  ),
+              ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
