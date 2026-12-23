@@ -392,13 +392,21 @@ void main() {
         equals(900),
       );
 
-      // Now 4 greenhouses are available again for Royal Valley (tile 39) -> Conservatory ($2,000)!
-      for (var i = 0; i < 4; i++) {
-        state = applyAction(
-          state,
-          const BuyUpgrade(39, UpgradeType.greenhouse),
-          tunedConfig,
-        );
+      // Now 4 greenhouses are available again! Build 37 & 39 evenly up to 2 GH,
+      // then trade 11 to Conservatory to free 4 more GH, finish 37 & 39 to 4 GH,
+      // and upgrade 39 -> Export Conservatory ($2,000 rent).
+      for (var i = 0; i < 2; i++) {
+        state = applyAction(state, const BuyUpgrade(37, UpgradeType.greenhouse), tunedConfig);
+        state = applyAction(state, const BuyUpgrade(39, UpgradeType.greenhouse), tunedConfig);
+      }
+      state = applyAction(
+        state,
+        const BuyUpgrade(11, UpgradeType.conservatory),
+        tunedConfig,
+      );
+      for (var i = 0; i < 2; i++) {
+        state = applyAction(state, const BuyUpgrade(37, UpgradeType.greenhouse), tunedConfig);
+        state = applyAction(state, const BuyUpgrade(39, UpgradeType.greenhouse), tunedConfig);
       }
       state = applyAction(
         state,
@@ -547,6 +555,80 @@ void main() {
         ),
         throwsA(isA<ArgumentError>()),
       );
+    });
+
+    test('even building & selling spans all 6 upgrade tiers and full group gives 2x rent + 1 harvest batch per farm',
+        () {
+      var state = createInitialState(
+        config: tunedConfig,
+        players: const [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+        seed: 912,
+      );
+      // Group 0 farms: 1 and 3. Give p1 full Group 0 + depot 12 (cap 4 -> give temp 4 too so 2+2 fits).
+      state = state.copyWith(
+        players: [
+          state.players[0].copyWith(
+            money: 3000,
+            tempStorageCapacity: 4,
+            plantings: const [
+              PlantedCrop(tileIndex: 1, cropId: 'wheat', seasonsGrown: 2),
+              PlantedCrop(tileIndex: 3, cropId: 'wheat', seasonsGrown: 2),
+            ],
+          ),
+          state.players[1],
+        ],
+        tiles: [
+          for (final t in state.tiles)
+            if (t.index == 1 || t.index == 3 || t.index == 12)
+              t.copyWith(ownerId: 'p1')
+            else
+              t,
+        ],
+      );
+
+      // Both un-upgraded farms double baseRent ($2->$4, $4->$8) and yield +1 batch each (1+1=2).
+      expect(calculateTileToll(state, tunedConfig, tunedConfig.tiles[1], 'p1'), equals(4));
+      expect(calculateTileToll(state, tunedConfig, tunedConfig.tiles[3], 'p1'), equals(8));
+
+      state = applyAction(state, const HarvestCrop(1), tunedConfig);
+      state = applyAction(state, const HarvestCrop(3), tunedConfig);
+      expect(state.players[0].storage[0].batches, equals(2));
+      expect(state.players[0].storage[1].batches, equals(2));
+
+      // Even progression: tile 1 gets Soil, cannot skip to Irrigation before tile 3 gets Soil.
+      state = applyAction(state, const BuyUpgrade(1, UpgradeType.soil), tunedConfig);
+      expect(
+        () => applyAction(state, const BuyUpgrade(1, UpgradeType.irrigation), tunedConfig),
+        throwsA(isA<RuleViolationException>()),
+      );
+      state = applyAction(state, const BuyUpgrade(3, UpgradeType.soil), tunedConfig);
+      state = applyAction(state, const BuyUpgrade(1, UpgradeType.irrigation), tunedConfig);
+      expect(
+        () => applyAction(state, const BuyUpgrade(1, UpgradeType.greenhouse), tunedConfig),
+        throwsA(isA<RuleViolationException>()),
+      );
+      state = applyAction(state, const BuyUpgrade(3, UpgradeType.irrigation), tunedConfig);
+
+      // Build 1..4 Greenhouses evenly across 1 & 3, blocking Conservatory until both reach 4 GH.
+      for (var gh = 1; gh <= 4; gh++) {
+        state = applyAction(state, const BuyUpgrade(1, UpgradeType.greenhouse), tunedConfig);
+        if (gh == 4) {
+          expect(
+            () => applyAction(state, const BuyUpgrade(1, UpgradeType.conservatory), tunedConfig),
+            throwsA(isA<RuleViolationException>()),
+          );
+        }
+        state = applyAction(state, const BuyUpgrade(3, UpgradeType.greenhouse), tunedConfig);
+      }
+      state = applyAction(state, const BuyUpgrade(1, UpgradeType.conservatory), tunedConfig);
+
+      // Even selling: cannot sell tile 3's greenhouse while tile 1 still has Conservatory.
+      expect(
+        () => applyAction(state, const SellUpgrade(3, UpgradeType.greenhouse), tunedConfig),
+        throwsA(isA<RuleViolationException>()),
+      );
+      state = applyAction(state, const SellUpgrade(1, UpgradeType.conservatory), tunedConfig);
+      expect(state.tiles[1].greenhouseCount, equals(4));
     });
   });
 }

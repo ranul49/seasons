@@ -84,19 +84,26 @@ class HeuristicBot {
         if (debtor.storage.isNotEmpty) {
           return EmergencySellCrop(debtor.storage.first.cropId, 1);
         }
-        for (final t in state.tiles) {
-          if (t.ownerId == debtor.id && t.upgrades.isNotEmpty) {
-            if (t.upgrades.contains(UpgradeType.conservatory)) {
-              return SellUpgrade(t.index, UpgradeType.conservatory);
-            }
-            if (t.upgrades.contains(UpgradeType.greenhouse)) {
-              return SellUpgrade(t.index, UpgradeType.greenhouse);
-            }
-            if (t.upgrades.contains(UpgradeType.irrigation)) {
-              return SellUpgrade(t.index, UpgradeType.irrigation);
-            }
-            return SellUpgrade(t.index, UpgradeType.soil);
+        final sellableFarms = [
+          for (final t in state.tiles)
+            if (t.ownerId == debtor.id &&
+                t.upgrades.isNotEmpty &&
+                canSellUpgradeEvenly(state, config, t.index))
+              t,
+        ]..sort((a, b) => upgradeTierRank(b, config)
+            .compareTo(upgradeTierRank(a, config)));
+        if (sellableFarms.isNotEmpty) {
+          final t = sellableFarms.first;
+          if (t.upgrades.contains(UpgradeType.conservatory)) {
+            return SellUpgrade(t.index, UpgradeType.conservatory);
           }
+          if (t.upgrades.contains(UpgradeType.greenhouse)) {
+            return SellUpgrade(t.index, UpgradeType.greenhouse);
+          }
+          if (t.upgrades.contains(UpgradeType.irrigation)) {
+            return SellUpgrade(t.index, UpgradeType.irrigation);
+          }
+          return SellUpgrade(t.index, UpgradeType.soil);
         }
         for (final t in state.tiles) {
           if (t.ownerId == debtor.id && !t.isMortgaged && t.upgrades.isEmpty) {
@@ -514,14 +521,22 @@ class HeuristicBot {
     ];
     if (eligibleFarms.isEmpty) return null;
 
-    // Step 1: Soil & Irrigation first on any owned monopoly set.
+    // Step 1a: Soil evenly across completed color sets.
     for (final t in eligibleFarms) {
-      if (!t.upgrades.contains(UpgradeType.soil)) {
+      if (!t.upgrades.contains(UpgradeType.soil) &&
+          canBuildUpgradeEvenly(state, config, t.index)) {
         final cost = config.upgradeCostFor(t.index, UpgradeType.soil);
         if (player.money >= cost + safetyReserve) {
           return BuyUpgrade(t.index, UpgradeType.soil);
         }
-      } else if (!t.upgrades.contains(UpgradeType.irrigation)) {
+      }
+    }
+
+    // Step 1b: Irrigation evenly once every farm in the group has Soil.
+    for (final t in eligibleFarms) {
+      if (t.upgrades.contains(UpgradeType.soil) &&
+          !t.upgrades.contains(UpgradeType.irrigation) &&
+          canBuildUpgradeEvenly(state, config, t.index)) {
         final cost = config.upgradeCostFor(t.index, UpgradeType.irrigation);
         if (player.money >= cost + safetyReserve) {
           return BuyUpgrade(t.index, UpgradeType.irrigation);
@@ -538,7 +553,8 @@ class HeuristicBot {
             if (t.upgrades.contains(UpgradeType.irrigation) &&
                 !t.upgrades.contains(UpgradeType.conservatory) &&
                 t.greenhouseCount < targetGh &&
-                t.greenhouseCount < config.rules.maxGreenhousesPerFarm)
+                t.greenhouseCount < config.rules.maxGreenhousesPerFarm &&
+                canBuildUpgradeEvenly(state, config, t.index))
               t,
         ]..sort((a, b) {
             final defA = config.tiles[a.index];
@@ -560,11 +576,12 @@ class HeuristicBot {
         }
       }
 
-      // Step 3: Push to 4 Greenhouses (triggers Housing Shortage Lock when low).
+      // Step 3: Push evenly to 4 Greenhouses (triggers Housing Shortage Lock when low).
       for (final t in eligibleFarms) {
         if (t.upgrades.contains(UpgradeType.irrigation) &&
             !t.upgrades.contains(UpgradeType.conservatory) &&
-            t.greenhouseCount < config.rules.maxGreenhousesPerFarm) {
+            t.greenhouseCount < config.rules.maxGreenhousesPerFarm &&
+            canBuildUpgradeEvenly(state, config, t.index)) {
           final cost = config.upgradeCostFor(t.index, UpgradeType.greenhouse);
           if (player.money >= cost + safetyReserve + 80) {
             return BuyUpgrade(t.index, UpgradeType.greenhouse);
@@ -573,12 +590,13 @@ class HeuristicBot {
       }
     }
 
-    // Step 4: Trade 4 Greenhouses -> Export Conservatory only when we hold ample
-    // cash AND aren't intentionally locking a tight greenhouse shortage on cheap groups.
+    // Step 4: Trade 4 Greenhouses -> Export Conservatory evenly when holding ample
+    // cash AND not intentionally locking a tight greenhouse shortage on cheap groups.
     if (config.rules.conservatoryEnabled && bankCon > 0) {
       for (final t in eligibleFarms) {
         if (t.greenhouseCount >= config.rules.maxGreenhousesPerFarm &&
-            !t.upgrades.contains(UpgradeType.conservatory)) {
+            !t.upgrades.contains(UpgradeType.conservatory) &&
+            canBuildUpgradeEvenly(state, config, t.index)) {
           final cost = config.upgradeCostFor(t.index, UpgradeType.conservatory);
           final lockingShortage =
               config.rules.maxBankGreenhouses > 0 && bankGh <= 6 && cost <= 100;

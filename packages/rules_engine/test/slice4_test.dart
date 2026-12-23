@@ -89,12 +89,32 @@ void main() {
         const BuyUpgrade(1, UpgradeType.soil),
         config,
       );
+      // Even-building rule: cannot build irrigation on tile 1 while 3 and 6 lack soil.
+      expect(
+        () => applyAction(
+          state,
+          const BuyUpgrade(1, UpgradeType.irrigation),
+          config,
+        ),
+        throwsA(isA<RuleViolationException>()),
+      );
+
+      state = applyAction(
+        state,
+        const BuyUpgrade(3, UpgradeType.soil),
+        config,
+      );
+      state = applyAction(
+        state,
+        const BuyUpgrade(6, UpgradeType.soil),
+        config,
+      );
       state = applyAction(
         state,
         const BuyUpgrade(1, UpgradeType.irrigation),
         config,
       );
-      expect(state.players[0].money, 500 - 40 - 60);
+      expect(state.players[0].money, 500 - 40 * 3 - 60);
       expect(
         state.tiles[1].upgrades,
         equals({UpgradeType.soil, UpgradeType.irrigation}),
@@ -106,11 +126,20 @@ void main() {
         throwsA(isA<RuleViolationException>()),
       );
 
-      // Must sell irrigation before soil.
+      // Must sell irrigation before soil on tile 1, and cannot sell soil on tile 3
+      // while tile 1 still has higher-tier irrigation (even-selling rule).
       expect(
         () => applyAction(
           state,
           const SellUpgrade(1, UpgradeType.soil),
+          config,
+        ),
+        throwsA(isA<RuleViolationException>()),
+      );
+      expect(
+        () => applyAction(
+          state,
+          const SellUpgrade(3, UpgradeType.soil),
           config,
         ),
         throwsA(isA<RuleViolationException>()),
@@ -126,12 +155,16 @@ void main() {
         const SellUpgrade(1, UpgradeType.soil),
         config,
       );
-      expect(state.players[0].money, 400 + 30 + 20);
+      expect(state.players[0].money, 320 + 30 + 20);
+
+      // Now sell remaining soils so tile 1 has no upgrades; test mortgaging.
+      state = applyAction(state, const SellUpgrade(3, UpgradeType.soil), config);
+      state = applyAction(state, const SellUpgrade(6, UpgradeType.soil), config);
 
       // Now mortgaging farm 1 succeeds (price 60 -> loan 30).
       state = applyAction(state, const MortgageTile(1), config);
       expect(state.tiles[1].isMortgaged, isTrue);
-      expect(state.players[0].money, 480);
+      expect(state.players[0].money, 410 + 30);
 
       // While farm 1 is mortgaged, region bonus is paused so cannot upgrade farm 3.
       expect(
@@ -146,7 +179,7 @@ void main() {
       // Unmortgage farm 1: loan 30 + 10% = 33.
       state = applyAction(state, const UnmortgageTile(1), config);
       expect(state.tiles[1].isMortgaged, isFalse);
-      expect(state.players[0].money, 447);
+      expect(state.players[0].money, 407);
     });
   });
 

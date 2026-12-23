@@ -1370,6 +1370,11 @@ GameState _handleBuyUpgrade(
       'Upgrading a farm requires owning all unmortgaged farms in its color group.',
     );
   }
+  if (!canBuildUpgradeEvenly(state, config, tileIndex)) {
+    throw const RuleViolationException(
+      'Upgrades must be built evenly across the color group.',
+    );
+  }
   final currentGreenhouses = _effectiveGreenhouses(tileState);
   final hasConservatory = tileState.upgrades.contains(UpgradeType.conservatory);
 
@@ -1489,6 +1494,11 @@ GameState _handleSellUpgrade(
   final tileState = state.tiles[tileIndex];
   if (tileState.ownerId != player.id) {
     throw RuleViolationException('You do not own farm tile $tileIndex.');
+  }
+  if (!canSellUpgradeEvenly(state, config, tileIndex)) {
+    throw const RuleViolationException(
+      'Upgrades must be sold evenly across the color group.',
+    );
   }
   final currentGreenhouses = _effectiveGreenhouses(tileState);
   final hasConservatory = tileState.upgrades.contains(UpgradeType.conservatory);
@@ -2296,6 +2306,57 @@ int _effectiveUpgradeLevel(TileState tile, GameConfig config) {
     return config.rules.maxGreenhousesPerFarm + 1;
   }
   return _effectiveGreenhouses(tile);
+}
+
+/// Normalized upgrade tier rank on a farm across all upgrade levels:
+/// 0 = none, 1 = soil, 2 = irrigation, 3..(2+maxGH) = greenhouses 1..maxGH,
+/// (3+maxGH) = conservatory.
+int upgradeTierRank(TileState tile, GameConfig config) {
+  if (tile.upgrades.contains(UpgradeType.conservatory)) {
+    return 3 + config.rules.maxGreenhousesPerFarm;
+  }
+  final gh = _effectiveGreenhouses(tile);
+  if (gh > 0) return 2 + gh;
+  if (tile.upgrades.contains(UpgradeType.irrigation)) return 2;
+  if (tile.upgrades.contains(UpgradeType.soil)) return 1;
+  return 0;
+}
+
+/// Whether [tileIndex] is at the lowest upgrade tier rank in its color group,
+/// allowing the next upgrade step without violating the even-building rule.
+bool canBuildUpgradeEvenly(GameState state, GameConfig config, int tileIndex) {
+  final def = config.tiles[tileIndex];
+  final gid = def.effectiveColorGroup;
+  if (def.type != TileType.farm || gid == null) return false;
+  final myRank = upgradeTierRank(state.tiles[tileIndex], config);
+  for (var i = 0; i < config.tiles.length; i++) {
+    final siblingDef = config.tiles[i];
+    if (siblingDef.type == TileType.farm && siblingDef.effectiveColorGroup == gid) {
+      if (upgradeTierRank(state.tiles[i], config) < myRank) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/// Whether [tileIndex] is at the highest upgrade tier rank in its color group,
+/// allowing an upgrade sell-back without violating the even-selling rule.
+bool canSellUpgradeEvenly(GameState state, GameConfig config, int tileIndex) {
+  final def = config.tiles[tileIndex];
+  final gid = def.effectiveColorGroup;
+  if (def.type != TileType.farm || gid == null) return false;
+  final myRank = upgradeTierRank(state.tiles[tileIndex], config);
+  if (myRank <= 0) return false;
+  for (var i = 0; i < config.tiles.length; i++) {
+    final siblingDef = config.tiles[i];
+    if (siblingDef.type == TileType.farm && siblingDef.effectiveColorGroup == gid) {
+      if (upgradeTierRank(state.tiles[i], config) > myRank) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 void _validateTileIndex(int tileIndex, GameConfig config) {
