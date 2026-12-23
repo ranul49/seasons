@@ -28,6 +28,9 @@ jobs:
       - name: Test simulator
         working-directory: packages/simulator
         run: dart pub get && dart test
+      - name: Test server
+        working-directory: apps/server
+        run: dart pub get && dart test
       - name: Generate non-debug release keystore
         working-directory: apps/mobile/android
         run: |

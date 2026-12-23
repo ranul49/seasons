@@ -7,13 +7,42 @@ import 'cartoon_chrome.dart';
 import 'game_icons.dart';
 import 'property_card.dart';
 
-class AuctionPanel extends StatelessWidget {
+class AuctionPanel extends StatefulWidget {
   final GameController controller;
 
   const AuctionPanel({super.key, required this.controller});
 
   @override
+  State<AuctionPanel> createState() => _AuctionPanelState();
+}
+
+class _AuctionPanelState extends State<AuctionPanel> {
+  double? _sliderBid;
+
+  bool _completesGroupFor(
+    GameController ctrl,
+    String playerId,
+    TileDef tileDef,
+  ) {
+    final gid = tileDef.effectiveColorGroup;
+    if (tileDef.type != TileType.farm || gid == null) return false;
+    var total = 0;
+    var owned = 0;
+    for (var i = 0; i < ctrl.config.tiles.length; i++) {
+      final d = ctrl.config.tiles[i];
+      if (d.type == TileType.farm && d.effectiveColorGroup == gid) {
+        total++;
+        if (i == tileDef.index || ctrl.state.tiles[i].ownerId == playerId) {
+          owned++;
+        }
+      }
+    }
+    return total > 0 && owned == total;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     final auction = controller.state.auction!;
     final tileDef = controller.config.tiles[auction.tileIndex];
     final bidder = controller.playerById(auction.currentBidderId);
@@ -24,6 +53,19 @@ class AuctionPanel extends StatelessWidget {
     final minBid = auction.highestBid == 0 ? 1 : auction.highestBid + 1;
     final bid5 = auction.highestBid + 5;
     final bid15 = auction.highestBid + 15;
+    final maxBid = bidder.money;
+    final customVal = (_sliderBid ?? minBid.toDouble())
+        .clamp(minBid.toDouble(), maxBid >= minBid ? maxBid.toDouble() : minBid.toDouble())
+        .round();
+
+    final completesSelf = _completesGroupFor(controller, bidder.id, tileDef);
+    final blocksRival = !completesSelf &&
+        controller.state.players.any(
+          (p) =>
+              p.id != bidder.id &&
+              p.role == PlayerRole.active &&
+              _completesGroupFor(controller, p.id, tileDef),
+        );
 
     return ParchmentGameCard(
       padding: const EdgeInsets.all(12),
@@ -64,6 +106,31 @@ class AuctionPanel extends StatelessWidget {
               ),
             ],
           ),
+          if (completesSelf || blocksRival) ...[
+            const SizedBox(height: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: (completesSelf
+                        ? AppColors.leafGreen
+                        : AppColors.terracotta)
+                    .withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                completesSelf
+                    ? '★ Completes your Color Set!'
+                    : '★ Blocks a rival Color Set!',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  color: completesSelf
+                      ? AppColors.leafGreen
+                      : AppColors.terracotta,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           Row(
             children: [
@@ -94,42 +161,87 @@ class AuctionPanel extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             )
-          else
+          else if (controller.isWaitingForRemotePlayer)
+            Text(
+              'Waiting for ${bidder.name} to bid online...',
+              style: const TextStyle(
+                color: AppColors.mutedText,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          else ...[
             Wrap(
               spacing: 8,
               runSpacing: 6,
               children: [
                 FilledButton(
                   onPressed: bidder.money >= minBid
-                      ? () => controller.dispatch(
+                      ? () {
+                          _sliderBid = null;
+                          controller.dispatch(
                             PlaceBid(playerId: bidder.id, amount: minBid),
-                          )
+                          );
+                        }
                       : null,
                   child: Text('Bid \$$minBid'),
                 ),
                 FilledButton.tonal(
                   onPressed: bidder.money >= bid5
-                      ? () => controller.dispatch(
+                      ? () {
+                          _sliderBid = null;
+                          controller.dispatch(
                             PlaceBid(playerId: bidder.id, amount: bid5),
-                          )
+                          );
+                        }
                       : null,
                   child: Text('Bid \$$bid5'),
                 ),
                 FilledButton.tonal(
                   onPressed: bidder.money >= bid15
-                      ? () => controller.dispatch(
+                      ? () {
+                          _sliderBid = null;
+                          controller.dispatch(
                             PlaceBid(playerId: bidder.id, amount: bid15),
-                          )
+                          );
+                        }
                       : null,
                   child: Text('Bid \$$bid15'),
                 ),
                 OutlinedButton(
-                  onPressed: () =>
-                      controller.dispatch(PassAuction(bidder.id)),
+                  onPressed: () {
+                    _sliderBid = null;
+                    controller.dispatch(PassAuction(bidder.id));
+                  },
                   child: const Text('Pass'),
                 ),
               ],
             ),
+            if (maxBid > minBid) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Slider(
+                      value: customVal.toDouble(),
+                      min: minBid.toDouble(),
+                      max: maxBid.toDouble(),
+                      onChanged: (v) => setState(() => _sliderBid = v),
+                    ),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: () {
+                      final amount = customVal;
+                      setState(() => _sliderBid = null);
+                      controller.dispatch(
+                        PlaceBid(playerId: bidder.id, amount: amount),
+                      );
+                    },
+                    child: Text('Bid \$$customVal'),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ],
       ),
     );

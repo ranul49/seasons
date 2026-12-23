@@ -62,7 +62,11 @@ class HeuristicBot {
           maxBid = basePrice + ownedRoutes * 75;
         } else if (tileDef.type == TileType.depot &&
             _ownedCount(state, config, bidder.id, TileType.depot) == 0) {
-          maxBid = (basePrice * 125) ~/ 100;
+          maxBid = (basePrice * 135) ~/ 100;
+        } else if (tileDef.type == TileType.marketStall) {
+          maxBid = bidder.storage.isNotEmpty
+              ? basePrice + 60
+              : (basePrice * 110) ~/ 100;
         }
 
         final nextBid = auction.highestBid == 0 ? 10 : auction.highestBid + 10;
@@ -132,7 +136,17 @@ class HeuristicBot {
 
         final landedDef = config.tiles[player.position];
         if (landedDef.type == TileType.marketStall && player.storage.isNotEmpty) {
-          final lot = player.storage.first;
+          final sortedLots = [...player.storage]..sort((a, b) {
+              final cropA = config.cropsById[a.cropId]!;
+              final cropB = config.cropsById[b.cropId]!;
+              final remA = cropA.shelfLifeSeasons - a.ageInSeasons;
+              final remB = cropB.shelfLifeSeasons - b.ageInSeasons;
+              if (remA != remB) return remA.compareTo(remB);
+              final revA = (state.market.prices[a.cropId] ?? cropA.basePrice);
+              final revB = (state.market.prices[b.cropId] ?? cropB.basePrice);
+              return revB.compareTo(revA);
+            });
+          final lot = sortedLots.first;
           return SellCrop(lot.cropId, lot.batches);
         }
 
@@ -455,13 +469,22 @@ class HeuristicBot {
         ? affordable
         : affordable.where((c) => c.type == preferredType).toList();
     final candidates = pool.isNotEmpty ? pool : affordable;
+    final hasDepot = _ownedCount(state, config, player.id, TileType.depot) > 0;
 
     candidates.sort((a, b) {
-      final scoreA =
-          (state.market.prices[a.id] ?? a.basePrice) - a.plantCost;
-      final scoreB =
-          (state.market.prices[b.id] ?? b.basePrice) - b.plantCost;
-      return scoreB.compareTo(scoreA);
+      double score(CropDef c) {
+        final price = state.market.prices[c.id] ?? c.basePrice;
+        final margin = (price - c.plantCost).toDouble();
+        // Fast-turnaround crops free plots sooner; shelf life protects value.
+        final cycleFactor = 1.0 + (4 - c.growSeasons).clamp(0, 3) * 0.14;
+        var total = margin * cycleFactor;
+        if (!hasDepot && c.shelfLifeSeasons <= 2) {
+          total *= 0.65;
+        }
+        return total;
+      }
+
+      return score(b).compareTo(score(a));
     });
     return candidates.first;
   }

@@ -8,6 +8,7 @@ import '../game_controller.dart';
 import '../theme.dart';
 import '../widgets/cartoon_chrome.dart';
 import '../widgets/game_icons.dart';
+import '../widgets/online_and_replay_dialogs.dart';
 import 'game_screen.dart';
 
 class LobbyScreen extends StatefulWidget {
@@ -441,6 +442,68 @@ class _LobbyScreenState extends State<LobbyScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor:
+                                  AppColors.parchment.withValues(alpha: 0.94),
+                              foregroundColor: AppColors.soilDark,
+                              side: const BorderSide(
+                                color: AppColors.soilDark,
+                                width: 1.5,
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                            onPressed: () {
+                              final seed =
+                                  int.tryParse(_seedController.text.trim()) ??
+                                      42;
+                              showOnlineRoomDialog(
+                                context,
+                                preset: _preset,
+                                seed: seed,
+                              );
+                            },
+                            icon: const Icon(Icons.wifi_tethering_rounded,
+                                size: 17),
+                            label: const Text(
+                              'Online Room',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor:
+                                  AppColors.parchment.withValues(alpha: 0.94),
+                              foregroundColor: AppColors.soilDark,
+                              side: const BorderSide(
+                                color: AppColors.soilDark,
+                                width: 1.5,
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                            onPressed: () => showLoadReplayDialog(context),
+                            icon: const Icon(Icons.replay_rounded, size: 17),
+                            label: const Text(
+                              'Load Replay',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -587,6 +650,7 @@ class _MatchSetupScreen extends StatefulWidget {
 class _MatchSetupScreenState extends State<_MatchSetupScreen> {
   late GameMode _mode = widget.initialMode;
   late ConfigPreset _preset = widget.initialPreset;
+  bool _passAndPlayHandoff = true;
   bool _starting = false;
 
   Future<void> _startGame() async {
@@ -599,6 +663,7 @@ class _MatchSetupScreenState extends State<_MatchSetupScreen> {
         seats: widget.seats,
         seed: seed,
         mode: _mode,
+        passAndPlayHandoff: _passAndPlayHandoff,
       );
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -834,6 +899,28 @@ class _MatchSetupScreenState extends State<_MatchSetupScreen> {
                         ),
                       ],
                     ),
+                    if (widget.seats.where((s) => !s.isBot).length >= 2) ...[
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Pass-and-Play Handoff Screen',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.soilDark,
+                          ),
+                        ),
+                        subtitle: const Text(
+                          'Pause briefly when passing device between local farmers',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        value: _passAndPlayHandoff,
+                        onChanged: (v) =>
+                            setState(() => _passAndPlayHandoff = v),
+                      ),
+                    ],
                   ],
                 ),
               ),

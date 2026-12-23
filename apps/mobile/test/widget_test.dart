@@ -8,6 +8,7 @@ import 'package:seasons_mobile/main.dart';
 import 'package:seasons_mobile/src/game_controller.dart';
 import 'package:seasons_mobile/src/screens/game_screen.dart';
 import 'package:seasons_mobile/src/widgets/card_reveal.dart';
+import 'package:seasons_mobile/src/widgets/match_overlays.dart';
 import 'package:seasons_mobile/src/widgets/mini_map.dart';
 import 'package:seasons_mobile/src/widgets/property_card.dart';
 
@@ -367,5 +368,91 @@ void main() {
     expect(find.text('Farmer Ada'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('Mobile bundled JSON assets match packages/game_data source files', () {
+    const names = [
+      'crops.json',
+      'tuned_crops.json',
+      'default_board_and_cards.json',
+      'tuned_board_and_cards.json',
+    ];
+    for (final name in names) {
+      final canonical =
+          File('../../packages/game_data/$name').readAsStringSync();
+      final bundled = File('assets/game_data/$name').readAsStringSync();
+      expect(bundled, canonical, reason: 'Mismatch for $name');
+    }
+  });
+
+  testWidgets('Home exposes Online Room and Load Replay; Co-op HUD, handoff, and ReplayViewer work',
+      (tester) async {
+    await tester.pumpWidget(const SeasonsApp());
+    expect(find.text('Online Room'), findsOneWidget);
+    expect(find.text('Load Replay'), findsOneWidget);
+
+    final cropsJson = jsonDecode(
+      File('assets/game_data/tuned_crops.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final boardJson = jsonDecode(
+      File('assets/game_data/tuned_board_and_cards.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final config = GameConfig.fromJson(
+      cropsJson: cropsJson,
+      boardAndCardsJson: boardJson,
+    );
+
+    final controller = GameController(
+      config: config,
+      seats: const [
+        SeatSetup(id: 'p1', name: 'Ada', isBot: false, token: PlayerToken.tractor),
+        SeatSetup(id: 'p2', name: 'Tunde', isBot: false, token: PlayerToken.sickle),
+      ],
+      seed: 105,
+      mode: GameMode.coop,
+      passAndPlayHandoff: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(controller: controller, ownsController: false),
+      ),
+    );
+    expect(find.text('Co-op Harvest Command'), findsOneWidget);
+
+    // Advance Ada's turn cleanly to trigger PassDeviceHandoffCard for Tunde
+    expect(controller.dispatch(const RollDice()), isTrue);
+    await tester.pumpAndSettle();
+    if (controller.state.phase == TurnPhase.postRoll &&
+        !controller.state.canRollAgain) {
+      expect(controller.dispatch(const EndTurn()), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.text('PASS DEVICE TO NEXT FARMER'), findsOneWidget);
+      await tester.ensureVisible(find.text("I'm Tunde — Ready"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("I'm Tunde — Ready"));
+      await tester.pumpAndSettle();
+      expect(find.text('Roll 2d6'), findsOneWidget);
+    }
+
+    // Export deterministic replay and open ReplayViewerScreen
+    final record = controller.exportReplayRecord();
+    expect(record.actions, isNotEmpty);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReplayViewerScreen(config: config, record: record),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Match Replay (Seed 105)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Standings at Step'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Standings at Step'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
   });
 }

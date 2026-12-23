@@ -1,0 +1,16 @@
+name: seasons_server
+description: Authoritative Dart WebSocket game server sharing rules_engine and simulator.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  rules_engine:
+    path: ../../packages/rules_engine
+  simulator:
+    path: ../../packages/simulator
+
+dev_dependencies:
+  test: ^1.25.0

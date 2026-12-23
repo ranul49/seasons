@@ -10,12 +10,14 @@ import 'game_icons.dart';
 class BoardTrackView extends StatefulWidget {
   final GameController controller;
   final int? selectedTileIndex;
+  final Map<String, int>? displayPositions;
   final ValueChanged<int>? onTileTap;
 
   const BoardTrackView({
     super.key,
     required this.controller,
     this.selectedTileIndex,
+    this.displayPositions,
     this.onTileTap,
   });
 
@@ -25,6 +27,39 @@ class BoardTrackView extends StatefulWidget {
 
 class _BoardTrackViewState extends State<BoardTrackView> {
   final ScrollController _scrollController = ScrollController();
+  int? _lastCenteredPos;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _centerCurrentTile());
+  }
+
+  @override
+  void didUpdateWidget(covariant BoardTrackView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final pos = widget.displayPositions?[widget.controller.currentPlayer.id] ??
+        widget.controller.currentPlayer.position;
+    if (pos != _lastCenteredPos) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _centerCurrentTile());
+    }
+  }
+
+  void _centerCurrentTile() {
+    if (!mounted || !_scrollController.hasClients) return;
+    final pos = widget.displayPositions?[widget.controller.currentPlayer.id] ??
+        widget.controller.currentPlayer.position;
+    _lastCenteredPos = pos;
+    // Offset 0 is at index 2 (after 2 previous cards of width 138 + 10 gap).
+    final viewportWidth = _scrollController.position.viewportDimension;
+    const tileStart = 2 * 148.0 + 12.0;
+    const currentWidth = 156.0;
+    final desired = (tileStart + currentWidth / 2 - viewportWidth / 2)
+        .clamp(0.0, _scrollController.position.maxScrollExtent);
+    if ((_scrollController.offset - desired).abs() > 8) {
+      _scrollController.jumpTo(desired);
+    }
+  }
 
   @override
   void dispose() {
@@ -36,7 +71,9 @@ class _BoardTrackViewState extends State<BoardTrackView> {
   Widget build(BuildContext context) {
     final state = widget.controller.state;
     final totalTiles = widget.controller.config.tiles.length;
-    final centerPos = widget.controller.currentPlayer.position;
+    final centerPos =
+        widget.displayPositions?[widget.controller.currentPlayer.id] ??
+        widget.controller.currentPlayer.position;
 
     // Show 2 tiles behind, the current tile, and 9 tiles ahead in a horizontal track.
     final offsets = [for (var d = -2; d <= 9; d++) d];
@@ -97,6 +134,7 @@ class _BoardTrackViewState extends State<BoardTrackView> {
                 controller: widget.controller,
                 tileIndex: tileIndex,
                 offsetFromCurrent: offset,
+                displayPositions: widget.displayPositions,
                 isSelected: widget.selectedTileIndex == tileIndex,
                 onTap: widget.onTileTap == null
                     ? null
@@ -114,6 +152,7 @@ class _TileTrackCard extends StatelessWidget {
   final GameController controller;
   final int tileIndex;
   final int offsetFromCurrent;
+  final Map<String, int>? displayPositions;
   final bool isSelected;
   final VoidCallback? onTap;
 
@@ -121,6 +160,7 @@ class _TileTrackCard extends StatelessWidget {
     required this.controller,
     required this.tileIndex,
     required this.offsetFromCurrent,
+    this.displayPositions,
     required this.isSelected,
     this.onTap,
   });
@@ -145,7 +185,9 @@ class _TileTrackCard extends StatelessWidget {
     final playersHere = [
       for (var i = 0; i < state.players.length; i++)
         if (state.players[i].role == PlayerRole.active &&
-            state.players[i].position == tileIndex)
+            (displayPositions?[state.players[i].id] ??
+                    state.players[i].position) ==
+                tileIndex)
           (i, state.players[i]),
     ];
 

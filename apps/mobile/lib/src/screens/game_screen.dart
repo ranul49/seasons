@@ -10,6 +10,7 @@ import '../widgets/board_track_view.dart';
 import '../widgets/card_reveal.dart';
 import '../widgets/cartoon_chrome.dart';
 import '../widgets/game_icons.dart';
+import '../widgets/match_overlays.dart';
 import '../widgets/mini_map.dart';
 import '../widgets/property_card.dart';
 import '../widgets/turn_modals.dart';
@@ -91,8 +92,8 @@ class _GameScreenState extends State<GameScreen> {
       _seenYear = state.year;
       _seasonBannerTimer?.cancel();
       _seasonBannerText =
-          'New Season: ${seasonLabel(state.season)} (Yr ${state.year})';
-      _seasonBannerTimer = Timer(const Duration(milliseconds: 1600), () {
+          'New Season: ${seasonLabel(state.season)} (Yr ${state.year}) • Tap for Recap';
+      _seasonBannerTimer = Timer(const Duration(milliseconds: 2200), () {
         if (!mounted) return;
         setState(() => _seasonBannerText = null);
       });
@@ -204,6 +205,7 @@ class _GameScreenState extends State<GameScreen> {
         final ctrl = widget.controller;
         final state = ctrl.state;
         final config = ctrl.config;
+        final farmBadge = ctrl.pendingFarmActionCount;
 
         return Scaffold(
           backgroundColor: const Color(0xFFF6EFDE),
@@ -245,9 +247,11 @@ class _GameScreenState extends State<GameScreen> {
                         ),
                       ),
                       Text(
-                        state.mode == GameMode.coop
-                            ? 'Co-op Harvest Mode'
-                            : 'Competitive Farm Market',
+                        ctrl.isOnline
+                            ? 'Room ${ctrl.remoteRoomCode ?? ''} • ${state.mode == GameMode.coop ? 'Co-op' : 'Competitive'}'
+                            : (state.mode == GameMode.coop
+                                ? 'Co-op Harvest Mode'
+                                : 'Competitive Farm Market'),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -260,6 +264,11 @@ class _GameScreenState extends State<GameScreen> {
               ],
             ),
             actions: [
+              IconButton(
+                tooltip: 'Save & Replay',
+                icon: const Icon(Icons.save_rounded),
+                onPressed: () => showSaveReplayDialog(context, ctrl),
+              ),
               IconButton(
                 tooltip: 'Activity Log',
                 icon: const Icon(Icons.history_rounded),
@@ -327,12 +336,17 @@ class _GameScreenState extends State<GameScreen> {
                   label: 'Board',
                 ),
                 NavigationDestination(
-                  icon: GameTileIcon(
-                    type: TileType.farm,
-                    size: 22,
-                    color: _tabIndex == 1
-                        ? AppColors.leafGreen
-                        : AppColors.soilDark,
+                  icon: Badge.count(
+                    count: farmBadge,
+                    isLabelVisible: farmBadge > 0,
+                    backgroundColor: AppColors.terracotta,
+                    child: GameTileIcon(
+                      type: TileType.farm,
+                      size: 22,
+                      color: _tabIndex == 1
+                          ? AppColors.leafGreen
+                          : AppColors.soilDark,
+                    ),
                   ),
                   label: 'My Farm',
                 ),
@@ -371,6 +385,11 @@ class _GameScreenState extends State<GameScreen> {
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
             child: _PlayerStrip(controller: ctrl),
           ),
+          if (state.mode == GameMode.coop)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+              child: CoopCommandPanel(controller: ctrl),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Center(
@@ -401,6 +420,7 @@ class _GameScreenState extends State<GameScreen> {
             child: _ActionDock(
               controller: ctrl,
               onPlayAgain: () => Navigator.of(context).pop(),
+              onOpenFarm: () => setState(() => _tabIndex = 1),
               onOpenMarket: () => setState(() => _tabIndex = 2),
             ),
           ),
@@ -415,6 +435,7 @@ class _GameScreenState extends State<GameScreen> {
           BoardTrackView(
             controller: ctrl,
             selectedTileIndex: inspectedIdx,
+            displayPositions: _visualPositions,
             onTileTap: (idx) => _handleTileTap(context, ctrl, idx),
           ),
         ],
@@ -549,8 +570,6 @@ class _SeasonBanner extends StatelessWidget {
     final state = controller.state;
     final rules = controller.config.rules;
     final sColor = seasonColor(state.season);
-    final combinedCash =
-        state.players.fold<int>(0, (sum, p) => sum + p.money);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -591,7 +610,7 @@ class _SeasonBanner extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Text(
                 'Rd ${state.roundNumber}',
                 style: const TextStyle(
@@ -600,7 +619,61 @@ class _SeasonBanner extends StatelessWidget {
                   color: AppColors.soilDark,
                 ),
               ),
+              if (rules.maxBankGreenhouses > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: bankGreenhousesRemaining(state, controller.config) == 0
+                        ? AppColors.dangerRed.withValues(alpha: 0.14)
+                        : AppColors.uncoloredHeader,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'GH ${bankGreenhousesRemaining(state, controller.config)}/${rules.maxBankGreenhouses}',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color:
+                          bankGreenhousesRemaining(state, controller.config) == 0
+                              ? AppColors.dangerRed
+                              : AppColors.soilDark,
+                    ),
+                  ),
+                ),
+              ],
               const Spacer(),
+              if (controller.latestSeasonRecap != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: InkWell(
+                    onTap: () => showSeasonRecapDialog(
+                      context,
+                      controller.latestSeasonRecap!,
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.harvestAmber.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppColors.harvestAmber.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: const Text(
+                        'Recap',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.soilDark,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -633,51 +706,32 @@ class _SeasonBanner extends StatelessWidget {
           ),
           if (seasonAlert != null) ...[
             const SizedBox(height: 5),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.harvestAmber.withValues(alpha: 0.22),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.harvestAmber),
-              ),
-              child: Text(
-                seasonAlert!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.soilDark,
+            GestureDetector(
+              onTap: controller.latestSeasonRecap == null
+                  ? null
+                  : () => showSeasonRecapDialog(
+                        context,
+                        controller.latestSeasonRecap!,
+                      ),
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.harvestAmber.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.harvestAmber),
                 ),
-              ),
-            ),
-          ],
-          if (state.mode == GameMode.coop) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Text(
-                  'Co-op Wealth: \$$combinedCash / \$${rules.coopWealthTarget}',
+                child: Text(
+                  seasonAlert!,
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                     color: AppColors.soilDark,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: LinearProgressIndicator(
-                      minHeight: 8,
-                      value: (combinedCash / rules.coopWealthTarget)
-                          .clamp(0.0, 1.0),
-                      color: AppColors.leafGreen,
-                      backgroundColor: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ],
@@ -831,11 +885,13 @@ class _PlayerStrip extends StatelessWidget {
 class _ActionDock extends StatelessWidget {
   final GameController controller;
   final VoidCallback onPlayAgain;
+  final VoidCallback onOpenFarm;
   final VoidCallback onOpenMarket;
 
   const _ActionDock({
     required this.controller,
     required this.onPlayAgain,
+    required this.onOpenFarm,
     required this.onOpenMarket,
   });
 
@@ -858,26 +914,83 @@ class _ActionDock extends StatelessWidget {
         state.pendingTrade != null) {
       return TradeOfferPanel(controller: controller);
     }
+    if (controller.pendingHandoffPlayerId != null &&
+        controller.pendingHandoffPlayerId == state.currentPlayerId &&
+        !controller.isCurrentActorBot) {
+      return PassDeviceHandoffCard(
+        nextPlayer: player,
+        onReady: controller.acknowledgeHandoff,
+      );
+    }
     if (controller.isCurrentActorBot) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+      final bot = controller.playerById(controller.actingPlayerId);
+      return ParchmentGameCard(
+        padding: const EdgeInsets.all(12),
+        fillColor: const Color(0xFFFFFBF2),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 10),
+            PlayerTokenIcon(
+              token: bot.token,
+              size: 16,
+              color: AppColors.soilDark,
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                '${bot.name} (Bot) is thinking...',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.soilDark,
+                ),
               ),
-              const SizedBox(width: 10),
-              Text('${controller.playerById(controller.actingPlayerId).name} (Bot) is thinking...'),
-            ],
-          ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (controller.isWaitingForRemotePlayer) {
+      final actor = controller.playerById(controller.actingPlayerId);
+      return ParchmentGameCard(
+        padding: const EdgeInsets.all(12),
+        fillColor: const Color(0xFFF3F8FF),
+        borderColor: AppColors.skyBlue,
+        child: Row(
+          children: [
+            const Icon(Icons.cloud_sync_rounded,
+                color: AppColors.skyBlue, size: 18),
+            const SizedBox(width: 8),
+            PlayerTokenIcon(
+              token: actor.token,
+              size: 16,
+              color: AppColors.soilDark,
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                'Waiting for ${actor.name} online...',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.soilDark,
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
 
     final landedDef = config.tiles[player.position];
+    final plantCount = controller.plantableFarmsCount(player.id);
+    final harvestCount = controller.harvestableFarmsCount(player.id);
+    final farmActionsReady = (state.phase == TurnPhase.awaitingRoll ||
+            state.phase == TurnPhase.postRoll) &&
+        (plantCount + harvestCount) > 0;
 
     return ParchmentGameCard(
       padding: const EdgeInsets.all(11),
@@ -989,7 +1102,8 @@ class _ActionDock extends StatelessWidget {
               ],
             ),
           ],
-          if ((state.phase == TurnPhase.awaitingRoll && player.inCustomsHold) ||
+          if (farmActionsReady ||
+              (state.phase == TurnPhase.awaitingRoll && player.inCustomsHold) ||
               state.phase == TurnPhase.awaitingBuyDecision ||
               (state.phase == TurnPhase.postRoll &&
                   landedDef.type == TileType.marketStall &&
@@ -1037,6 +1151,22 @@ class _ActionDock extends StatelessWidget {
                       color: AppColors.soilDark,
                     ),
                     label: const Text('Sell Crops Here'),
+                  ),
+                if (farmActionsReady)
+                  FilledButton.tonalIcon(
+                    onPressed: onOpenFarm,
+                    icon: const GameTileIcon(
+                      type: TileType.farm,
+                      size: 17,
+                      color: AppColors.leafGreen,
+                    ),
+                    label: Text(
+                      harvestCount > 0 && plantCount > 0
+                          ? 'Harvest ($harvestCount) & Plant ($plantCount)'
+                          : (harvestCount > 0
+                              ? 'Harvest $harvestCount Ripe'
+                              : 'Plant $plantCount Plots'),
+                    ),
                   ),
               ],
             ),
