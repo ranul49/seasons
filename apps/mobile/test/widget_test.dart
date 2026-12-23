@@ -7,6 +7,7 @@ import 'package:rules_engine/rules_engine.dart';
 import 'package:seasons_mobile/main.dart';
 import 'package:seasons_mobile/src/game_controller.dart';
 import 'package:seasons_mobile/src/screens/game_screen.dart';
+import 'package:seasons_mobile/src/widgets/card_reveal.dart';
 import 'package:seasons_mobile/src/widgets/mini_map.dart';
 import 'package:seasons_mobile/src/widgets/property_card.dart';
 
@@ -232,6 +233,91 @@ void main() {
     expect(find.textContaining('\$1700 rent'), findsOneWidget);
     expect(find.text('With Export Conservatory'), findsOneWidget);
     expect(find.textContaining('\$2000 rent'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('Card deck inspector and animated card reveal dialog render and dismiss',
+      (tester) async {
+    final cropsJson = jsonDecode(
+      File('assets/game_data/tuned_crops.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final boardJson = jsonDecode(
+      File('assets/game_data/tuned_board_and_cards.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final config = GameConfig.fromJson(
+      cropsJson: cropsJson,
+      boardAndCardsJson: boardJson,
+    );
+
+    final controller = GameController(
+      config: config,
+      seats: const [
+        SeatSetup(id: 'p1', name: 'Ada', isBot: false),
+        SeatSetup(id: 'p2', name: 'Tunde', isBot: false),
+      ],
+      seed: 91,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(controller: controller, ownsController: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Tapping Courier Post card stack on BoardMiniMap opens deck inspector.
+    final boardFinder = find.byType(BoardMiniMap);
+    await tester.tap(
+      find.descendant(of: boardFinder, matching: find.text('Courier Post')).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Courier Post Stack'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+
+    // Render LatestCardBanner + open showCardDrawDialog via tap.
+    const sampleCard = DrawnCardRecord(
+      seq: 1,
+      isDisaster: false,
+      actorId: 'p1',
+      actorName: 'Ada',
+      actorToken: PlayerToken.tractor,
+      drawnByBot: false,
+      deckId: 'farmersGuild',
+      deckTitle: "Farmer's Guild",
+      cardId: 'test_grant',
+      title: 'Harvest Grant',
+      description: 'Collect a \$100 grant for seasonal seeds.',
+      effectBadge: '+\$100 Grant',
+      eventEffectKind: EventEffectKind.changeMoney,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: LatestCardBanner(
+                card: sampleCard,
+                onTap: () => showCardDrawDialog(context, sampleCard),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('View'), findsOneWidget);
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Harvest Grant'), findsOneWidget);
+    expect(find.text('+\$100 Grant'), findsOneWidget);
+    expect(find.text('Collect & Continue'), findsOneWidget);
+    await tester.tap(find.text('Collect & Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Harvest Grant'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:rules_engine/rules_engine.dart';
 
@@ -5,6 +7,7 @@ import '../game_controller.dart';
 import '../theme.dart';
 import '../widgets/animated_dice.dart';
 import '../widgets/board_track_view.dart';
+import '../widgets/card_reveal.dart';
 import '../widgets/cartoon_chrome.dart';
 import '../widgets/game_icons.dart';
 import '../widgets/mini_map.dart';
@@ -30,19 +33,167 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> {
   int _tabIndex = 0;
   int? _inspectedTile;
+  final Map<String, int> _visualPositions = {};
+  Timer? _hopTimer;
+  Timer? _cardRevealTimer;
+  Timer? _seasonBannerTimer;
+  int _seenCardDrawSeq = 0;
+  int _lastDiceTick = 0;
+  Season? _seenSeason;
+  int? _seenYear;
+  String? _seasonBannerText;
+  DrawnCardRecord? _pendingAutoReveal;
 
   @override
   void initState() {
     super.initState();
+    _syncFromController(initial: true);
+    widget.controller.addListener(_onControllerChanged);
     widget.controller.startBotsIfNeeded();
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    _hopTimer?.cancel();
+    _cardRevealTimer?.cancel();
+    _seasonBannerTimer?.cancel();
     if (widget.ownsController) {
       widget.controller.dispose();
     }
     super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    _syncFromController(initial: false);
+  }
+
+  void _syncFromController({required bool initial}) {
+    final ctrl = widget.controller;
+    final state = ctrl.state;
+    final tileCount = ctrl.config.tiles.length;
+
+    if (initial) {
+      for (final p in state.players) {
+        _visualPositions[p.id] = p.position;
+      }
+      _seenCardDrawSeq = ctrl.cardDrawSeq;
+      _lastDiceTick = ctrl.rollAnimationTick;
+      _seenSeason = state.season;
+      _seenYear = state.year;
+      return;
+    }
+
+    // Track season transitions for a celebratory HUD pill.
+    if (_seenSeason != state.season || _seenYear != state.year) {
+      _seenSeason = state.season;
+      _seenYear = state.year;
+      _seasonBannerTimer?.cancel();
+      _seasonBannerText =
+          'New Season: ${seasonLabel(state.season)} (Yr ${state.year})';
+      _seasonBannerTimer = Timer(const Duration(milliseconds: 1600), () {
+        if (!mounted) return;
+        setState(() => _seasonBannerText = null);
+      });
+    }
+
+    // Queue step-by-step forward token hopping on normal moves.
+    var needsHop = false;
+    for (final p in state.players) {
+      final vis = _visualPositions[p.id];
+      if (vis == null || p.role != PlayerRole.active) {
+        _visualPositions[p.id] = p.position;
+        continue;
+      }
+      if (vis != p.position) {
+        final forward = (p.position - vis + tileCount) % tileCount;
+        if (forward > 0 && forward <= 14) {
+          needsHop = true;
+        } else {
+          _visualPositions[p.id] = p.position;
+        }
+      }
+    }
+
+    final diceJustRolled = ctrl.rollAnimationTick != _lastDiceTick;
+    _lastDiceTick = ctrl.rollAnimationTick;
+
+    // Queue automatic 3D card reveal for human card draws (non-blocking banner
+    // handles bot draws so dialogs don't pile up).
+    if (ctrl.cardDrawSeq != _seenCardDrawSeq) {
+      _seenCardDrawSeq = ctrl.cardDrawSeq;
+      final drawn = ctrl.latestDrawnCard;
+      if (drawn != null && !drawn.drawnByBot) {
+        _pendingAutoReveal = drawn;
+        if (!needsHop && _hopTimer == null) {
+          _scheduleCardReveal(const Duration(milliseconds: 220));
+        }
+      }
+    }
+
+    if (needsHop && _hopTimer == null) {
+      final initialDelay = diceJustRolled
+          ? const Duration(milliseconds: 240)
+          : const Duration(milliseconds: 60);
+      _scheduleNextHop(initialDelay);
+    }
+  }
+
+  void _scheduleNextHop(Duration delay) {
+    _hopTimer?.cancel();
+    _hopTimer = Timer(delay, () {
+      if (!mounted) return;
+      final ctrl = widget.controller;
+      final tileCount = ctrl.config.tiles.length;
+      var movedAny = false;
+      var moreLeft = false;
+
+      for (final p in ctrl.state.players) {
+        if (p.role != PlayerRole.active) {
+          _visualPositions[p.id] = p.position;
+          continue;
+        }
+        final vis = _visualPositions[p.id] ?? p.position;
+        if (vis != p.position) {
+          final forward = (p.position - vis + tileCount) % tileCount;
+          if (forward > 0 && forward <= 14) {
+            final nextPos = (vis + 1) % tileCount;
+            _visualPositions[p.id] = nextPos;
+            movedAny = true;
+            if (nextPos != p.position) {
+              moreLeft = true;
+            }
+          } else {
+            _visualPositions[p.id] = p.position;
+          }
+        }
+      }
+
+      if (movedAny) {
+        setState(() {});
+      }
+
+      if (moreLeft) {
+        _scheduleNextHop(const Duration(milliseconds: 85));
+      } else {
+        _hopTimer = null;
+        if (_pendingAutoReveal != null) {
+          _scheduleCardReveal(const Duration(milliseconds: 140));
+        }
+      }
+    });
+  }
+
+  void _scheduleCardReveal(Duration delay) {
+    _cardRevealTimer?.cancel();
+    _cardRevealTimer = Timer(delay, () {
+      if (!mounted) return;
+      final card = _pendingAutoReveal;
+      _pendingAutoReveal = null;
+      if (card == null) return;
+      showCardDrawDialog(context, card);
+    });
   }
 
   @override
@@ -55,11 +206,58 @@ class _GameScreenState extends State<GameScreen> {
         final config = ctrl.config;
 
         return Scaffold(
+          backgroundColor: const Color(0xFFF6EFDE),
           appBar: AppBar(
-            title: Text(
-              state.mode == GameMode.coop
-                  ? 'Seasons • Co-op'
-                  : 'Seasons • Competitive',
+            backgroundColor: AppColors.soilDark,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            titleSpacing: 8,
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: AppColors.leafGreen,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFFDDEEC9),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: const GameTileIcon(
+                    type: TileType.farm,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Seasons',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 17,
+                          letterSpacing: 0.2,
+                          color: Colors.white,
+                        ),
+                      ),
+                      Text(
+                        state.mode == GameMode.coop
+                            ? 'Co-op Harvest Mode'
+                            : 'Competitive Farm Market',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFE7D9BE),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             actions: [
               IconButton(
@@ -76,7 +274,10 @@ class _GameScreenState extends State<GameScreen> {
           ),
           body: Column(
             children: [
-              _SeasonBanner(controller: ctrl),
+              _SeasonBanner(
+                controller: ctrl,
+                seasonAlert: _seasonBannerText,
+              ),
               if (ctrl.lastError != null)
                 MaterialBanner(
                   backgroundColor: const Color(0xFFFFECE9),
@@ -103,41 +304,50 @@ class _GameScreenState extends State<GameScreen> {
               ),
             ],
           ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _tabIndex,
-            onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-            destinations: [
-              NavigationDestination(
-                icon: GameTileIcon(
-                  type: TileType.start,
-                  size: 22,
-                  color: _tabIndex == 0
-                      ? AppColors.leafGreen
-                      : AppColors.soilDark,
-                ),
-                label: 'Board',
+          bottomNavigationBar: Container(
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: AppColors.parchmentBorder, width: 1.5),
               ),
-              NavigationDestination(
-                icon: GameTileIcon(
-                  type: TileType.farm,
-                  size: 22,
-                  color: _tabIndex == 1
-                      ? AppColors.leafGreen
-                      : AppColors.soilDark,
+            ),
+            child: NavigationBar(
+              backgroundColor: AppColors.parchment,
+              indicatorColor: AppColors.leafGreen.withValues(alpha: 0.18),
+              selectedIndex: _tabIndex,
+              onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
+              destinations: [
+                NavigationDestination(
+                  icon: GameTileIcon(
+                    type: TileType.start,
+                    size: 22,
+                    color: _tabIndex == 0
+                        ? AppColors.leafGreen
+                        : AppColors.soilDark,
+                  ),
+                  label: 'Board',
                 ),
-                label: 'My Farm',
-              ),
-              NavigationDestination(
-                icon: GameTileIcon(
-                  type: TileType.marketStall,
-                  size: 22,
-                  color: _tabIndex == 2
-                      ? AppColors.leafGreen
-                      : AppColors.soilDark,
+                NavigationDestination(
+                  icon: GameTileIcon(
+                    type: TileType.farm,
+                    size: 22,
+                    color: _tabIndex == 1
+                        ? AppColors.leafGreen
+                        : AppColors.soilDark,
+                  ),
+                  label: 'My Farm',
                 ),
-                label: 'Market',
-              ),
-            ],
+                NavigationDestination(
+                  icon: GameTileIcon(
+                    type: TileType.marketStall,
+                    size: 22,
+                    color: _tabIndex == 2
+                        ? AppColors.leafGreen
+                        : AppColors.soilDark,
+                  ),
+                  label: 'Market',
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -169,12 +379,22 @@ class _GameScreenState extends State<GameScreen> {
                 child: BoardMiniMap(
                   controller: ctrl,
                   selectedTileIndex: inspectedIdx,
+                  displayPositions: _visualPositions,
                   onTileTap: (idx) => _handleTileTap(context, ctrl, idx),
-                  onDeckTap: (deckId) => _showDeckDialog(context, ctrl, deckId),
+                  onDeckTap: (deckId) =>
+                      showDeckInspectorDialog(context, ctrl, deckId),
                 ),
               ),
             ),
           ),
+          if (ctrl.log.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: _TurnStoryStrip(
+                controller: ctrl,
+                onTapLog: () => _showLogSheet(context, ctrl),
+              ),
+            ),
           const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -184,10 +404,12 @@ class _GameScreenState extends State<GameScreen> {
               onOpenMarket: () => setState(() => _tabIndex = 2),
             ),
           ),
-          if (state.lastDisasterCardId != null || state.lastEventCardId != null)
+          if (ctrl.latestDrawnCard != null ||
+              state.lastDisasterCardId != null ||
+              state.lastEventCardId != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
-              child: _LatestCardReveal(controller: ctrl),
+              child: _LatestCardSection(controller: ctrl),
             ),
           const SizedBox(height: 8),
           BoardTrackView(
@@ -249,66 +471,58 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  void _showDeckDialog(
-    BuildContext context,
-    GameController ctrl,
-    String deckId,
-  ) {
-    final title = ctrl.deckDisplayName(deckId);
-    final remaining = ctrl.deckRemainingCount(deckId);
-    final discardCount = (ctrl.state.eventDiscards[deckId] ?? const []).length;
-    final cards = ctrl.config.eventCardsById.values
-        .where((c) => c.deck == deckId)
-        .toList();
-
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('$title Card Stack'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$remaining in stack • $discardCount in discard',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.mutedText,
-                ),
-              ),
-              const SizedBox(height: 10),
-              for (final card in cards)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text('• ${card.name}: ${card.description}'),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _showLogSheet(BuildContext context, GameController ctrl) {
     showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: ctrl.log.length,
-        itemBuilder: (_, i) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Text(
-            ctrl.log[i],
-            style: const TextStyle(fontSize: 13),
+      backgroundColor: AppColors.parchment,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: const BoxDecoration(
+              color: AppColors.soilDark,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.history_rounded, color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Farm Almanac & Log',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                ),
+              ],
+            ),
           ),
-        ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.all(14),
+              itemCount: ctrl.log.length,
+              separatorBuilder: (_, _) => const Divider(height: 10),
+              itemBuilder: (_, i) => Text(
+                ctrl.log[i],
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: i == 0 ? FontWeight.w800 : FontWeight.w600,
+                  color: AppColors.soilDark,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -316,8 +530,19 @@ class _GameScreenState extends State<GameScreen> {
 
 class _SeasonBanner extends StatelessWidget {
   final GameController controller;
+  final String? seasonAlert;
 
-  const _SeasonBanner({required this.controller});
+  const _SeasonBanner({
+    required this.controller,
+    this.seasonAlert,
+  });
+
+  IconData _seasonIcon(Season s) => switch (s) {
+    Season.planting => Icons.eco_rounded,
+    Season.growing => Icons.wb_sunny_rounded,
+    Season.harvest => Icons.agriculture_rounded,
+    Season.offSeason => Icons.ac_unit_rounded,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -328,10 +553,12 @@ class _SeasonBanner extends StatelessWidget {
         state.players.fold<int>(0, (sum, p) => sum + p.money);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: sColor.withValues(alpha: 0.14),
-        border: Border(bottom: BorderSide(color: sColor.withValues(alpha: 0.35))),
+        color: AppColors.parchment,
+        border: Border(
+          bottom: BorderSide(color: sColor.withValues(alpha: 0.45), width: 1.5),
+        ),
       ),
       child: Column(
         children: [
@@ -343,36 +570,88 @@ class _SeasonBanner extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: sColor,
                   borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '${seasonLabel(state.season)} • Year ${state.year}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
+                  border: Border.all(
+                    color: AppColors.soilDark.withValues(alpha: 0.35),
                   ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(_seasonIcon(state.season),
+                        size: 14, color: Colors.white),
+                    const SizedBox(width: 5),
+                    Text(
+                      '${seasonLabel(state.season)} • Year ${state.year}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 8),
               Text(
-                'Round ${state.roundNumber}',
+                'Rd ${state.roundNumber}',
                 style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
                   color: AppColors.soilDark,
                 ),
               ),
               const Spacer(),
-              Text(
-                'Turn: ${controller.currentPlayer.name}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12.5,
-                  color: AppColors.soilDark,
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.parchmentBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PlayerTokenIcon(
+                      token: controller.currentPlayer.token,
+                      size: 13,
+                      color: AppColors.soilDark,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      controller.currentPlayer.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        color: AppColors.soilDark,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
+          if (seasonAlert != null) ...[
+            const SizedBox(height: 5),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.harvestAmber.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.harvestAmber),
+              ),
+              child: Text(
+                seasonAlert!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.soilDark,
+                ),
+              ),
+            ),
+          ],
           if (state.mode == GameMode.coop) ...[
             const SizedBox(height: 6),
             Row(
@@ -381,16 +660,21 @@ class _SeasonBanner extends StatelessWidget {
                   'Co-op Wealth: \$$combinedCash / \$${rules.coopWealthTarget}',
                   style: const TextStyle(
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.soilDark,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: LinearProgressIndicator(
-                    value: (combinedCash / rules.coopWealthTarget)
-                        .clamp(0.0, 1.0),
-                    color: AppColors.leafGreen,
-                    backgroundColor: Colors.white,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      minHeight: 8,
+                      value: (combinedCash / rules.coopWealthTarget)
+                          .clamp(0.0, 1.0),
+                      color: AppColors.leafGreen,
+                      backgroundColor: Colors.white,
+                    ),
                   ),
                 ),
               ],
@@ -763,13 +1047,101 @@ class _ActionDock extends StatelessWidget {
   }
 }
 
-class _LatestCardReveal extends StatelessWidget {
+class _TurnStoryStrip extends StatelessWidget {
   final GameController controller;
+  final VoidCallback onTapLog;
 
-  const _LatestCardReveal({required this.controller});
+  const _TurnStoryStrip({
+    required this.controller,
+    required this.onTapLog,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final latestLine = controller.log.first;
+    final actor = controller.currentPlayer;
+
+    return GestureDetector(
+      onTap: onTapLog,
+      child: ParchmentGameCard(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        fillColor: const Color(0xFFFFFBF2),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: AppColors.leafGreen.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: AppColors.leafGreen.withValues(alpha: 0.4),
+                ),
+              ),
+              child: PlayerTokenIcon(
+                token: actor.token,
+                size: 16,
+                color: AppColors.soilDark,
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                latestLine,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.soilDark,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.soilDark.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.history_rounded,
+                      size: 13, color: AppColors.soilDark),
+                  SizedBox(width: 3),
+                  Text(
+                    'Log',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.soilDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LatestCardSection extends StatelessWidget {
+  final GameController controller;
+
+  const _LatestCardSection({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final latest = controller.latestDrawnCard;
+    if (latest != null) {
+      return LatestCardBanner(
+        card: latest,
+        onTap: () => showCardDrawDialog(context, latest),
+      );
+    }
+
     final state = controller.state;
     final config = controller.config;
     final eventCard = state.lastEventCardId != null
@@ -779,37 +1151,57 @@ class _LatestCardReveal extends StatelessWidget {
         ? config.disasterCardsById[state.lastDisasterCardId!]
         : null;
 
+    final actor = controller.currentPlayer;
+    final records = <DrawnCardRecord>[];
+    if (eventCard != null) {
+      records.add(
+        DrawnCardRecord(
+          seq: 0,
+          isDisaster: false,
+          actorId: actor.id,
+          actorName: actor.name,
+          actorToken: actor.token,
+          drawnByBot: controller.botsById.containsKey(actor.id),
+          deckId: eventCard.deck,
+          deckTitle: controller.deckDisplayName(eventCard.deck),
+          cardId: eventCard.id,
+          title: eventCard.name,
+          description: eventCard.description,
+          effectBadge: 'Event Card',
+          eventEffectKind: eventCard.effectKind,
+        ),
+      );
+    }
+    if (disasterCard != null) {
+      records.add(
+        DrawnCardRecord(
+          seq: 0,
+          isDisaster: true,
+          actorId: actor.id,
+          actorName: actor.name,
+          actorToken: actor.token,
+          drawnByBot: controller.botsById.containsKey(actor.id),
+          deckId: 'disaster',
+          deckTitle: 'Weather Disaster',
+          cardId: disasterCard.id,
+          title: disasterCard.name,
+          description:
+              '${disasterCard.effectKind.name} • Base severity ${disasterCard.severity}',
+          effectBadge: 'Severity ${disasterCard.severity}',
+          disasterEffectKind: disasterCard.effectKind,
+        ),
+      );
+    }
+
     return Column(
       children: [
-        if (eventCard != null)
-          Card(
-            color: const Color(0xFFF3F8FF),
-            child: ListTile(
-              dense: true,
-              leading: const Icon(Icons.style_rounded, color: AppColors.skyBlue),
-              title: Text(
-                '${controller.deckDisplayName(eventCard.deck)}: ${eventCard.name}',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(eventCard.description),
-            ),
+        for (final r in records) ...[
+          LatestCardBanner(
+            card: r,
+            onTap: () => showCardDrawDialog(context, r),
           ),
-        if (disasterCard != null)
-          Card(
-            color: const Color(0xFFFFF3EE),
-            child: ListTile(
-              dense: true,
-              leading: const Icon(Icons.thunderstorm_rounded,
-                  color: AppColors.terracotta),
-              title: Text(
-                'Latest Disaster: ${disasterCard.name}',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                '${disasterCard.effectKind.name} • Base severity ${disasterCard.severity}',
-              ),
-            ),
-          ),
+          const SizedBox(height: 6),
+        ],
       ],
     );
   }

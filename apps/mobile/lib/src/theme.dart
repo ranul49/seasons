@@ -6,11 +6,13 @@ class AppColors {
 
   static const cream = Color(0xFFF6EED9);
   static const parchment = Color(0xFFFFFBF0);
+  static const parchmentBorder = Color(0xFFD6C7AC);
   static const cardBg = Color(0xFFFFFBF0);
   static const soilDark = Color(0xFF3E2C1C);
   static const mutedText = Color(0xFF6B5B4B);
   static const leafGreen = Color(0xFF3A8644);
   static const harvestGold = Color(0xFFD99824);
+  static const harvestAmber = harvestGold;
   static const terracotta = Color(0xFFC55738);
   static const skyBlue = Color(0xFF337AB7);
   static const dangerRed = Color(0xFFC0392B);

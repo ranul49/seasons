@@ -3,6 +3,8 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import 'cartoon_chrome.dart';
+import 'game_icons.dart';
 import 'property_card.dart';
 
 class AuctionPanel extends StatelessWidget {
@@ -23,82 +25,112 @@ class AuctionPanel extends StatelessWidget {
     final bid5 = auction.highestBid + 5;
     final bid15 = auction.highestBid + 15;
 
-    return Card(
-      color: const Color(0xFFFFF8E5),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.gavel_rounded, color: AppColors.harvestGold),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Live Auction: ${tileDef.name} (List \$${tileDef.price ?? 0})',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                    ),
+    return ParchmentGameCard(
+      padding: const EdgeInsets.all(12),
+      fillColor: const Color(0xFFFFF8E5),
+      borderColor: AppColors.harvestAmber,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AppColors.harvestAmber,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.gavel_rounded,
+                  color: Colors.white,
+                  size: 16,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Live Auction: ${tileDef.name} (List \$${tileDef.price ?? 0})',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                    color: AppColors.soilDark,
                   ),
                 ),
-                TextButton(
-                  onPressed: () => showPropertyDeedDialog(
-                      context, controller, auction.tileIndex),
-                  child: const Text('Deed Card'),
+              ),
+              TextButton(
+                onPressed: () => showPropertyDeedDialog(
+                    context, controller, auction.tileIndex),
+                child: const Text('Deed Card'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              PlayerTokenIcon(
+                token: bidder.token,
+                size: 15,
+                color: AppColors.soilDark,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Highest bid: \$${auction.highestBid} ($highestBidderName) • Turn: ${bidder.name} (\$${bidder.money})',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.soilDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (controller.isCurrentActorBot)
+            const Text(
+              'Bot is deciding its bid...',
+              style: TextStyle(
+                color: AppColors.mutedText,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilledButton(
+                  onPressed: bidder.money >= minBid
+                      ? () => controller.dispatch(
+                            PlaceBid(playerId: bidder.id, amount: minBid),
+                          )
+                      : null,
+                  child: Text('Bid \$$minBid'),
+                ),
+                FilledButton.tonal(
+                  onPressed: bidder.money >= bid5
+                      ? () => controller.dispatch(
+                            PlaceBid(playerId: bidder.id, amount: bid5),
+                          )
+                      : null,
+                  child: Text('Bid \$$bid5'),
+                ),
+                FilledButton.tonal(
+                  onPressed: bidder.money >= bid15
+                      ? () => controller.dispatch(
+                            PlaceBid(playerId: bidder.id, amount: bid15),
+                          )
+                      : null,
+                  child: Text('Bid \$$bid15'),
+                ),
+                OutlinedButton(
+                  onPressed: () =>
+                      controller.dispatch(PassAuction(bidder.id)),
+                  child: const Text('Pass'),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Highest bid: \$${auction.highestBid} ($highestBidderName) • Turn: ${bidder.name} (\$${bidder.money})',
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 10),
-            if (controller.isCurrentActorBot)
-              const Text(
-                'Bot is deciding its bid...',
-                style: TextStyle(color: AppColors.mutedText),
-              )
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  FilledButton(
-                    onPressed: bidder.money >= minBid
-                        ? () => controller.dispatch(
-                              PlaceBid(playerId: bidder.id, amount: minBid),
-                            )
-                        : null,
-                    child: Text('Bid \$$minBid'),
-                  ),
-                  FilledButton.tonal(
-                    onPressed: bidder.money >= bid5
-                        ? () => controller.dispatch(
-                              PlaceBid(playerId: bidder.id, amount: bid5),
-                            )
-                        : null,
-                    child: Text('Bid \$$bid5'),
-                  ),
-                  FilledButton.tonal(
-                    onPressed: bidder.money >= bid15
-                        ? () => controller.dispatch(
-                              PlaceBid(playerId: bidder.id, amount: bid15),
-                            )
-                        : null,
-                    child: Text('Bid \$$bid15'),
-                  ),
-                  OutlinedButton(
-                    onPressed: () =>
-                        controller.dispatch(PassAuction(bidder.id)),
-                    child: const Text('Pass'),
-                  ),
-                ],
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -133,48 +165,67 @@ class DebtResolutionPanel extends StatelessWidget {
           (controller.config.tiles[i], controller.state.tiles[i]),
     ];
 
-    return Card(
-      color: const Color(0xFFFFECE9),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.warning_amber_rounded,
-                    color: AppColors.dangerRed),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${debtor.name} owes \$${debt.amount} to $creditorName (${debt.reason})',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.dangerRed,
-                    ),
+    return ParchmentGameCard(
+      padding: const EdgeInsets.all(12),
+      fillColor: const Color(0xFFFFECE9),
+      borderColor: AppColors.dangerRed,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded,
+                  color: AppColors.dangerRed),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${debtor.name} owes \$${debt.amount} to $creditorName (${debt.reason})',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.dangerRed,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text('Cash on hand: \$${debtor.money}'),
-            const SizedBox(height: 10),
-            if (controller.isCurrentActorBot)
-              const Text(
-                'Bot is resolving debt...',
-                style: TextStyle(color: AppColors.mutedText),
-              )
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  FilledButton(
-                    onPressed: canPay
-                        ? () => controller.dispatch(const PayDebt())
-                        : null,
-                    child: Text('Pay \$${debt.amount}'),
-                  ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              PlayerTokenIcon(
+                token: debtor.token,
+                size: 14,
+                color: AppColors.soilDark,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Cash on hand: \$${debtor.money}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.soilDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (controller.isCurrentActorBot)
+            const Text(
+              'Bot is resolving debt...',
+              style: TextStyle(
+                color: AppColors.mutedText,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilledButton(
+                  onPressed: canPay
+                      ? () => controller.dispatch(const PayDebt())
+                      : null,
+                  child: Text('Pay \$${debt.amount}'),
+                ),
                   for (final lot in debtor.storage)
                     OutlinedButton(
                       onPressed: () => controller.dispatch(
@@ -220,8 +271,7 @@ class DebtResolutionPanel extends StatelessWidget {
                     ),
                 ],
               ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -242,45 +292,75 @@ class TradeOfferPanel extends StatelessWidget {
         ? 'none'
         : indices.map((i) => controller.config.tiles[i].name).join(', ');
 
-    return Card(
-      color: const Color(0xFFEAF4FC),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Trade Offer: ${from.name} → ${to.name}',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${from.name} offers: \$${trade.offerMoney}, cards: ${trade.offerGetOutCards}, tiles: ${describeTiles(trade.offerTileIndices)}',
-              style: const TextStyle(fontSize: 12.5),
-            ),
-            Text(
-              '${from.name} wants: \$${trade.requestMoney}, cards: ${trade.requestGetOutCards}, tiles: ${describeTiles(trade.requestTileIndices)}',
-              style: const TextStyle(fontSize: 12.5),
-            ),
-            const SizedBox(height: 8),
-            if (controller.isCurrentActorBot)
-              const Text('Bot is reviewing the offer...')
-            else
-              Row(
-                children: [
-                  FilledButton(
-                    onPressed: () => controller.dispatch(AcceptTrade(to.id)),
-                    child: const Text('Accept'),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: () => controller.dispatch(RejectTrade(to.id)),
-                    child: const Text('Reject'),
-                  ),
-                ],
+    return ParchmentGameCard(
+      padding: const EdgeInsets.all(12),
+      fillColor: const Color(0xFFEAF4FC),
+      borderColor: AppColors.skyBlue,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              PlayerTokenIcon(
+                token: from.token,
+                size: 16,
+                color: AppColors.soilDark,
               ),
-          ],
-        ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 5),
+                child: Icon(Icons.swap_horiz_rounded,
+                    size: 16, color: AppColors.skyBlue),
+              ),
+              PlayerTokenIcon(
+                token: to.token,
+                size: 16,
+                color: AppColors.soilDark,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Trade Offer: ${from.name} → ${to.name}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.soilDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${from.name} offers: \$${trade.offerMoney}, cards: ${trade.offerGetOutCards}, tiles: ${describeTiles(trade.offerTileIndices)}',
+            style: const TextStyle(fontSize: 12.5, color: AppColors.soilDark),
+          ),
+          Text(
+            '${from.name} wants: \$${trade.requestMoney}, cards: ${trade.requestGetOutCards}, tiles: ${describeTiles(trade.requestTileIndices)}',
+            style: const TextStyle(fontSize: 12.5, color: AppColors.soilDark),
+          ),
+          const SizedBox(height: 8),
+          if (controller.isCurrentActorBot)
+            const Text(
+              'Bot is reviewing the offer...',
+              style: TextStyle(
+                color: AppColors.mutedText,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          else
+            Row(
+              children: [
+                FilledButton(
+                  onPressed: () => controller.dispatch(AcceptTrade(to.id)),
+                  child: const Text('Accept'),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () => controller.dispatch(RejectTrade(to.id)),
+                  child: const Text('Reject'),
+                ),
+              ],
+            ),
+        ],
       ),
     );
   }
@@ -299,38 +379,74 @@ class GameOverCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final outcome = controller.state.outcome!;
+    final winner = outcome.winnerPlayerId != null
+        ? controller.playerById(outcome.winnerPlayerId!)
+        : null;
+    final isWin = outcome.coopWon || winner != null;
     final title = outcome.coopWon
         ? 'Co-op Victory!'
-        : (outcome.winnerPlayerId != null
-            ? '${controller.playerById(outcome.winnerPlayerId!).name} Wins!'
-            : 'Co-op Defeat');
+        : (winner != null ? '${winner.name} Wins!' : 'Co-op Defeat');
 
-    return Card(
-      color: outcome.coopWon || outcome.winnerPlayerId != null
-          ? const Color(0xFFE9F7EC)
-          : const Color(0xFFFFECE9),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+    return ParchmentGameCard(
+      padding: const EdgeInsets.all(14),
+      fillColor: isWin ? const Color(0xFFE9F7EC) : const Color(0xFFFFECE9),
+      borderColor: isWin ? AppColors.leafGreen : AppColors.dangerRed,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (winner != null)
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: AppColors.leafGreen.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.leafGreen),
+                  ),
+                  child: PlayerTokenIcon(
+                    token: winner.token,
+                    size: 24,
+                    color: AppColors.soilDark,
+                  ),
+                )
+              else
+                Icon(
+                  isWin
+                      ? Icons.emoji_events_rounded
+                      : Icons.thunderstorm_rounded,
+                  color: isWin ? AppColors.harvestGold : AppColors.dangerRed,
+                  size: 28,
+                ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
+                    color: AppColors.soilDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Reason: ${outcome.reason} • Year ${controller.state.year}, Round ${controller.state.roundNumber} • Seed ${controller.state.seed}',
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.soilDark,
             ),
-            const SizedBox(height: 4),
-            Text(
-              'Reason: ${outcome.reason} • Year ${controller.state.year}, Round ${controller.state.roundNumber} • Seed ${controller.state.seed}',
-              style: const TextStyle(fontSize: 12.5),
-            ),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: onPlayAgain,
-              icon: const Icon(Icons.replay_rounded),
-              label: const Text('Back to Lobby'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          TactileGameButton(
+            label: 'Back to Lobby',
+            icon: Icons.replay_rounded,
+            onPressed: onPlayAgain,
+          ),
+        ],
       ),
     );
   }
@@ -372,7 +488,14 @@ Future<void> showTradeBuilderDialog(
           ];
 
           return AlertDialog(
-            title: const Text('Propose Trade'),
+            backgroundColor: AppColors.parchment,
+            title: const Text(
+              'Propose Trade',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: AppColors.soilDark,
+              ),
+            ),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -383,7 +506,20 @@ Future<void> showTradeBuilderDialog(
                     decoration: const InputDecoration(labelText: 'Trade with'),
                     items: [
                       for (final o in others)
-                        DropdownMenuItem(value: o.id, child: Text(o.name)),
+                        DropdownMenuItem(
+                          value: o.id,
+                          child: Row(
+                            children: [
+                              PlayerTokenIcon(
+                                token: o.token,
+                                size: 15,
+                                color: AppColors.soilDark,
+                              ),
+                              const SizedBox(width: 7),
+                              Text('${o.name} (\$${o.money})'),
+                            ],
+                          ),
+                        ),
                     ],
                     onChanged: (v) {
                       if (v != null) {

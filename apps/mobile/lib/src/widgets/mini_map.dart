@@ -15,6 +15,7 @@ import 'game_icons.dart';
 class BoardMiniMap extends StatelessWidget {
   final GameController controller;
   final int? selectedTileIndex;
+  final Map<String, int>? displayPositions;
   final ValueChanged<int>? onTileTap;
   final ValueChanged<String>? onDeckTap;
 
@@ -22,6 +23,7 @@ class BoardMiniMap extends StatelessWidget {
     super.key,
     required this.controller,
     this.selectedTileIndex,
+    this.displayPositions,
     this.onTileTap,
     this.onDeckTap,
   });
@@ -31,7 +33,9 @@ class BoardMiniMap extends StatelessWidget {
     final state = controller.state;
     final config = controller.config;
     final tiles = config.tiles;
-    final currentTile = controller.currentPlayer.position;
+    final currentTile =
+        displayPositions?[controller.currentPlayer.id] ??
+        controller.currentPlayer.position;
 
     final geom = _BoardGeometry.forTileCount(tiles.length);
 
@@ -130,7 +134,9 @@ class BoardMiniMap extends StatelessWidget {
 
     final playersHere = [
       for (final p in state.players)
-        if (p.role == PlayerRole.active && p.position == index) p,
+        if (p.role == PlayerRole.active &&
+            (displayPositions?[p.id] ?? p.position) == index)
+          p,
     ];
 
     final Color bgColor;
@@ -582,7 +588,7 @@ class _BoardCenterField extends StatelessWidget {
             ),
           ),
           const Positioned(
-            bottom: 54,
+            bottom: 58,
             right: 8,
             child: _SupplyStagePill(
               step: '3',
@@ -591,7 +597,7 @@ class _BoardCenterField extends StatelessWidget {
             ),
           ),
           const Positioned(
-            bottom: 54,
+            bottom: 58,
             left: 8,
             child: _SupplyStagePill(
               step: '4',
@@ -610,7 +616,7 @@ class _BoardCenterField extends StatelessWidget {
             ),
           ),
           const Positioned(
-            bottom: 56,
+            bottom: 60,
             left: 0,
             right: 0,
             child: Center(
@@ -738,7 +744,7 @@ class _BoardCenterField extends StatelessWidget {
                 Container(
                   width: double.infinity,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
                     color: AppColors.parchment.withValues(alpha: 0.94),
                     borderRadius: BorderRadius.circular(12),
@@ -749,13 +755,13 @@ class _BoardCenterField extends StatelessWidget {
                   ),
                   child: Text(
                     lastCard != null
-                        ? '${controller.deckDisplayName(lastCard.deck)}: ${lastCard.name} — ${lastCard.description}'
-                        : 'Tap any farm for Deed Card • Pinch to zoom board',
+                        ? '${controller.deckDisplayName(lastCard.deck)}: ${lastCard.name}'
+                        : 'Tap any farm for Deed Card • Tap stacks to inspect',
                     textAlign: TextAlign.center,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: AppColors.soilDark,
                     ),

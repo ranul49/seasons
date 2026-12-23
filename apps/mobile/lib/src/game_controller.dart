@@ -10,6 +10,40 @@ import 'theme.dart';
 
 enum ConfigPreset { tuned, baseline }
 
+class DrawnCardRecord {
+  final int seq;
+  final bool isDisaster;
+  final String actorId;
+  final String actorName;
+  final PlayerToken actorToken;
+  final bool drawnByBot;
+  final String deckId;
+  final String deckTitle;
+  final String cardId;
+  final String title;
+  final String description;
+  final String effectBadge;
+  final EventEffectKind? eventEffectKind;
+  final DisasterEffectKind? disasterEffectKind;
+
+  const DrawnCardRecord({
+    required this.seq,
+    required this.isDisaster,
+    required this.actorId,
+    required this.actorName,
+    required this.actorToken,
+    required this.drawnByBot,
+    required this.deckId,
+    required this.deckTitle,
+    required this.cardId,
+    required this.title,
+    required this.description,
+    required this.effectBadge,
+    this.eventEffectKind,
+    this.disasterEffectKind,
+  });
+}
+
 class SeatSetup {
   final String id;
   final String name;
@@ -52,6 +86,9 @@ class GameController extends ChangeNotifier {
   Timer? _botTimer;
   bool _disposed = false;
   int _rollAnimationTick = 0;
+  int _cardDrawSeq = 0;
+  DrawnCardRecord? _latestDrawnCard;
+  final List<DrawnCardRecord> _cardHistory = [];
 
   GameController({
     required this.config,
@@ -110,6 +147,9 @@ class GameController extends ChangeNotifier {
   String? get lastError => _lastError;
   List<String> get log => List.unmodifiable(_log);
   int get rollAnimationTick => _rollAnimationTick;
+  int get cardDrawSeq => _cardDrawSeq;
+  DrawnCardRecord? get latestDrawnCard => _latestDrawnCard;
+  List<DrawnCardRecord> get cardHistory => List.unmodifiable(_cardHistory);
 
   String get actingPlayerId {
     if (_state.phase == TurnPhase.auction && _state.auction != null) {
@@ -246,24 +286,166 @@ class GameController extends ChangeNotifier {
     }
   }
 
+  int _totalEventCardsInDecks(GameState s) {
+    var total = s.eventDeck.length;
+    for (final list in s.eventDecks.values) {
+      total += list.length;
+    }
+    return total;
+  }
+
+  String _formatEventBadge(EventCard card) {
+    return switch (card.effectKind) {
+      EventEffectKind.getOutOfCustomsHold => 'Keepable Customs Pass',
+      EventEffectKind.changeMoney => (card.amount ?? 0) >= 0
+          ? 'Collect +\$${card.amount}'
+          : 'Pay \$${-(card.amount ?? 0)}',
+      EventEffectKind.moveToTile =>
+        'Move → ${card.targetTileIndex != null ? config.tiles[card.targetTileIndex!].name : 'Tile'}',
+      EventEffectKind.moveRelative => (card.amount ?? 0) >= 0
+          ? 'Advance ${card.amount} spaces'
+          : 'Step back ${-(card.amount ?? 0)} spaces',
+      EventEffectKind.moveToNearestRouteDoubleToll =>
+        'Nearest Route • 2× Toll',
+      EventEffectKind.moveToNearestUtilityDoubleToll =>
+        'Nearest Depot/Stall • 2× Toll',
+      EventEffectKind.perUpgradeAssessment =>
+        '\$${card.amount ?? 0}/GH • \$${card.conservatoryAmount ?? 0}/EC',
+      EventEffectKind.collectFromEachPlayer =>
+        'Collect \$${card.amount ?? 0}/Player',
+      EventEffectKind.changeMarketPrice => (card.amount ?? 0) >= 0
+          ? '${card.cropId ?? 'Crop'} +\$${card.amount}'
+          : '${card.cropId ?? 'Crop'} -\$${-(card.amount ?? 0)}',
+      EventEffectKind.addCrop => '+${card.amount ?? 1} ${card.cropId ?? 'Crop'}',
+      EventEffectKind.removeCrop =>
+        '-${card.amount ?? 1} ${card.cropId ?? 'Crop'}',
+      EventEffectKind.sendToCustomsHold => 'Sent to Customs Hold',
+      EventEffectKind.triggerDisaster => 'Triggers Weather Disaster',
+    };
+  }
+
+  String _formatDisasterBadge(DisasterCard card) {
+    final kind = switch (card.effectKind) {
+      DisasterEffectKind.destroyGrowingCrops => 'Destroys Growing Crops',
+      DisasterEffectKind.reduceYield => 'Reduces Crop Yield',
+      DisasterEffectKind.damageStorage => 'Damages Depot Storage',
+    };
+    return 'Severity ${card.severity} • $kind';
+  }
+
+  String _formatDisasterDescription(DisasterCard card) {
+    final parts = <String>[];
+    if (card.targetRegions.isNotEmpty) {
+      final names = [
+        for (final r in card.targetRegions)
+          config.regions.where((rg) => rg.id == r).firstOrNull?.name ??
+              'Region $r',
+      ];
+      parts.add('Regions: ${names.join(', ')}');
+    }
+    if (card.targetTiles.isNotEmpty) {
+      final names = [
+        for (final idx in card.targetTiles)
+          if (idx >= 0 && idx < config.tiles.length) config.tiles[idx].name,
+      ];
+      if (names.isNotEmpty) parts.add('Tiles: ${names.join(', ')}');
+    }
+    return parts.isEmpty ? 'Affects farms across the board.' : parts.join(' • ');
+  }
+
   bool dispatch(GameAction action) {
     try {
       final prevSeason = _state.season;
       final prevEvent = _state.lastEventCardId;
       final prevDisaster = _state.lastDisasterCardId;
+      final prevDeckCount = _totalEventCardsInDecks(_state);
+      final prevEventDiscardLen = _state.eventDiscard.length +
+          _state.eventDiscards.values.fold<int>(0, (s, l) => s + l.length);
+      final prevDisasterDiscardLen = _state.disasterDiscard.length;
       final actor = playerById(actingPlayerId);
+      final actorBot = botsById.containsKey(actor.id);
 
       _state = applyAction(_state, action, config);
       if (action is RollDice) {
         _rollAnimationTick++;
       }
+
+      var drewCard = false;
+      final nextDeckCount = _totalEventCardsInDecks(_state);
+      final nextEventDiscardLen = _state.eventDiscard.length +
+          _state.eventDiscards.values.fold<int>(0, (s, l) => s + l.length);
+
+      if (_state.lastEventCardId != null &&
+          (_state.lastEventCardId != prevEvent ||
+              nextEventDiscardLen != prevEventDiscardLen ||
+              nextDeckCount != prevDeckCount) &&
+          action is! UseGetOutCard) {
+        final card = config.eventCardsById[_state.lastEventCardId!];
+        if (card != null) {
+          _cardDrawSeq++;
+          final rec = DrawnCardRecord(
+            seq: _cardDrawSeq,
+            isDisaster: false,
+            actorId: actor.id,
+            actorName: actor.name,
+            actorToken: actor.token,
+            drawnByBot: actorBot,
+            deckId: card.deck,
+            deckTitle: deckDisplayName(card.deck),
+            cardId: card.id,
+            title: card.name,
+            description: card.description,
+            effectBadge: _formatEventBadge(card),
+            eventEffectKind: card.effectKind,
+          );
+          _latestDrawnCard = rec;
+          _cardHistory.insert(0, rec);
+          drewCard = true;
+        }
+      }
+
+      if (_state.lastDisasterCardId != null &&
+          (action is TriggerWeatherDisaster ||
+              _state.lastDisasterCardId != prevDisaster ||
+              _state.disasterDiscard.length != prevDisasterDiscardLen)) {
+        final dCard = config.disasterCardsById[_state.lastDisasterCardId!];
+        if (dCard != null) {
+          _cardDrawSeq++;
+          final rec = DrawnCardRecord(
+            seq: _cardDrawSeq,
+            isDisaster: true,
+            actorId: actor.id,
+            actorName: action is TriggerWeatherDisaster
+                ? '${actor.name} (Weather)'
+                : 'Seasonal Storm',
+            actorToken: actor.token,
+            drawnByBot: actorBot,
+            deckId: 'disaster',
+            deckTitle: 'Weather Disaster',
+            cardId: dCard.id,
+            title: dCard.name,
+            description: _formatDisasterDescription(dCard),
+            effectBadge: _formatDisasterBadge(dCard),
+            disasterEffectKind: dCard.effectKind,
+          );
+          _latestDrawnCard = rec;
+          _cardHistory.insert(0, rec);
+          drewCard = true;
+        }
+      }
+      if (_cardHistory.length > 24) {
+        _cardHistory.removeRange(24, _cardHistory.length);
+      }
+
       _lastError = null;
       _recordLog(actor.name, action, prevSeason, prevEvent, prevDisaster);
       notifyListeners();
       _scheduleBotStepIfNeeded(
-        delay: action is RollDice
-            ? const Duration(milliseconds: 680)
-            : const Duration(milliseconds: 220),
+        delay: drewCard
+            ? const Duration(milliseconds: 1100)
+            : (action is RollDice
+                ? const Duration(milliseconds: 680)
+                : const Duration(milliseconds: 220)),
       );
       return true;
     } on RuleViolationException catch (e) {
