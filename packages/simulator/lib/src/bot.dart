@@ -417,20 +417,7 @@ class HeuristicBot {
       final crop = config.cropsById[planted.cropId]!;
       if (planted.seasonsGrown < crop.growSeasons) continue;
 
-      final def = config.tiles[planted.tileIndex];
-      final regionBonus =
-          _hasRegionBonus(state, config, player.id, def.effectiveColorGroup)
-              ? 1
-              : 0;
-      final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
-      final buildingLevel = tileState.upgrades.contains(UpgradeType.conservatory)
-          ? config.rules.maxGreenhousesPerFarm + 1
-          : (tileState.greenhouseCount > 0
-              ? tileState.greenhouseCount
-              : (tileState.upgrades.contains(UpgradeType.greenhouse) ? 1 : 0));
-      final greenhouseBonus =
-          buildingLevel * config.rules.greenhouseHarvestBonusBatches;
-      final needed = 1 + regionBonus + soilBonus + greenhouseBonus;
+      final needed = expectedHarvestYield(state, config, planted.tileIndex, player);
       if (freeSpace >= needed) {
         return HarvestCrop(planted.tileIndex);
       }
@@ -451,7 +438,8 @@ class HeuristicBot {
           !t.isMortgaged &&
           !player.plantings.any((p) => p.tileIndex == t.index)) {
         final crop = _pickCrop(state, config, player);
-        if (crop != null && player.money >= crop.plantCost + 20) {
+        if (crop != null &&
+            player.money >= effectivePlantCost(crop, player) + 20) {
           return PlantCrop(t.index, crop.id);
         }
       }
@@ -461,7 +449,7 @@ class HeuristicBot {
 
   CropDef? _pickCrop(GameState state, GameConfig config, Player player) {
     final affordable = config.cropsById.values
-        .where((c) => player.money >= c.plantCost + 20)
+        .where((c) => player.money >= effectivePlantCost(c, player) + 20)
         .toList();
     if (affordable.isEmpty) return null;
 
@@ -481,7 +469,8 @@ class HeuristicBot {
     candidates.sort((a, b) {
       double score(CropDef c) {
         final price = state.market.prices[c.id] ?? c.basePrice;
-        final margin = (price - c.plantCost).toDouble();
+        final cost = effectivePlantCost(c, player);
+        final margin = (price - cost).toDouble();
         // Fast-turnaround crops free plots sooner; shelf life protects value.
         final cycleFactor = 1.0 + (4 - c.growSeasons).clamp(0, 3) * 0.14;
         var total = margin * cycleFactor;

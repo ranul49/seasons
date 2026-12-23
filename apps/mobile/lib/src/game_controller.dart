@@ -397,18 +397,8 @@ class GameController extends ChangeNotifier {
   }
 
   int expectedHarvestBatches(int tileIndex, String playerId) {
-    final def = config.tiles[tileIndex];
-    final tileState = _state.tiles[tileIndex];
-    final groupBonus =
-        ownsFullColorGroup(playerId, def.effectiveColorGroup) ? 1 : 0;
-    final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
-    final greenhouses = tileState.greenhouseCount > 0
-        ? tileState.greenhouseCount
-        : (tileState.upgrades.contains(UpgradeType.greenhouse) ? 1 : 0);
-    return 1 +
-        groupBonus +
-        soilBonus +
-        greenhouses * config.rules.greenhouseHarvestBonusBatches;
+    final player = playerById(playerId);
+    return expectedHarvestYield(_state, config, tileIndex, player);
   }
 
   void clearError() {
@@ -451,6 +441,12 @@ class GameController extends ChangeNotifier {
       EventEffectKind.addCrop => '+${card.amount ?? 1} ${card.cropId ?? 'Crop'}',
       EventEffectKind.removeCrop =>
         '-${card.amount ?? 1} ${card.cropId ?? 'Crop'}',
+      EventEffectKind.modifyNextHarvestYield => (card.amount ?? 0) >= 0
+          ? 'Next Harvest +${card.amount ?? 0} Batch'
+          : 'Next Harvest ${card.amount ?? 0} Batch',
+      EventEffectKind.modifyNextPlantCost => (card.amount ?? 0) <= 0
+          ? 'Next Seed -\$${-(card.amount ?? 0)}'
+          : 'Next Seed +\$${card.amount ?? 0}',
       EventEffectKind.sendToCustomsHold => 'Sent to Customs Hold',
       EventEffectKind.triggerDisaster => 'Triggers Weather Disaster',
     };

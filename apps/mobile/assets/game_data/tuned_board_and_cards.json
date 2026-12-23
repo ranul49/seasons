@@ -183,27 +183,6 @@
       "effect": { "kind": "sendToCustomsHold" }
     },
     {
-      "id": "cp_general_repairs",
-      "name": "Seasonal Infrastructure Repairs",
-      "description": "Pay $25 for each Greenhouse and $100 for each Export Conservatory you own.",
-      "deck": "courierPost",
-      "effect": { "kind": "perUpgradeAssessment", "amount": 25, "conservatoryAmount": 100 }
-    },
-    {
-      "id": "cp_storm_front_alert",
-      "name": "Storm Front Alert",
-      "description": "Draw and resolve a disaster card immediately.",
-      "deck": "courierPost",
-      "effect": { "kind": "triggerDisaster" }
-    },
-    {
-      "id": "cp_coffee_shortage",
-      "name": "Roaster Demand Spike",
-      "description": "Coffee market price rises by $12.",
-      "deck": "courierPost",
-      "effect": { "kind": "changeMarketPrice", "cropId": "coffee", "amount": 12 }
-    },
-    {
       "id": "cp_export_dividend",
       "name": "Bank Export Loan Dividend",
       "description": "Collect a seasonal export dividend of $150.",
@@ -211,103 +190,25 @@
       "effect": { "kind": "changeMoney", "amount": 150 }
     },
     {
-      "id": "fg_customs_pass",
-      "name": "Guild Customs Voucher",
-      "description": "Keep this voucher to leave Customs Hold without paying the fee.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "getOutOfCustomsHold" },
-      "keepable": true
-    },
-    {
-      "id": "fg_to_start",
-      "name": "Guild Harvest Dispatch",
-      "description": "Advance to Harvest Gate and collect $200.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "moveToTile", "targetTileIndex": 0 }
-    },
-    {
-      "id": "fg_border_audit",
-      "name": "Surprise Paperwork Audit",
-      "description": "Go directly to Customs Hold. Do not collect Start payout.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "sendToCustomsHold" }
-    },
-    {
-      "id": "fg_bumper_grant",
-      "name": "Agricultural Bank Grant",
-      "description": "Bank settlement error in your favor — collect $200.",
-      "deck": "farmersGuild",
+      "id": "cp_bank_grant",
+      "name": "Postal Settlement Favor",
+      "description": "Bank transfer error in your favor — collect $200.",
+      "deck": "courierPost",
       "effect": { "kind": "changeMoney", "amount": 200 }
     },
     {
-      "id": "fg_sale_stock",
-      "name": "From Sale of Cooperative Stock",
-      "description": "Collect $50 from surplus cooperative shares.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "changeMoney", "amount": 50 }
-    },
-    {
-      "id": "fg_crop_rebate",
-      "name": "Regional Co-op Rebate",
-      "description": "Receive a $100 seasonal rebate.",
-      "deck": "farmersGuild",
+      "id": "cp_reserve_matures",
+      "name": "Transit Bond Matures",
+      "description": "Your courier bond matures — collect $100.",
+      "deck": "courierPost",
       "effect": { "kind": "changeMoney", "amount": 100 }
     },
     {
-      "id": "fg_holiday_fund",
-      "name": "Harvest Reserve Matures",
-      "description": "Your harvest reserve matures — collect $100.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "changeMoney", "amount": 100 }
-    },
-    {
-      "id": "fg_tax_refund",
-      "name": "Produce Tax Refund",
-      "description": "Collect a $20 overpaid land tax refund.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "changeMoney", "amount": 20 }
-    },
-    {
-      "id": "fg_agronomist_fee",
-      "name": "Guild Consultancy Fee",
-      "description": "Receive $25 for sharing soil records with the guild.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "changeMoney", "amount": 25 }
-    },
-    {
-      "id": "fg_harvest_gala",
-      "name": "Regional Harvest Gala",
-      "description": "Collect $50 from every other active farmer for prize produce.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "collectFromEachPlayer", "amount": 50 }
-    },
-    {
-      "id": "fg_equipment_repair",
-      "name": "Cart Axle Repair",
-      "description": "Pay $50 for emergency cart axle repairs.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "changeMoney", "amount": -50 }
-    },
-    {
-      "id": "fg_quarantine_fee",
-      "name": "Seed Quarantine Inspection",
-      "description": "Pay $100 for regional seed quarantine clearance.",
-      "deck": "farmersGuild",
+      "id": "cp_road_fine",
+      "name": "Overweight Cart Tariff",
+      "description": "Pay $100 in highway transit fines.",
+      "deck": "courierPost",
       "effect": { "kind": "changeMoney", "amount": -100 }
-    },
-    {
-      "id": "fg_canal_levy",
-      "name": "Drainage & Canal Assessment",
-      "description": "Pay $150 toward seasonal canal maintenance.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "changeMoney", "amount": -150 }
-    },
-    {
-      "id": "fg_street_repairs",
-      "name": "Guild Upgrade Assessment",
-      "description": "Pay $40 per Greenhouse and $115 per Export Conservatory owned.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "perUpgradeAssessment", "amount": 40, "conservatoryAmount": 115 }
     },
     {
       "id": "fg_windfall_wheat",
@@ -322,6 +223,104 @@
       "description": "Gain 1 batch of potatoes in storage if space allows.",
       "deck": "farmersGuild",
       "effect": { "kind": "addCrop", "cropId": "potatoes", "amount": 1 }
+    },
+    {
+      "id": "fg_corn_reserve",
+      "name": "Guild Corn Allocation",
+      "description": "Gain 2 batches of corn in storage if space allows.",
+      "deck": "farmersGuild",
+      "effect": { "kind": "addCrop", "cropId": "corn", "amount": 2 }
+    },
+    {
+      "id": "fg_berry_spoilage",
+      "name": "Crate Spoilage Recall",
+      "description": "Discard 1 batch of tomatoes from storage due to mold inspection.",
+      "deck": "farmersGuild",
+      "effect": { "kind": "removeCrop", "cropId": "tomatoes", "amount": 1 }
+    },
+    {
+      "id": "fg_coffee_shortage",
+      "name": "Roaster Demand Spike",
+      "description": "Coffee market price rises by $12.",
+      "deck": "farmersGuild",
+      "effect": { "kind": "changeMarketPrice", "cropId": "coffee", "amount": 12 }
+    },
+    {
+      "id": "fg_wheat_export_surge",
+      "name": "Flour Mill Contract",
+      "description": "Wheat market price rises by $6.",
+      "deck": "farmersGuild",
+      "effect": { "kind": "changeMarketPrice", "cropId": "wheat", "amount": 6 }
+    },
+    {
+      "id": "fg_tomato_cannery",
+      "name": "Cannery Order Rush",
+      "description": "Tomatoes market price rises by $8.",
+      "deck": "farmersGuild",
+      "effect": { "kind": "changeMarketPrice", "cropId": "tomatoes", "amount": 8 }
+    },
+    {
+      "id": "fg_corn_glut",
+      "name": "Bumper Corn Glut",
+      "description": "Corn market price falls by $5.",
+      "deck": "farmersGuild",
+      "effect": { "kind": "changeMarketPrice", "cropId": "corn", "amount": -5 }
+    },
+    {
+      "id": "fg_soil_inoculant",
+      "name": "Rich Compost Inoculant",
+      "description": "Your next harvest yields +1 extra batch (storage required).",
+      "deck": "farmersGuild",
+      "effect": { "kind": "modifyNextHarvestYield", "amount": 1 }
+    },
+    {
+      "id": "fg_pollinator_bloom",
+      "name": "Pollinator Bloom Boost",
+      "description": "Your next harvest yields +2 extra batches (storage required).",
+      "deck": "farmersGuild",
+      "effect": { "kind": "modifyNextHarvestYield", "amount": 2 }
+    },
+    {
+      "id": "fg_cold_snap_yield",
+      "name": "Late Frost Blossoms",
+      "description": "Your next harvest yields 1 fewer batch (minimum 1).",
+      "deck": "farmersGuild",
+      "effect": { "kind": "modifyNextHarvestYield", "amount": -1 }
+    },
+    {
+      "id": "fg_seed_subsidy",
+      "name": "Guild Seed Co-op Discount",
+      "description": "Your next crop planting costs $6 less (minimum $0).",
+      "deck": "farmersGuild",
+      "effect": { "kind": "modifyNextPlantCost", "amount": -6 }
+    },
+    {
+      "id": "fg_seedling_grant",
+      "name": "Spring Seedlings Grant",
+      "description": "Your next crop planting costs $9 less (minimum $0).",
+      "deck": "farmersGuild",
+      "effect": { "kind": "modifyNextPlantCost", "amount": -9 }
+    },
+    {
+      "id": "fg_seed_tariff",
+      "name": "Imported Seed Surcharge",
+      "description": "Your next crop planting costs $6 more.",
+      "deck": "farmersGuild",
+      "effect": { "kind": "modifyNextPlantCost", "amount": 6 }
+    },
+    {
+      "id": "fg_general_repairs",
+      "name": "Greenhouse Structure Inspection",
+      "description": "Pay $25 for each Greenhouse and $100 for each Export Conservatory you own.",
+      "deck": "farmersGuild",
+      "effect": { "kind": "perUpgradeAssessment", "amount": 25, "conservatoryAmount": 100 }
+    },
+    {
+      "id": "fg_storm_front_alert",
+      "name": "Storm Front Alert",
+      "description": "Draw and resolve a weather disaster card immediately.",
+      "deck": "farmersGuild",
+      "effect": { "kind": "triggerDisaster" }
     }
   ],
   "disasterCards": [

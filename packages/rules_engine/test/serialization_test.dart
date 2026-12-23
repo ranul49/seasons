@@ -94,10 +94,22 @@ void main() {
         recorded.add(next);
       }
 
-      final stateRoundTrip = stateFromJson(
-        jsonDecode(jsonEncode(stateToJson(state))) as Map<String, dynamic>,
+      final modifiedState = state.copyWith(
+        players: [
+          state.players[0].copyWith(
+            nextHarvestYieldDelta: 2,
+            nextPlantCostDelta: -6,
+          ),
+          ...state.players.skip(1),
+        ],
       );
-      expect(stateToJson(stateRoundTrip), stateToJson(state));
+      final stateRoundTrip = stateFromJson(
+        jsonDecode(jsonEncode(stateToJson(modifiedState)))
+            as Map<String, dynamic>,
+      );
+      expect(stateToJson(stateRoundTrip), stateToJson(modifiedState));
+      expect(stateRoundTrip.players[0].nextHarvestYieldDelta, 2);
+      expect(stateRoundTrip.players[0].nextPlantCostDelta, -6);
 
       final bundle = MatchReplayRecord(
         presetId: 'tuned',

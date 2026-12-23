@@ -507,7 +507,7 @@ class _OwnedTileCard extends StatelessWidget {
                   canAct)
                 _PlantCropPicker(
                   config: config,
-                  playerMoney: player.money,
+                  player: player,
                   onSelect: (cropId) =>
                       controller.dispatch(PlantCrop(def.index, cropId)),
                 )
@@ -715,12 +715,12 @@ class _OwnedTileCard extends StatelessWidget {
 
 class _PlantCropPicker extends StatelessWidget {
   final GameConfig config;
-  final int playerMoney;
+  final Player player;
   final ValueChanged<String> onSelect;
 
   const _PlantCropPicker({
     required this.config,
-    required this.playerMoney,
+    required this.player,
     required this.onSelect,
   });
 
@@ -731,11 +731,15 @@ class _PlantCropPicker extends StatelessWidget {
       runSpacing: 6,
       children: [
         for (final crop in config.cropsById.values)
-          ActionChip(
-            label: Text('${crop.name} (\$${crop.plantCost})'),
-            onPressed: playerMoney >= crop.plantCost
-                ? () => onSelect(crop.id)
-                : null,
+          Builder(
+            builder: (context) {
+              final cost = effectivePlantCost(crop, player);
+              return ActionChip(
+                label: Text('${crop.name} (\$$cost)'),
+                onPressed:
+                    player.money >= cost ? () => onSelect(crop.id) : null,
+              );
+            },
           ),
       ],
     );

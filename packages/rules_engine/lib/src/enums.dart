@@ -70,6 +70,8 @@ enum EventEffectKind {
   changeMarketPrice,
   addCrop,
   removeCrop,
+  modifyNextHarvestYield,
+  modifyNextPlantCost,
   sendToCustomsHold,
   triggerDisaster,
 }

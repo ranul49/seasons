@@ -185,6 +185,8 @@ Map<String, dynamic> stateToJson(GameState state) {
           'customsHoldTries': p.customsHoldTries,
           'getOutCards': p.getOutCards,
           'tempStorageCapacity': p.tempStorageCapacity,
+          'nextHarvestYieldDelta': p.nextHarvestYieldDelta,
+          'nextPlantCostDelta': p.nextPlantCostDelta,
           'plantings': [
             for (final pl in p.plantings)
               {
@@ -304,6 +306,8 @@ GameState stateFromJson(Map<String, dynamic> json) {
           customsHoldTries: pRaw['customsHoldTries'] as int,
           getOutCards: pRaw['getOutCards'] as int,
           tempStorageCapacity: pRaw['tempStorageCapacity'] as int,
+          nextHarvestYieldDelta: (pRaw['nextHarvestYieldDelta'] as int?) ?? 0,
+          nextPlantCostDelta: (pRaw['nextPlantCostDelta'] as int?) ?? 0,
           plantings: [
             for (final pl
                 in (pRaw['plantings'] as List).cast<Map<String, dynamic>>())
