@@ -273,7 +273,8 @@ class DebtResolutionPanel extends StatelessWidget {
     final upgradeCandidates = [
       for (var i = 0; i < controller.config.tiles.length; i++)
         if (controller.state.tiles[i].ownerId == debtor.id &&
-            controller.state.tiles[i].upgrades.isNotEmpty)
+            controller.state.tiles[i].upgrades.isNotEmpty &&
+            canSellUpgradeEvenly(controller.state, controller.config, i))
           (controller.config.tiles[i], controller.state.tiles[i]),
     ];
 

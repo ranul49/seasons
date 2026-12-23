@@ -85,7 +85,9 @@ class HeuristicBot {
           return EmergencySellCrop(debtor.storage.first.cropId, 1);
         }
         for (final t in state.tiles) {
-          if (t.ownerId == debtor.id && t.upgrades.isNotEmpty) {
+          if (t.ownerId == debtor.id &&
+              t.upgrades.isNotEmpty &&
+              canSellUpgradeEvenly(state, config, t.index)) {
             if (t.upgrades.contains(UpgradeType.conservatory)) {
               return SellUpgrade(t.index, UpgradeType.conservatory);
             }
@@ -514,8 +516,9 @@ class HeuristicBot {
     ];
     if (eligibleFarms.isEmpty) return null;
 
-    // Step 1: Soil & Irrigation first on any owned monopoly set.
+    // Step 1: Soil & Irrigation first on any owned monopoly set (evenly).
     for (final t in eligibleFarms) {
+      if (!canBuildUpgradeEvenly(state, config, t.index)) continue;
       if (!t.upgrades.contains(UpgradeType.soil)) {
         final cost = config.upgradeCostFor(t.index, UpgradeType.soil);
         if (player.money >= cost + safetyReserve) {
@@ -538,7 +541,8 @@ class HeuristicBot {
             if (t.upgrades.contains(UpgradeType.irrigation) &&
                 !t.upgrades.contains(UpgradeType.conservatory) &&
                 t.greenhouseCount < targetGh &&
-                t.greenhouseCount < config.rules.maxGreenhousesPerFarm)
+                t.greenhouseCount < config.rules.maxGreenhousesPerFarm &&
+                canBuildUpgradeEvenly(state, config, t.index))
               t,
         ]..sort((a, b) {
             final defA = config.tiles[a.index];
@@ -564,7 +568,8 @@ class HeuristicBot {
       for (final t in eligibleFarms) {
         if (t.upgrades.contains(UpgradeType.irrigation) &&
             !t.upgrades.contains(UpgradeType.conservatory) &&
-            t.greenhouseCount < config.rules.maxGreenhousesPerFarm) {
+            t.greenhouseCount < config.rules.maxGreenhousesPerFarm &&
+            canBuildUpgradeEvenly(state, config, t.index)) {
           final cost = config.upgradeCostFor(t.index, UpgradeType.greenhouse);
           if (player.money >= cost + safetyReserve + 80) {
             return BuyUpgrade(t.index, UpgradeType.greenhouse);
@@ -578,7 +583,8 @@ class HeuristicBot {
     if (config.rules.conservatoryEnabled && bankCon > 0) {
       for (final t in eligibleFarms) {
         if (t.greenhouseCount >= config.rules.maxGreenhousesPerFarm &&
-            !t.upgrades.contains(UpgradeType.conservatory)) {
+            !t.upgrades.contains(UpgradeType.conservatory) &&
+            canBuildUpgradeEvenly(state, config, t.index)) {
           final cost = config.upgradeCostFor(t.index, UpgradeType.conservatory);
           final lockingShortage =
               config.rules.maxBankGreenhouses > 0 && bankGh <= 6 && cost <= 100;

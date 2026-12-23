@@ -377,14 +377,15 @@ void main() {
         seed: 91,
       );
 
-      // Give p1 full Group 0 (1, 3), full Group 1 (6, 8, 9), full Group 2 (11, 13, 14),
-      // and full Group 7 (37, 39) with 8 tiles at 4 greenhouses each (= 32 total on board).
-      final eightFarmsWithFour = {1, 3, 6, 8, 9, 11, 13, 14};
+      // Give p1 full Group 0 (1, 3 at 2 GH), Group 1 (6, 8, 9 at 4 GH),
+      // Group 2 (11, 13, 14 at 4 GH), and Group 7 (37, 39 at 2 GH) (= 32 total on board).
+      final fourGhFarms = {6, 8, 9, 11, 13, 14};
+      final twoGhFarms = {1, 3, 37, 39};
       state = state.copyWith(
         players: [state.players[0].copyWith(money: 5000), state.players[1]],
         tiles: [
           for (final t in state.tiles)
-            if (eightFarmsWithFour.contains(t.index))
+            if (fourGhFarms.contains(t.index))
               t.copyWith(
                 ownerId: 'p1',
                 upgrades: const {
@@ -394,10 +395,15 @@ void main() {
                 },
                 greenhouseCount: 4,
               )
-            else if (t.index == 37 || t.index == 39)
+            else if (twoGhFarms.contains(t.index))
               t.copyWith(
                 ownerId: 'p1',
-                upgrades: const {UpgradeType.soil, UpgradeType.irrigation},
+                upgrades: const {
+                  UpgradeType.soil,
+                  UpgradeType.irrigation,
+                  UpgradeType.greenhouse,
+                },
+                greenhouseCount: 2,
               )
             else
               t,
@@ -436,8 +442,13 @@ void main() {
         equals(900),
       );
 
-      // Now 4 greenhouses are available again for Royal Valley (tile 39) -> Conservatory ($2,000)!
-      for (var i = 0; i < 4; i++) {
+      // Now 4 greenhouses are available again for Group 7 (37 & 39: 2->3->4) -> Conservatory ($2,000)!
+      for (var i = 0; i < 2; i++) {
+        state = applyAction(
+          state,
+          const BuyUpgrade(37, UpgradeType.greenhouse),
+          tunedConfig,
+        );
         state = applyAction(
           state,
           const BuyUpgrade(39, UpgradeType.greenhouse),

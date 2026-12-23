@@ -532,10 +532,12 @@ class _OwnedTileCard extends StatelessWidget {
                     built: tileState.upgrades.contains(UpgradeType.soil),
                     canBuy: canAct &&
                         fullGroup &&
-                        !tileState.upgrades.contains(UpgradeType.soil),
+                        !tileState.upgrades.contains(UpgradeType.soil) &&
+                        canBuildUpgradeEvenly(state, config, def.index),
                     canSell: canAct &&
                         tileState.upgrades.contains(UpgradeType.soil) &&
-                        !tileState.upgrades.contains(UpgradeType.irrigation),
+                        !tileState.upgrades.contains(UpgradeType.irrigation) &&
+                        canSellUpgradeEvenly(state, config, def.index),
                     cost: config.upgradeCostFor(def.index, UpgradeType.soil),
                     onBuy: () => controller
                         .dispatch(BuyUpgrade(def.index, UpgradeType.soil)),
@@ -549,11 +551,13 @@ class _OwnedTileCard extends StatelessWidget {
                     canBuy: canAct &&
                         fullGroup &&
                         tileState.upgrades.contains(UpgradeType.soil) &&
-                        !tileState.upgrades.contains(UpgradeType.irrigation),
+                        !tileState.upgrades.contains(UpgradeType.irrigation) &&
+                        canBuildUpgradeEvenly(state, config, def.index),
                     canSell: canAct &&
                         tileState.upgrades.contains(UpgradeType.irrigation) &&
                         greenhouses == 0 &&
-                        !tileState.upgrades.contains(UpgradeType.conservatory),
+                        !tileState.upgrades.contains(UpgradeType.conservatory) &&
+                        canSellUpgradeEvenly(state, config, def.index),
                     cost: config.upgradeCostFor(
                         def.index, UpgradeType.irrigation),
                     onBuy: () => controller.dispatch(
@@ -572,10 +576,12 @@ class _OwnedTileCard extends StatelessWidget {
                         tileState.upgrades.contains(UpgradeType.irrigation) &&
                         !tileState.upgrades.contains(UpgradeType.conservatory) &&
                         greenhouses < config.rules.maxGreenhousesPerFarm &&
-                        bankGreenhousesRemaining(state, config) > 0,
+                        bankGreenhousesRemaining(state, config) > 0 &&
+                        canBuildUpgradeEvenly(state, config, def.index),
                     canSell: canAct &&
                         greenhouses > 0 &&
-                        !tileState.upgrades.contains(UpgradeType.conservatory),
+                        !tileState.upgrades.contains(UpgradeType.conservatory) &&
+                        canSellUpgradeEvenly(state, config, def.index),
                     cost: config.upgradeCostFor(
                         def.index, UpgradeType.greenhouse),
                     onBuy: () => controller.dispatch(
@@ -594,10 +600,12 @@ class _OwnedTileCard extends StatelessWidget {
                           greenhouses >= config.rules.maxGreenhousesPerFarm &&
                           !tileState.upgrades
                               .contains(UpgradeType.conservatory) &&
-                          bankConservatoriesRemaining(state, config) > 0,
+                          bankConservatoriesRemaining(state, config) > 0 &&
+                          canBuildUpgradeEvenly(state, config, def.index),
                       canSell: canAct &&
                           tileState.upgrades
-                              .contains(UpgradeType.conservatory),
+                              .contains(UpgradeType.conservatory) &&
+                          canSellUpgradeEvenly(state, config, def.index),
                       cost: config.upgradeCostFor(
                           def.index, UpgradeType.conservatory),
                       onBuy: () => controller.dispatch(

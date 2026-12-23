@@ -1151,6 +1151,11 @@ GameState _handlePlantCrop(
   if (tileState.ownerId != player.id) {
     throw RuleViolationException('You do not own farm tile $tileIndex.');
   }
+  if (!canSellUpgradeEvenly(state, config, tileIndex)) {
+    throw const RuleViolationException(
+      'Upgrades must be sold evenly across the color group.',
+    );
+  }
   if (tileState.isMortgaged) {
     throw RuleViolationException('Farm tile $tileIndex is mortgaged.');
   }
@@ -1197,6 +1202,11 @@ GameState _handleHarvestCrop(
   }
   if (tileState.ownerId != player.id) {
     throw RuleViolationException('You do not own farm tile $tileIndex.');
+  }
+  if (!canSellUpgradeEvenly(state, config, tileIndex)) {
+    throw const RuleViolationException(
+      'Upgrades must be sold evenly across the color group.',
+    );
   }
   if (tileState.isMortgaged) {
     throw RuleViolationException('Farm tile $tileIndex is mortgaged.');
@@ -1401,10 +1411,20 @@ GameState _handleBuyUpgrade(
   if (tileState.ownerId != player.id) {
     throw RuleViolationException('You do not own farm tile $tileIndex.');
   }
+  if (!canSellUpgradeEvenly(state, config, tileIndex)) {
+    throw const RuleViolationException(
+      'Upgrades must be sold evenly across the color group.',
+    );
+  }
   if (!_hasActiveRegionBonus(
       state, config, player.id, tileDef.effectiveColorGroup)) {
     throw const RuleViolationException(
       'Upgrading a farm requires owning all unmortgaged farms in its color group.',
+    );
+  }
+  if (!canBuildUpgradeEvenly(state, config, tileIndex)) {
+    throw const RuleViolationException(
+      'Upgrades must be built evenly across the color group.',
     );
   }
   final currentGreenhouses = _effectiveGreenhouses(tileState);
@@ -1526,6 +1546,11 @@ GameState _handleSellUpgrade(
   final tileState = state.tiles[tileIndex];
   if (tileState.ownerId != player.id) {
     throw RuleViolationException('You do not own farm tile $tileIndex.');
+  }
+  if (!canSellUpgradeEvenly(state, config, tileIndex)) {
+    throw const RuleViolationException(
+      'Upgrades must be sold evenly across the color group.',
+    );
   }
   final currentGreenhouses = _effectiveGreenhouses(tileState);
   final hasConservatory = tileState.upgrades.contains(UpgradeType.conservatory);
@@ -2333,6 +2358,61 @@ int _effectiveUpgradeLevel(TileState tile, GameConfig config) {
     return config.rules.maxGreenhousesPerFarm + 1;
   }
   return _effectiveGreenhouses(tile);
+}
+
+/// Monotonic upgrade tier (0 = un-upgraded, 1 = soil, 2 = irrigation,
+/// 3..(2+maxGH) = greenhouses, 3+maxGH = conservatory).
+int farmUpgradeLevel(TileState tile, GameConfig config) {
+  if (tile.upgrades.contains(UpgradeType.conservatory)) {
+    return 3 + config.rules.maxGreenhousesPerFarm;
+  }
+  final gh = _effectiveGreenhouses(tile);
+  if (gh > 0) return 2 + gh;
+  if (tile.upgrades.contains(UpgradeType.irrigation)) return 2;
+  if (tile.upgrades.contains(UpgradeType.soil)) return 1;
+  return 0;
+}
+
+/// Returns true when [tileIndex] is at the minimum upgrade level in its color
+/// group, so buying one upgrade keeps all farms within 1 level of each other.
+bool canBuildUpgradeEvenly(
+  GameState state,
+  GameConfig config,
+  int tileIndex,
+) {
+  final groupId = config.tiles[tileIndex].effectiveColorGroup;
+  if (groupId == null) return true;
+  final current = farmUpgradeLevel(state.tiles[tileIndex], config);
+  for (var i = 0; i < config.tiles.length; i++) {
+    final def = config.tiles[i];
+    if (def.type == TileType.farm && def.effectiveColorGroup == groupId) {
+      if (farmUpgradeLevel(state.tiles[i], config) < current) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/// Returns true when [tileIndex] is at the maximum upgrade level in its color
+/// group, so selling one upgrade keeps all farms within 1 level of each other.
+bool canSellUpgradeEvenly(
+  GameState state,
+  GameConfig config,
+  int tileIndex,
+) {
+  final groupId = config.tiles[tileIndex].effectiveColorGroup;
+  if (groupId == null) return true;
+  final current = farmUpgradeLevel(state.tiles[tileIndex], config);
+  for (var i = 0; i < config.tiles.length; i++) {
+    final def = config.tiles[i];
+    if (def.type == TileType.farm && def.effectiveColorGroup == groupId) {
+      if (farmUpgradeLevel(state.tiles[i], config) > current) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 void _validateTileIndex(int tileIndex, GameConfig config) {
