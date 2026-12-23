@@ -1,5 +1,5 @@
 {
-  "_note": "TUNED 40-TILE BOARD WITH US MONOPOLY PRICING, PER-GROUP HOUSE COSTS ($50-$200), 32 GREENHOUSE / 12 CONSERVATORY BANK CAPS, AND 16-CARD COURIER POST & FARMER'S GUILD DECKS.",
+  "_note": "TUNED 44-TILE BOARD (10 tiles per side, corners 0/11/22/33, 3 depots, 3 market stalls, 8 color groups, 32 GH / 12 EC caps, everyRound season clock, thematic 16-card Courier Post & Farmer's Guild decks).",
   "rules": {
     "startingMoney": 1500,
     "startPayout": 200,
@@ -33,7 +33,8 @@
     "exponentialRouteTolls": true,
     "conservatoryEnabled": true,
     "maxBankGreenhouses": 32,
-    "maxBankConservatories": 12
+    "maxBankConservatories": 12,
+    "expectedBoardTiles": 44
   },
   "regions": [
     { "id": 0, "name": "North" },
@@ -52,49 +53,53 @@
     { "id": 7, "name": "Royal Indigo",    "colorHex": "#1D4ED8", "houseCost": 200 }
   ],
   "tiles": [
-    { "index": 0,  "type": "start",           "name": "Harvest Gate",       "region": 0 },
-    { "index": 1,  "type": "farm",            "name": "Riverside Farm",     "region": 0, "colorGroup": 0, "price": 60,  "baseRent": 2,  "houseRents": [10, 30, 90, 160, 250] },
-    { "index": 2,  "type": "event",           "name": "Farmer's Guild",     "region": 0, "deck": "farmersGuild" },
-    { "index": 3,  "type": "farm",            "name": "Hillside Farm",      "region": 0, "colorGroup": 0, "price": 60,  "baseRent": 4,  "houseRents": [20, 60, 180, 320, 450] },
-    { "index": 4,  "type": "levy",            "name": "Land Levy Office",   "region": 0 },
-    { "index": 5,  "type": "route",           "name": "Timber Road",        "region": 0, "price": 200, "fee": 25 },
-    { "index": 6,  "type": "farm",            "name": "Clover Meadow",      "region": 0, "colorGroup": 1, "price": 100, "baseRent": 6,  "houseRents": [30, 90, 270, 400, 550] },
-    { "index": 7,  "type": "event",           "name": "Courier Post",       "region": 0, "deck": "courierPost" },
-    { "index": 8,  "type": "farm",            "name": "Sunlit Pasture",     "region": 0, "colorGroup": 1, "price": 100, "baseRent": 6,  "houseRents": [30, 90, 270, 400, 550] },
-    { "index": 9,  "type": "farm",            "name": "Brookside Plot",     "region": 0, "colorGroup": 1, "price": 120, "baseRent": 8,  "houseRents": [40, 100, 300, 450, 600] },
+    { "index": 0,  "type": "start",           "name": "Harvest Gate",        "region": 0 },
+    { "index": 1,  "type": "farm",            "name": "Riverside Farm",      "region": 0, "colorGroup": 0, "price": 60,  "baseRent": 2,  "houseRents": [10, 30, 90, 160, 250] },
+    { "index": 2,  "type": "event",           "name": "Farmer's Guild",      "region": 0, "deck": "farmersGuild" },
+    { "index": 3,  "type": "farm",            "name": "Hillside Farm",       "region": 0, "colorGroup": 0, "price": 60,  "baseRent": 4,  "houseRents": [20, 60, 180, 320, 450] },
+    { "index": 4,  "type": "levy",            "name": "Land Levy Office",    "region": 0 },
+    { "index": 5,  "type": "marketStall",     "name": "North Square Stall",  "region": 0, "price": 150, "fee": 40 },
+    { "index": 6,  "type": "route",           "name": "Timber Road",         "region": 0, "price": 200, "fee": 25 },
+    { "index": 7,  "type": "farm",            "name": "Clover Meadow",       "region": 0, "colorGroup": 1, "price": 100, "baseRent": 6,  "houseRents": [30, 90, 270, 400, 550] },
+    { "index": 8,  "type": "event",           "name": "Courier Post",        "region": 0, "deck": "courierPost" },
+    { "index": 9,  "type": "farm",            "name": "Sunlit Pasture",      "region": 0, "colorGroup": 1, "price": 100, "baseRent": 6,  "houseRents": [30, 90, 270, 400, 550] },
+    { "index": 10, "type": "farm",            "name": "Brookside Plot",      "region": 0, "colorGroup": 1, "price": 120, "baseRent": 8,  "houseRents": [40, 100, 300, 450, 600] },
 
-    { "index": 10, "type": "customsHold",     "name": "Customs Hold",       "region": 1 },
-    { "index": 11, "type": "farm",            "name": "Sunrise Orchard",    "region": 1, "colorGroup": 2, "price": 140, "baseRent": 10, "houseRents": [50, 150, 450, 625, 750] },
-    { "index": 12, "type": "depot",           "name": "Central Grain Silo", "region": 1, "price": 150, "fee": 40 },
-    { "index": 13, "type": "farm",            "name": "Terrace Plot",       "region": 1, "colorGroup": 2, "price": 140, "baseRent": 10, "houseRents": [50, 150, 450, 625, 750] },
-    { "index": 14, "type": "farm",            "name": "Blossom Ridge",      "region": 1, "colorGroup": 2, "price": 160, "baseRent": 12, "houseRents": [60, 180, 500, 700, 900] },
-    { "index": 15, "type": "route",           "name": "River Barge",        "region": 1, "price": 200, "fee": 25 },
-    { "index": 16, "type": "farm",            "name": "Breeze Valley",      "region": 1, "colorGroup": 3, "price": 180, "baseRent": 14, "houseRents": [70, 200, 550, 750, 950] },
-    { "index": 17, "type": "event",           "name": "Farmer's Guild",     "region": 1, "deck": "farmersGuild" },
-    { "index": 18, "type": "farm",            "name": "Golden Acre",        "region": 1, "colorGroup": 3, "price": 180, "baseRent": 14, "houseRents": [70, 200, 550, 750, 950] },
-    { "index": 19, "type": "farm",            "name": "Harvest Slope",      "region": 1, "colorGroup": 3, "price": 200, "baseRent": 16, "houseRents": [80, 220, 600, 800, 1000] },
+    { "index": 11, "type": "customsHold",     "name": "Customs Hold",        "region": 1 },
+    { "index": 12, "type": "farm",            "name": "Sunrise Orchard",     "region": 1, "colorGroup": 2, "price": 140, "baseRent": 10, "houseRents": [50, 150, 450, 625, 750] },
+    { "index": 13, "type": "depot",           "name": "Central Grain Silo",  "region": 1, "price": 150, "fee": 40 },
+    { "index": 14, "type": "farm",            "name": "Terrace Plot",        "region": 1, "colorGroup": 2, "price": 140, "baseRent": 10, "houseRents": [50, 150, 450, 625, 750] },
+    { "index": 15, "type": "farm",            "name": "Blossom Ridge",       "region": 1, "colorGroup": 2, "price": 160, "baseRent": 12, "houseRents": [60, 180, 500, 700, 900] },
+    { "index": 16, "type": "route",           "name": "River Barge",         "region": 1, "price": 200, "fee": 25 },
+    { "index": 17, "type": "farm",            "name": "Breeze Valley",       "region": 1, "colorGroup": 3, "price": 180, "baseRent": 14, "houseRents": [70, 200, 550, 750, 950] },
+    { "index": 18, "type": "event",           "name": "Farmer's Guild",      "region": 1, "deck": "farmersGuild" },
+    { "index": 19, "type": "marketStall",     "name": "East Harbor Stall",   "region": 1, "price": 150, "fee": 40 },
+    { "index": 20, "type": "farm",            "name": "Golden Acre",         "region": 1, "colorGroup": 3, "price": 180, "baseRent": 14, "houseRents": [70, 200, 550, 750, 950] },
+    { "index": 21, "type": "farm",            "name": "Harvest Slope",       "region": 1, "colorGroup": 3, "price": 200, "baseRent": 16, "houseRents": [80, 220, 600, 800, 1000] },
 
-    { "index": 20, "type": "fallow",          "name": "Fallow Grounds",     "region": 2 },
-    { "index": 21, "type": "farm",            "name": "Redclay Acre",       "region": 2, "colorGroup": 4, "price": 220, "baseRent": 18, "houseRents": [90, 250, 700, 875, 1050] },
-    { "index": 22, "type": "event",           "name": "Courier Post",       "region": 2, "deck": "courierPost" },
-    { "index": 23, "type": "farm",            "name": "Willow Bend",        "region": 2, "colorGroup": 4, "price": 220, "baseRent": 18, "houseRents": [90, 250, 700, 875, 1050] },
-    { "index": 24, "type": "farm",            "name": "Copper Field",       "region": 2, "colorGroup": 4, "price": 240, "baseRent": 20, "houseRents": [100, 300, 750, 925, 1100] },
-    { "index": 25, "type": "route",           "name": "Rail Siding",        "region": 2, "price": 200, "fee": 25 },
-    { "index": 26, "type": "farm",            "name": "Sunbelt Ridge",      "region": 2, "colorGroup": 5, "price": 260, "baseRent": 22, "houseRents": [110, 330, 800, 975, 1150] },
-    { "index": 27, "type": "farm",            "name": "Wheatcroft",         "region": 2, "colorGroup": 5, "price": 260, "baseRent": 22, "houseRents": [110, 330, 800, 975, 1150] },
-    { "index": 28, "type": "marketStall",     "name": "Grand Market Stall", "region": 2, "price": 150, "fee": 40 },
-    { "index": 29, "type": "farm",            "name": "Meadow Crest",       "region": 2, "colorGroup": 5, "price": 280, "baseRent": 24, "houseRents": [120, 360, 850, 1025, 1200] },
+    { "index": 22, "type": "fallow",          "name": "Fallow Grounds",      "region": 2 },
+    { "index": 23, "type": "farm",            "name": "Redclay Acre",        "region": 2, "colorGroup": 4, "price": 220, "baseRent": 18, "houseRents": [90, 250, 700, 875, 1050] },
+    { "index": 24, "type": "event",           "name": "Courier Post",        "region": 2, "deck": "courierPost" },
+    { "index": 25, "type": "depot",           "name": "South Harvest Barn",  "region": 2, "price": 150, "fee": 40 },
+    { "index": 26, "type": "farm",            "name": "Willow Bend",         "region": 2, "colorGroup": 4, "price": 220, "baseRent": 18, "houseRents": [90, 250, 700, 875, 1050] },
+    { "index": 27, "type": "farm",            "name": "Copper Field",        "region": 2, "colorGroup": 4, "price": 240, "baseRent": 20, "houseRents": [100, 300, 750, 925, 1100] },
+    { "index": 28, "type": "route",           "name": "Rail Siding",         "region": 2, "price": 200, "fee": 25 },
+    { "index": 29, "type": "farm",            "name": "Sunbelt Ridge",       "region": 2, "colorGroup": 5, "price": 260, "baseRent": 22, "houseRents": [110, 330, 800, 975, 1150] },
+    { "index": 30, "type": "farm",            "name": "Wheatcroft",          "region": 2, "colorGroup": 5, "price": 260, "baseRent": 22, "houseRents": [110, 330, 800, 975, 1150] },
+    { "index": 31, "type": "marketStall",     "name": "Grand Market Stall",  "region": 2, "price": 150, "fee": 40 },
+    { "index": 32, "type": "farm",            "name": "Meadow Crest",        "region": 2, "colorGroup": 5, "price": 280, "baseRent": 24, "houseRents": [120, 360, 850, 1025, 1200] },
 
-    { "index": 30, "type": "goToCustomsHold", "name": "Border Inspection",  "region": 3 },
-    { "index": 31, "type": "farm",            "name": "Highland Terrace",   "region": 3, "colorGroup": 6, "price": 300, "baseRent": 26, "houseRents": [130, 390, 900, 1100, 1275] },
-    { "index": 32, "type": "farm",            "name": "Misty Foothills",    "region": 3, "colorGroup": 6, "price": 300, "baseRent": 26, "houseRents": [130, 390, 900, 1100, 1275] },
-    { "index": 33, "type": "event",           "name": "Farmer's Guild",     "region": 3, "deck": "farmersGuild" },
-    { "index": 34, "type": "farm",            "name": "Pinecrest Estate",   "region": 3, "colorGroup": 6, "price": 320, "baseRent": 28, "houseRents": [150, 450, 1000, 1200, 1400] },
-    { "index": 35, "type": "route",           "name": "Mountain Pass",      "region": 3, "price": 200, "fee": 25 },
-    { "index": 36, "type": "event",           "name": "Courier Post",       "region": 3, "deck": "courierPost" },
-    { "index": 37, "type": "farm",            "name": "Crown Estates",      "region": 3, "colorGroup": 7, "price": 350, "baseRent": 35, "houseRents": [175, 500, 1100, 1300, 1500] },
-    { "index": 38, "type": "levy",            "name": "Produce Tax Office", "region": 3 },
-    { "index": 39, "type": "farm",            "name": "Royal Valley",       "region": 3, "colorGroup": 7, "price": 400, "baseRent": 50, "houseRents": [200, 600, 1400, 1700, 2000] }
+    { "index": 33, "type": "goToCustomsHold", "name": "Border Inspection",   "region": 3 },
+    { "index": 34, "type": "farm",            "name": "Highland Terrace",    "region": 3, "colorGroup": 6, "price": 300, "baseRent": 26, "houseRents": [130, 390, 900, 1100, 1275] },
+    { "index": 35, "type": "farm",            "name": "Misty Foothills",     "region": 3, "colorGroup": 6, "price": 300, "baseRent": 26, "houseRents": [130, 390, 900, 1100, 1275] },
+    { "index": 36, "type": "event",           "name": "Farmer's Guild",      "region": 3, "deck": "farmersGuild" },
+    { "index": 37, "type": "farm",            "name": "Pinecrest Estate",    "region": 3, "colorGroup": 6, "price": 320, "baseRent": 28, "houseRents": [150, 450, 1000, 1200, 1400] },
+    { "index": 38, "type": "depot",           "name": "West Valley Granary", "region": 3, "price": 150, "fee": 40 },
+    { "index": 39, "type": "route",           "name": "Mountain Pass",       "region": 3, "price": 200, "fee": 25 },
+    { "index": 40, "type": "event",           "name": "Courier Post",        "region": 3, "deck": "courierPost" },
+    { "index": 41, "type": "farm",            "name": "Crown Estates",       "region": 3, "colorGroup": 7, "price": 350, "baseRent": 35, "houseRents": [175, 500, 1100, 1300, 1500] },
+    { "index": 42, "type": "levy",            "name": "Produce Tax Office",  "region": 3 },
+    { "index": 43, "type": "farm",            "name": "Royal Valley",        "region": 3, "colorGroup": 7, "price": 400, "baseRent": 50, "houseRents": [200, 600, 1400, 1700, 2000] }
   ],
   "eventCards": [
     {
@@ -117,35 +122,35 @@
       "name": "Orchard Trade Caravan",
       "description": "Advance to Blossom Ridge. If you pass Harvest Gate, collect $200.",
       "deck": "courierPost",
-      "effect": { "kind": "moveToTile", "targetTileIndex": 14 }
+      "effect": { "kind": "moveToTile", "targetTileIndex": 15 }
     },
     {
       "id": "cp_to_copper_field",
       "name": "Redclay Harvest Dispatch",
       "description": "Advance to Copper Field. If you pass Harvest Gate, collect $200.",
       "deck": "courierPost",
-      "effect": { "kind": "moveToTile", "targetTileIndex": 24 }
+      "effect": { "kind": "moveToTile", "targetTileIndex": 27 }
     },
     {
       "id": "cp_to_royal_valley",
       "name": "Royal Charter Delivery",
       "description": "Advance directly to Royal Valley.",
       "deck": "courierPost",
-      "effect": { "kind": "moveToTile", "targetTileIndex": 39 }
+      "effect": { "kind": "moveToTile", "targetTileIndex": 43 }
     },
     {
       "id": "cp_to_timber_road",
       "name": "Timber Freight Rush",
       "description": "Take a trip to Timber Road. If you pass Harvest Gate, collect $200.",
       "deck": "courierPost",
-      "effect": { "kind": "moveToTile", "targetTileIndex": 5 }
+      "effect": { "kind": "moveToTile", "targetTileIndex": 6 }
     },
     {
       "id": "cp_stall_shortcut",
       "name": "Caravan to Grand Market Stall",
       "description": "Advance directly to Grand Market Stall. Collect $200 if passing Harvest Gate.",
       "deck": "courierPost",
-      "effect": { "kind": "moveToTile", "targetTileIndex": 28 }
+      "effect": { "kind": "moveToTile", "targetTileIndex": 31 }
     },
     {
       "id": "cp_nearest_route_1",
@@ -327,7 +332,7 @@
     {
       "id": "flash_flood",
       "name": "Flash Flood",
-      "targets": { "tiles": [1, 3, 11, 13] },
+      "targets": { "tiles": [1, 3, 12, 14] },
       "effect": { "kind": "destroyGrowingCrops", "severity": 2 }
     },
     {
@@ -339,7 +344,7 @@
     {
       "id": "eastern_blight",
       "name": "Continental Blight",
-      "targets": { "regions": [1, 2], "tiles": [31, 32] },
+      "targets": { "regions": [1, 2], "tiles": [34, 35] },
       "effect": { "kind": "destroyGrowingCrops", "severity": 3 }
     },
     {

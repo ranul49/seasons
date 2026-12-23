@@ -54,15 +54,15 @@ void main() {
   });
 
   group('Forced tolls and depot temporary storage', () {
-    test('farm charges nothing; depot grants temp capacity; route scales by owned routes',
+    test('farm charges baseRent; depot grants temp capacity; route scales by owned routes',
         () {
       var state = createInitialState(
         config: config,
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 100,
       );
-      // p2 owns farm (1), depot (4, fee 8), and 2 routes (5 and 14, fee 10 each).
-      state = _ownTiles(state, 'p2', [1, 4, 5, 14]);
+      // p2 owns farm 1 (baseRent 2), depot 13 (fee 10), and 2 routes (6 and 16, fee 10 exponential => 20).
+      state = _ownTiles(state, 'p2', [1, 13, 6, 16]);
       state = state.copyWith(
         players: [
           state.players[0].copyWith(position: 0, startPassCount: 2),
@@ -70,33 +70,32 @@ void main() {
         ],
       );
 
-      // Roll 1+2=3? Wait: farm is 1, depot is 4, route is 5. Roll (1,3)=4 -> depot 4.
-      state = _primeNextRoll(state, 1, 3);
+      // Roll 2+4=6 from pos 0 -> Route 6 (2 routes owned => 20 toll).
+      state = _primeNextRoll(state, 2, 4);
       state = applyAction(state, const RollDice(), config);
-      expect(state.players[0].position, 4);
-      expect(state.players[0].money, 500 - 8);
-      expect(state.players[1].money, 500 + 8);
-      expect(state.players[0].tempStorageCapacity, config.rules.depotCapacity);
+      expect(state.players[0].position, 6);
+      expect(state.players[0].money, 500 - 20);
+      expect(state.players[1].money, 500 + 20);
       state = applyAction(state, const EndTurn(), config);
 
-      // Next turn for p1: reset back to p1 at pos 3, roll (1, 1)? No, (1, 1)=2 -> route 5 (2 routes owned => 20 toll).
+      // Next turn for p1 from pos 7: roll 2+4=6 -> Depot 13 (fee 10, grants tempStorageCapacity 4).
       state = state.copyWith(
         currentPlayerId: 'p1',
         phase: TurnPhase.awaitingRoll,
         players: [
-          state.players[0].copyWith(position: 3),
+          state.players[0].copyWith(position: 7),
           state.players[1],
         ],
       );
-      state = _primeNextRoll(state, 1, 2); // pos 6 (farm) -> wait, let's hit 5!
-      state = state.copyWith(
-        players: [state.players[0].copyWith(position: 2), state.players[1]],
-      );
-      state = _primeNextRoll(state, 1, 2); // 2+3=5 (Timber Road)
+      state = _primeNextRoll(state, 2, 4);
       state = applyAction(state, const RollDice(), config);
-      expect(state.players[0].position, 5);
-      expect(state.players[0].money, 492 - 20);
-      expect(state.players[1].money, 508 + 20);
+      expect(state.players[0].position, 13);
+      expect(state.players[0].money, 480 - 10);
+      expect(state.players[1].money, 520 + 10);
+      expect(state.players[0].tempStorageCapacity, config.rules.depotCapacity);
+
+      // Farm 1 (not full color set) charges its baseRent ($2).
+      expect(calculateTileToll(state, config, config.tiles[1], 'p2'), 2);
     });
 
     test('mortgaged depot charges no toll and grants no temporary storage', () {
@@ -105,8 +104,11 @@ void main() {
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 101,
       );
-      state = _ownTiles(state, 'p2', [4], mortgaged: true);
-      state = _primeNextRoll(state, 1, 3); // pos 4 (depot)
+      state = _ownTiles(state, 'p2', [13], mortgaged: true);
+      state = state.copyWith(
+        players: [state.players[0].copyWith(position: 9), state.players[1]],
+      );
+      state = _primeNextRoll(state, 1, 3); // pos 13 (depot)
       state = applyAction(state, const RollDice(), config);
 
       expect(state.players[0].money, 500);
@@ -120,11 +122,11 @@ void main() {
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 102,
       );
-      state = _ownTiles(state, 'p2', [5, 14]); // 20 toll at tile 5
+      state = _ownTiles(state, 'p2', [6, 16]); // 20 toll at tile 6
       state = state.copyWith(
         players: [state.players[0].copyWith(money: 10), state.players[1]],
       );
-      state = _primeNextRoll(state, 2, 3); // lands on 5
+      state = _primeNextRoll(state, 2, 4); // lands on 6
       state = applyAction(state, const RollDice(), config);
 
       expect(state.phase, TurnPhase.resolvingDebt);
@@ -144,7 +146,7 @@ void main() {
       state = _ownTiles(state, 'p1', [1]);
       state = state.copyWith(
         players: [
-          state.players[0].copyWith(position: 9, inCustomsHold: true),
+          state.players[0].copyWith(position: 11, inCustomsHold: true),
           state.players[1],
         ],
       );
@@ -175,16 +177,16 @@ void main() {
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 111,
       );
-      // Region 0 farms: indices 1, 3, 6. Give all to p1, plus no depot yet.
-      state = _ownTiles(state, 'p1', [1, 3, 6]);
+      // Color Group 0 farms: indices 1, 3. Give all to p1, no depot yet.
+      state = _ownTiles(state, 'p1', [1, 3]);
       state = applyAction(state, const PlantCrop(1, 'tomatoes'), config);
 
-      // Advance season via full round (everyRound default): p1 lands on fallow 18 and ends turn,
-      // p2 lands on fallow 18 and ends turn -> round 2 (Growing!).
+      // Advance season via full round (everyRound default): p1 lands on fallow 22 and ends turn,
+      // p2 lands on fallow 22 and ends turn -> round 2 (Growing!).
       state = state.copyWith(
         players: [
-          state.players[0].copyWith(position: 15),
-          state.players[1].copyWith(position: 15),
+          state.players[0].copyWith(position: 19),
+          state.players[1].copyWith(position: 19),
         ],
       );
       state = _primeNextRoll(state, 1, 2);
@@ -202,8 +204,8 @@ void main() {
         throwsA(isA<RuleViolationException>()),
       );
 
-      // Give p1 a depot (tile 4) -> capacity 4. Harvest yields 2 batches (region bonus!).
-      state = _ownTiles(state, 'p1', [4]);
+      // Give p1 a depot (tile 13) -> capacity 4. Harvest yields 2 batches (color group bonus!).
+      state = _ownTiles(state, 'p1', [13]);
       state = applyAction(state, const HarvestCrop(1), config);
       expect(state.players[0].plantings, isEmpty);
       expect(state.players[0].storage.length, 1);
@@ -219,17 +221,17 @@ void main() {
         seed: 112,
       );
       // Give p1 farm 1 (planted tomatoes, growSeasons 1),
-      // depot 4, and stored tomatoes (age 0, shelfLife 1) + tempStorageCapacity 4.
-      state = _ownTiles(state, 'p1', [1, 4]);
+      // depot 13, and stored tomatoes (age 0, shelfLife 1) + tempStorageCapacity 4.
+      state = _ownTiles(state, 'p1', [1, 13]);
       state = state.copyWith(
         players: [
           state.players[0].copyWith(
-            position: 15,
+            position: 19,
             tempStorageCapacity: 4,
             plantings: const [PlantedCrop(tileIndex: 1, cropId: 'tomatoes')],
             storage: const [CropLot(cropId: 'tomatoes', batches: 1, ageInSeasons: 0)],
           ),
-          state.players[1].copyWith(position: 15),
+          state.players[1].copyWith(position: 19),
         ],
       );
 
@@ -253,8 +255,8 @@ void main() {
       // Ripe field tomatoes STILL wait in the field without spoiling!
       state = state.copyWith(
         players: [
-          state.players[0].copyWith(position: 15),
-          state.players[1].copyWith(position: 15),
+          state.players[0].copyWith(position: 19),
+          state.players[1].copyWith(position: 19),
         ],
       );
       state = _primeNextRoll(state, 1, 2);
@@ -278,12 +280,12 @@ void main() {
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 120,
       );
-      // p1 owns stall 7 (North Square Stall). Put newer lot before older lot to verify FIFO sorting!
-      state = _ownTiles(state, 'p1', [7]);
+      // p1 owns stall 5 (North Square Stall). Put newer lot before older lot to verify FIFO sorting!
+      state = _ownTiles(state, 'p1', [5]);
       state = state.copyWith(
         players: [
           state.players[0].copyWith(
-            position: 4,
+            position: 2,
             storage: const [
               CropLot(cropId: 'coffee', batches: 2, ageInSeasons: 0),
               CropLot(cropId: 'coffee', batches: 2, ageInSeasons: 3),
@@ -295,26 +297,26 @@ void main() {
 
       // Cannot sell before rolling even if standing on a stall.
       final onStallBeforeRoll = state.copyWith(
-        players: [state.players[0].copyWith(position: 7), state.players[1]],
+        players: [state.players[0].copyWith(position: 5), state.players[1]],
       );
       expect(
         () => applyAction(onStallBeforeRoll, const SellCrop('coffee', 1), config),
         throwsA(isA<RuleViolationException>()),
       );
 
-      // Roll 1+2=3 from pos 4 -> lands on stall 7!
+      // Roll 1+2=3 from pos 2 -> lands on stall 5!
       state = _primeNextRoll(state, 1, 2);
       state = applyAction(state, const RollDice(), config);
-      expect(state.players[0].position, 7);
+      expect(state.players[0].position, 5);
 
-      // Coffee: basePrice 20, sellImpact 3, marketSellBonus 2 (own stall).
+      // Coffee: basePrice 20, sellImpact 3, marketSellBonus 3 (own stall).
       // Sell 3 batches:
-      //   batch 1: 20 + 2 = 22 (market -> 17)
-      //   batch 2: 17 + 2 = 19 (market -> 14)
-      //   batch 3: 14 + 2 = 16 (market -> 11)
-      //   total = 57; remaining storage should be 1 batch at ageInSeasons 0 (oldest 2 consumed first!).
+      //   batch 1: 20 + 3 = 23 (market -> 17)
+      //   batch 2: 17 + 3 = 20 (market -> 14)
+      //   batch 3: 14 + 3 = 17 (market -> 11)
+      //   total = 60; remaining storage should be 1 batch at ageInSeasons 0 (oldest 2 consumed first!).
       state = applyAction(state, const SellCrop('coffee', 3), config);
-      expect(state.players[0].money, 557);
+      expect(state.players[0].money, 560);
       expect(state.market.prices['coffee'], 11);
       expect(state.players[0].storage.length, 1);
       expect(state.players[0].storage.first.ageInSeasons, 0);
@@ -336,12 +338,12 @@ void main() {
         season: Season.growing,
         market: MarketState(customMarket),
         players: [
-          state.players[0].copyWith(position: 15),
-          state.players[1].copyWith(position: 15),
+          state.players[0].copyWith(position: 19),
+          state.players[1].copyWith(position: 19),
         ],
       );
 
-      // Advance Growing -> Harvest via full round:
+      // Advance Growing -> Harvest via full round (fallow 22):
       // coffee: 10 -> +1 recovery (11) -> -3 harvest nudge => 8
       // wheat:  9  -> -1 recovery (8)  -> -1 harvest nudge => 7
       state = _primeNextRoll(state, 1, 2);
@@ -359,8 +361,8 @@ void main() {
       // wheat:  7 -> -1 recovery (6) -> +1 off-season nudge => 7
       state = state.copyWith(
         players: [
-          state.players[0].copyWith(position: 15),
-          state.players[1].copyWith(position: 15),
+          state.players[0].copyWith(position: 19),
+          state.players[1].copyWith(position: 19),
         ],
       );
       state = _primeNextRoll(state, 1, 2);

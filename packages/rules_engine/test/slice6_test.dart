@@ -32,10 +32,10 @@ void main() {
     );
   });
 
-  group('40-tile 8-color-group board & 2 event card stacks', () {
-    test('board has 40 tiles, 8 farm color groups (6x3 + 2x2), and 6 split event tiles',
+  group('44-tile 8-color-group board & 2 event card stacks', () {
+    test('board has 44 tiles, 8 farm color groups (6x3 + 2x2), 3 depots, 3 stalls, and 6 split event tiles',
         () {
-      expect(tunedConfig.tiles.length, equals(40));
+      expect(tunedConfig.tiles.length, equals(44));
       expect(tunedConfig.colorGroups.length, equals(8));
 
       final farmsByGroup = <int, int>{};
@@ -71,8 +71,8 @@ void main() {
       final sizes = farmsByGroup.values.toList()..sort();
       expect(sizes, equals([2, 2, 3, 3, 3, 3, 3, 3]));
       expect(routeCount, equals(4));
-      expect(depotCount, equals(1));
-      expect(stallCount, equals(1));
+      expect(depotCount, equals(3));
+      expect(stallCount, equals(3));
       expect(levyCount, equals(2));
       expect(courierPostTiles, equals(3));
       expect(farmersGuildTiles, equals(3));
@@ -156,14 +156,14 @@ void main() {
       expect(state.eventDecks['courierPost'], equals(initialCp));
       expect(state.eventDiscards['courierPost'], isEmpty);
 
-      // Move p1 onto tile 7 (Courier Post) by rolling 2+3=5 from tile 2.
+      // Move p1 onto tile 8 (Courier Post) by rolling 2+4=6 from tile 2.
       state = state.copyWith(
         eventDecks: {
           'courierPost': ['cp_bank_grant'],
           'farmersGuild': state.eventDecks['farmersGuild']!,
         },
       );
-      final c2 = _findCounterForRoll(state.seed, state.rngCounter, 2, 3);
+      final c2 = _findCounterForRoll(state.seed, state.rngCounter, 2, 4);
       state = applyAction(
         state.copyWith(rngCounter: c2),
         const RollDice(),
@@ -187,11 +187,11 @@ void main() {
         seed: 19,
       );
 
-      // Region 0 contains Color Group 0 (tiles 1, 3) AND Color Group 1 (tiles 6, 8, 9).
-      // Owning tiles 1 & 3 (plus depot 12 for storage) gives complete Group 0 without needing 6, 8, 9.
+      // Region 0 contains Color Group 0 (tiles 1, 3) AND Color Group 1 (tiles 7, 9, 10).
+      // Owning tiles 1 & 3 (plus depot 13 for storage) gives complete Group 0 without needing 7, 9, 10.
       final tiles = [
         for (final t in state.tiles)
-          if (t.index == 1 || t.index == 3 || t.index == 6 || t.index == 12)
+          if (t.index == 1 || t.index == 3 || t.index == 7 || t.index == 13)
             t.copyWith(ownerId: 'p1')
           else
             t,
@@ -206,11 +206,11 @@ void main() {
       );
       expect(state.tiles[1].upgrades, contains(UpgradeType.soil));
 
-      // Upgrading tile 6 (Color Group 1, missing 8 & 9) fails.
+      // Upgrading tile 7 (Color Group 1, missing 9 & 10) fails.
       expect(
         () => applyAction(
           state,
-          const BuyUpgrade(6, UpgradeType.soil),
+          const BuyUpgrade(7, UpgradeType.soil),
           tunedConfig,
         ),
         throwsA(isA<RuleViolationException>()),
@@ -261,33 +261,33 @@ void main() {
       // Starting cash $1500, Start payout $200, Royal Valley $400.
       expect(state.players[0].money, equals(1500));
       expect(tunedConfig.rules.startPayout, equals(200));
-      expect(tunedConfig.tiles[39].price, equals(400));
+      expect(tunedConfig.tiles[43].price, equals(400));
 
-      // Per-group house costs: $50 on Group 0 (tile 1), $200 on Group 7 (tile 39).
+      // Per-group house costs: $50 on Group 0 (tile 1), $200 on Group 7 (tile 43).
       expect(tunedConfig.upgradeCostFor(1, UpgradeType.soil), equals(50));
-      expect(tunedConfig.upgradeCostFor(39, UpgradeType.greenhouse), equals(200));
+      expect(tunedConfig.upgradeCostFor(43, UpgradeType.greenhouse), equals(200));
 
-      // Partial ownership of Group 7 (tile 39 only): base rent $50.
+      // Partial ownership of Group 7 (tile 43 only): base rent $50.
       state = state.copyWith(
         tiles: [
           for (final t in state.tiles)
-            if (t.index == 39) t.copyWith(ownerId: 'p2') else t,
+            if (t.index == 43) t.copyWith(ownerId: 'p2') else t,
         ],
       );
       expect(
-        calculateTileToll(state, tunedConfig, tunedConfig.tiles[39], 'p2'),
+        calculateTileToll(state, tunedConfig, tunedConfig.tiles[43], 'p2'),
         equals(50),
       );
 
-      // Full Group 7 (tiles 37 & 39): unupgraded rent doubles to $100.
+      // Full Group 7 (tiles 41 & 43): unupgraded rent doubles to $100.
       state = state.copyWith(
         tiles: [
           for (final t in state.tiles)
-            if (t.index == 37 || t.index == 39) t.copyWith(ownerId: 'p2') else t,
+            if (t.index == 41 || t.index == 43) t.copyWith(ownerId: 'p2') else t,
         ],
       );
       expect(
-        calculateTileToll(state, tunedConfig, tunedConfig.tiles[39], 'p2'),
+        calculateTileToll(state, tunedConfig, tunedConfig.tiles[43], 'p2'),
         equals(100),
       );
 
@@ -295,7 +295,7 @@ void main() {
       state = state.copyWith(
         tiles: [
           for (final t in state.tiles)
-            if (t.index == 39)
+            if (t.index == 43)
               t.copyWith(
                 ownerId: 'p2',
                 upgrades: {
@@ -310,7 +310,7 @@ void main() {
         ],
       );
       expect(
-        calculateTileToll(state, tunedConfig, tunedConfig.tiles[39], 'p2'),
+        calculateTileToll(state, tunedConfig, tunedConfig.tiles[43], 'p2'),
         equals(1700),
       );
 
@@ -324,7 +324,7 @@ void main() {
           for (final t in state.tiles)
             if (t.index == 1)
               t.copyWith(ownerId: 'p2')
-            else if (t.index == 5 || t.index == 15 || t.index == 25)
+            else if (t.index == 6 || t.index == 16 || t.index == 28)
               t.copyWith(ownerId: 'p2')
             else
               t.copyWith(ownerId: null, upgrades: const {}, greenhouseCount: 0),
@@ -335,15 +335,14 @@ void main() {
         calculateTileToll(
           landingState,
           tunedConfig,
-          tunedConfig.tiles[5],
+          tunedConfig.tiles[6],
           'p2',
         ),
         equals(100),
       );
 
-      // Roll 1+1=2? From pos 0, let's roll 1+2=3? Wait: tile 1 requires steps=1 (impossible with 2d6).
-      // From pos 39, rolling 1+1=2 lands on tile 1 (passes Start +$200, pays $2 rent to p2).
-      final p1At39 = landingState.players[0].copyWith(position: 39);
+      // From pos 43, rolling 1+1=2 lands on tile 1 (passes Start +$200, pays $2 rent to p2).
+      final p1At43 = landingState.players[0].copyWith(position: 43);
       final c = _findCounterForRoll(
         landingState.seed,
         landingState.rngCounter,
@@ -352,7 +351,7 @@ void main() {
       );
       final afterRoll = applyAction(
         landingState.copyWith(
-          players: [p1At39, landingState.players[1]],
+          players: [p1At43, landingState.players[1]],
           rngCounter: c,
         ),
         const RollDice(),
@@ -371,9 +370,9 @@ void main() {
         seed: 91,
       );
 
-      // Give p1 full Group 0 (1, 3), full Group 1 (6, 8, 9), full Group 2 (11, 13, 14),
-      // and full Group 7 (37, 39) with 8 tiles at 4 greenhouses each (= 32 total on board).
-      final eightFarmsWithFour = {1, 3, 6, 8, 9, 11, 13, 14};
+      // Give p1 full Group 0 (1, 3), full Group 1 (7, 9, 10), full Group 2 (12, 14, 15),
+      // and full Group 7 (41, 43) with 8 tiles at 4 greenhouses each (= 32 total on board).
+      final eightFarmsWithFour = {1, 3, 7, 9, 10, 12, 14, 15};
       state = state.copyWith(
         players: [state.players[0].copyWith(money: 5000), state.players[1]],
         tiles: [
@@ -388,7 +387,7 @@ void main() {
                 },
                 greenhouseCount: 4,
               )
-            else if (t.index == 37 || t.index == 39)
+            else if (t.index == 41 || t.index == 43)
               t.copyWith(
                 ownerId: 'p1',
                 upgrades: const {UpgradeType.soil, UpgradeType.irrigation},
@@ -401,58 +400,58 @@ void main() {
       expect(bankGreenhousesUsed(state), equals(32));
       expect(bankGreenhousesRemaining(state, tunedConfig), equals(0));
 
-      // Bank out of greenhouses -> buying a 33rd greenhouse on tile 39 fails!
+      // Bank out of greenhouses -> buying a 33rd greenhouse on tile 43 fails!
       expect(
         () => applyAction(
           state,
-          const BuyUpgrade(39, UpgradeType.greenhouse),
+          const BuyUpgrade(43, UpgradeType.greenhouse),
           tunedConfig,
         ),
         throwsA(isA<RuleViolationException>()),
       );
 
-      // Upgrading tile 14 (Blossom Ridge) to Export Conservatory returns 4 greenhouses!
+      // Upgrading tile 15 (Blossom Ridge) to Export Conservatory returns 4 greenhouses!
       state = applyAction(
         state,
-        const BuyUpgrade(14, UpgradeType.conservatory),
+        const BuyUpgrade(15, UpgradeType.conservatory),
         tunedConfig,
       );
       expect(
-        state.tiles[14].upgrades.contains(UpgradeType.conservatory),
+        state.tiles[15].upgrades.contains(UpgradeType.conservatory),
         isTrue,
       );
-      expect(state.tiles[14].greenhouseCount, equals(0));
+      expect(state.tiles[15].greenhouseCount, equals(0));
       expect(bankGreenhousesUsed(state), equals(28));
       expect(bankGreenhousesRemaining(state, tunedConfig), equals(4));
       expect(bankConservatoriesRemaining(state, tunedConfig), equals(11));
       expect(
-        calculateTileToll(state, tunedConfig, tunedConfig.tiles[14], 'p1'),
+        calculateTileToll(state, tunedConfig, tunedConfig.tiles[15], 'p1'),
         equals(900),
       );
 
-      // Now 4 greenhouses are available again! Build 37 & 39 evenly up to 2 GH,
-      // then trade 11 to Conservatory to free 4 more GH, finish 37 & 39 to 4 GH,
-      // and upgrade 39 -> Export Conservatory ($2,000 rent).
+      // Now 4 greenhouses are available again! Build 41 & 43 evenly up to 2 GH,
+      // then trade 12 to Conservatory to free 4 more GH, finish 41 & 43 to 4 GH,
+      // and upgrade 43 -> Export Conservatory ($2,000 rent).
       for (var i = 0; i < 2; i++) {
-        state = applyAction(state, const BuyUpgrade(37, UpgradeType.greenhouse), tunedConfig);
-        state = applyAction(state, const BuyUpgrade(39, UpgradeType.greenhouse), tunedConfig);
+        state = applyAction(state, const BuyUpgrade(41, UpgradeType.greenhouse), tunedConfig);
+        state = applyAction(state, const BuyUpgrade(43, UpgradeType.greenhouse), tunedConfig);
       }
       state = applyAction(
         state,
-        const BuyUpgrade(11, UpgradeType.conservatory),
+        const BuyUpgrade(12, UpgradeType.conservatory),
         tunedConfig,
       );
       for (var i = 0; i < 2; i++) {
-        state = applyAction(state, const BuyUpgrade(37, UpgradeType.greenhouse), tunedConfig);
-        state = applyAction(state, const BuyUpgrade(39, UpgradeType.greenhouse), tunedConfig);
+        state = applyAction(state, const BuyUpgrade(41, UpgradeType.greenhouse), tunedConfig);
+        state = applyAction(state, const BuyUpgrade(43, UpgradeType.greenhouse), tunedConfig);
       }
       state = applyAction(
         state,
-        const BuyUpgrade(39, UpgradeType.conservatory),
+        const BuyUpgrade(43, UpgradeType.conservatory),
         tunedConfig,
       );
       expect(
-        calculateTileToll(state, tunedConfig, tunedConfig.tiles[39], 'p1'),
+        calculateTileToll(state, tunedConfig, tunedConfig.tiles[43], 'p1'),
         equals(2000),
       );
 
@@ -460,12 +459,12 @@ void main() {
       final moneyBeforeSell = state.players[0].money;
       state = applyAction(
         state,
-        const SellUpgrade(39, UpgradeType.conservatory),
+        const SellUpgrade(43, UpgradeType.conservatory),
         tunedConfig,
       );
       expect(state.players[0].money, equals(moneyBeforeSell + 100));
-      expect(state.tiles[39].upgrades.contains(UpgradeType.conservatory), isFalse);
-      expect(state.tiles[39].greenhouseCount, equals(4));
+      expect(state.tiles[43].upgrades.contains(UpgradeType.conservatory), isFalse);
+      expect(state.tiles[43].greenhouseCount, equals(4));
     });
 
     test('Expanded 16-card events handle 2x nearest route, cash dividend, upgrade assessment, yield boost, and seed discount',
@@ -480,8 +479,8 @@ void main() {
         seed: 77,
       );
 
-      // p2 owns 2 routes (5, 15). p1 on tile 2 rolls 2+3=5 onto tile 7 (Courier Post)
-      // drawing cp_nearest_route_1 -> lands on tile 15 paying 2 * $50 = $100 toll!
+      // p2 owns 2 routes (6, 16). p1 on tile 2 rolls 2+4=6 onto tile 8 (Courier Post)
+      // drawing cp_nearest_route_1 -> lands on tile 16 paying 2 * $50 = $100 toll!
       state = state.copyWith(
         players: [
           state.players[0].copyWith(position: 2, money: 1500),
@@ -490,7 +489,7 @@ void main() {
         ],
         tiles: [
           for (final t in state.tiles)
-            if (t.index == 5 || t.index == 15)
+            if (t.index == 6 || t.index == 16)
               t.copyWith(ownerId: 'p2')
             else if (t.index == 1)
               t.copyWith(
@@ -511,7 +510,7 @@ void main() {
                   UpgradeType.conservatory,
                 },
               )
-            else if (t.index == 12)
+            else if (t.index == 13)
               t.copyWith(ownerId: 'p1')
             else
               t,
@@ -526,17 +525,17 @@ void main() {
         },
       );
 
-      final c1 = _findCounterForRoll(state.seed, state.rngCounter, 2, 3);
+      final c1 = _findCounterForRoll(state.seed, state.rngCounter, 2, 4);
       state = applyAction(
         state.copyWith(rngCounter: c1),
         const RollDice(),
         tunedConfig,
       );
-      expect(state.players[0].position, equals(15));
+      expect(state.players[0].position, equals(16));
       expect(state.players[0].money, equals(1400)); // paid 2x $50 route toll
       expect(state.players[1].money, equals(1600));
 
-      // Next roll 1+1=2 from tile 15 -> tile 17 (Farmer's Guild) draws fg_general_repairs
+      // Next roll 1+1=2 from tile 16 -> tile 18 (Farmer's Guild) draws fg_general_repairs
       // 3 greenhouses * $25 + 1 conservatory * $100 = $175.
       final c2 = _findCounterForRoll(state.seed, state.rngCounter, 1, 1);
       state = applyAction(
@@ -551,8 +550,8 @@ void main() {
       expect(state.lastEventCardId, equals('fg_general_repairs'));
       expect(state.players[0].money, equals(1225));
 
-      // Roll 2+3=5 from tile 17 -> tile 22 (Courier Post) draws cp_bank_grant (+$200).
-      final c3 = _findCounterForRoll(state.seed, state.rngCounter, 2, 3);
+      // Roll 2+4=6 from tile 18 -> tile 24 (Courier Post) draws cp_bank_grant (+$200).
+      final c3 = _findCounterForRoll(state.seed, state.rngCounter, 2, 4);
       state = applyAction(
         state.copyWith(
           rngCounter: c3,
@@ -565,7 +564,7 @@ void main() {
       expect(state.lastEventCardId, equals('cp_bank_grant'));
       expect(state.players[0].money, equals(1425));
 
-      // Move p1 to tile 31, roll 1+1=2 -> tile 33 (Farmer's Guild) draws fg_seed_subsidy (-$6 plant cost).
+      // Move p1 to tile 34, roll 1+1=2 -> tile 36 (Farmer's Guild) draws fg_seed_subsidy (-$6 plant cost).
       final c4 = _findCounterForRoll(state.seed, state.rngCounter, 1, 1);
       state = applyAction(
         state.copyWith(
@@ -573,7 +572,7 @@ void main() {
           phase: TurnPhase.awaitingRoll,
           canRollAgain: false,
           players: [
-            state.players[0].copyWith(position: 31),
+            state.players[0].copyWith(position: 34),
             state.players[1],
             state.players[2],
           ],
@@ -657,7 +656,7 @@ void main() {
         players: const [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 912,
       );
-      // Group 0 farms: 1 and 3. Give p1 full Group 0 + depot 12 (cap 4 -> give temp 4 too so 2+2 fits).
+      // Group 0 farms: 1 and 3. Give p1 full Group 0 + depot 13 (cap 4 -> give temp 4 too so 2+2 fits).
       state = state.copyWith(
         players: [
           state.players[0].copyWith(
@@ -672,7 +671,7 @@ void main() {
         ],
         tiles: [
           for (final t in state.tiles)
-            if (t.index == 1 || t.index == 3 || t.index == 12)
+            if (t.index == 1 || t.index == 3 || t.index == 13)
               t.copyWith(ownerId: 'p1')
             else
               t,

@@ -23,8 +23,8 @@ void main() {
 
       expect(config.cropsById.length, 9);
       expect(config.regions.length, 4);
-      expect(config.tiles.length, 36);
-      expect(config.eventCardsById.length, 8);
+      expect(config.tiles.length, 44);
+      expect(config.eventCardsById.length, 32);
       expect(config.disasterCardsById.length, 4);
       expect(config.tiles.first.type, TileType.start);
       expect(config.cropsById['tomatoes']!.sellImpact, 2);
@@ -35,6 +35,26 @@ void main() {
         SeasonAdvanceRule.everyRound,
       );
       expect(config.rules.startPassesPerSeason, 2);
+      expect(config.rules.expectedBoardTiles, 44);
+    });
+
+    test('rejects wrong board size when expectedBoardTiles is 44', () {
+      final cropsJson = _readJson('packages/game_data/crops.json');
+      final boardJson =
+          _readJson('packages/game_data/default_board_and_cards.json');
+      final tiles = (boardJson['tiles'] as List<dynamic>).take(40).toList();
+      final truncated = <String, dynamic>{
+        ...boardJson,
+        'tiles': tiles,
+      };
+
+      expect(
+        () => GameConfig.fromJson(
+          cropsJson: cropsJson,
+          boardAndCardsJson: truncated,
+        ),
+        throwsA(isA<ConfigValidationException>()),
+      );
     });
 
     test('rejects non-contiguous tile indices in board_and_cards_sample.json',
@@ -55,6 +75,7 @@ void main() {
     test('rejects goToCustomsHold without a customsHold tile', () {
       final cropsJson = _readJson('packages/game_data/crops.json');
       final boardJson = <String, dynamic>{
+        'rules': {'expectedBoardTiles': 2},
         'regions': [
           {'id': 0, 'name': 'North'},
         ],
@@ -89,6 +110,7 @@ void main() {
     test('rejects disaster card targeting out-of-range tile', () {
       final cropsJson = _readJson('packages/game_data/crops.json');
       final boardJson = <String, dynamic>{
+        'rules': {'expectedBoardTiles': 1},
         'regions': [
           {'id': 0, 'name': 'North'},
         ],
@@ -165,16 +187,20 @@ void main() {
       final s3 = createInitialState(config: config, players: players, seed: 78);
 
       expect(s1.eventDeck, equals(s2.eventDeck));
+      expect(s1.eventDecks, equals(s2.eventDecks));
       expect(s1.disasterDeck, equals(s2.disasterDeck));
       expect(s1.rngCounter, equals(s2.rngCounter));
-      expect(s1.eventDeck, isNot(equals(s3.eventDeck)));
+      expect(
+        s1.eventDecks['courierPost'],
+        isNot(equals(s3.eventDecks['courierPost'])),
+      );
 
       expect(s1.currentPlayerId, 'p1');
       expect(s1.season, Season.planting);
       expect(s1.phase, TurnPhase.awaitingRoll);
       expect(s1.players.map((p) => p.money), everyElement(500));
       expect(s1.players.map((p) => p.startPassCount), everyElement(0));
-      expect(s1.tiles.length, 36);
+      expect(s1.tiles.length, 44);
       expect(s1.tiles.every((t) => t.ownerId == null), isTrue);
       expect(
         s1.market.prices['coffee'],

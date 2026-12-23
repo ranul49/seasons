@@ -259,6 +259,7 @@ class RuleSettings {
   final bool conservatoryEnabled;
   final int maxBankGreenhouses;
   final int maxBankConservatories;
+  final int expectedBoardTiles;
 
   const RuleSettings({
     this.startingMoney = 500,
@@ -294,6 +295,7 @@ class RuleSettings {
     this.conservatoryEnabled = false,
     this.maxBankGreenhouses = 0,
     this.maxBankConservatories = 0,
+    this.expectedBoardTiles = 44,
   });
 
   factory RuleSettings.fromJson(Map<String, dynamic> j) {
@@ -370,6 +372,7 @@ class RuleSettings {
           (j['conservatoryEnabled'] as bool?) ?? false,
       maxBankGreenhouses: _optInt(j, 'maxBankGreenhouses') ?? 0,
       maxBankConservatories: _optInt(j, 'maxBankConservatories') ?? 0,
+      expectedBoardTiles: _optInt(j, 'expectedBoardTiles') ?? 44,
     );
   }
 }
@@ -459,6 +462,26 @@ class GameConfig {
     required Map<String, dynamic> cropsJson,
     required Map<String, dynamic> boardAndCardsJson,
   }) {
+    final rulesJson = boardAndCardsJson['rules'] as Map<String, dynamic>?;
+    final rules =
+        rulesJson != null ? RuleSettings.fromJson(rulesJson) : const RuleSettings();
+    if (rules.seasonsEveryNRounds <= 0) {
+      throw const ConfigValidationException('rules.seasonsEveryNRounds must be > 0.');
+    }
+    if (rules.startPassesPerSeason <= 0) {
+      throw const ConfigValidationException('rules.startPassesPerSeason must be > 0.');
+    }
+    if (rules.emergencySaleMultiplierDenominator <= 0) {
+      throw const ConfigValidationException(
+        'rules.emergencySaleMultiplierDenominator must be > 0.',
+      );
+    }
+    if (rules.expectedBoardTiles <= 0) {
+      throw const ConfigValidationException(
+        'rules.expectedBoardTiles must be > 0.',
+      );
+    }
+
     final cropsRaw = _reqList(cropsJson, 'crops');
     final cropsById = <String, CropDef>{};
     for (final item in cropsRaw) {
@@ -519,8 +542,10 @@ class GameConfig {
     }
 
     final tilesRaw = _reqList(boardAndCardsJson, 'tiles');
-    if (tilesRaw.isEmpty) {
-      throw const ConfigValidationException('At least one tile is required.');
+    if (tilesRaw.length != rules.expectedBoardTiles) {
+      throw ConfigValidationException(
+        'Board must contain exactly ${rules.expectedBoardTiles} tiles with contiguous indexes 0..${rules.expectedBoardTiles - 1} (found ${tilesRaw.length}).',
+      );
     }
     final tiles = <TileDef>[];
     var startCount = 0;
@@ -637,21 +662,6 @@ class GameConfig {
         );
       }
       disasterCardsById[card.id] = card;
-    }
-
-    final rulesJson = boardAndCardsJson['rules'] as Map<String, dynamic>?;
-    final rules =
-        rulesJson != null ? RuleSettings.fromJson(rulesJson) : const RuleSettings();
-    if (rules.seasonsEveryNRounds <= 0) {
-      throw const ConfigValidationException('rules.seasonsEveryNRounds must be > 0.');
-    }
-    if (rules.startPassesPerSeason <= 0) {
-      throw const ConfigValidationException('rules.startPassesPerSeason must be > 0.');
-    }
-    if (rules.emergencySaleMultiplierDenominator <= 0) {
-      throw const ConfigValidationException(
-        'rules.emergencySaleMultiplierDenominator must be > 0.',
-      );
     }
 
     return GameConfig(

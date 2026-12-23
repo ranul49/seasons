@@ -61,8 +61,8 @@ void main() {
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 200,
       );
-      // Region 0 farms are 1, 3, 6. Give p1 only 1 and 3 first.
-      state = _ownTiles(state, 'p1', [1, 3]);
+      // Group 0 farms are 1, 3. Give p1 only 1 first.
+      state = _ownTiles(state, 'p1', [1]);
       expect(
         () => applyAction(
           state,
@@ -72,8 +72,8 @@ void main() {
         throwsA(isA<RuleViolationException>()),
       );
 
-      // Give p1 farm 6 too -> complete region!
-      state = _ownTiles(state, 'p1', [6]);
+      // Give p1 farm 3 too -> complete Group 0! (houseCost = 25)
+      state = _ownTiles(state, 'p1', [3]);
       // Cannot skip straight to irrigation.
       expect(
         () => applyAction(
@@ -89,7 +89,7 @@ void main() {
         const BuyUpgrade(1, UpgradeType.soil),
         config,
       );
-      // Even-building rule: cannot build irrigation on tile 1 while 3 and 6 lack soil.
+      // Even-building rule: cannot build irrigation on tile 1 while tile 3 lacks soil.
       expect(
         () => applyAction(
           state,
@@ -106,15 +106,10 @@ void main() {
       );
       state = applyAction(
         state,
-        const BuyUpgrade(6, UpgradeType.soil),
-        config,
-      );
-      state = applyAction(
-        state,
         const BuyUpgrade(1, UpgradeType.irrigation),
         config,
       );
-      expect(state.players[0].money, 500 - 40 * 3 - 60);
+      expect(state.players[0].money, 500 - 25 * 3);
       expect(
         state.tiles[1].upgrades,
         equals({UpgradeType.soil, UpgradeType.irrigation}),
@@ -155,18 +150,17 @@ void main() {
         const SellUpgrade(1, UpgradeType.soil),
         config,
       );
-      expect(state.players[0].money, 320 + 30 + 20);
+      expect(state.players[0].money, 425 + 12 + 12);
 
-      // Now sell remaining soils so tile 1 has no upgrades; test mortgaging.
+      // Sell remaining soil on 3 so tile 1 can be mortgaged cleanly.
       state = applyAction(state, const SellUpgrade(3, UpgradeType.soil), config);
-      state = applyAction(state, const SellUpgrade(6, UpgradeType.soil), config);
 
       // Now mortgaging farm 1 succeeds (price 60 -> loan 30).
       state = applyAction(state, const MortgageTile(1), config);
       expect(state.tiles[1].isMortgaged, isTrue);
-      expect(state.players[0].money, 410 + 30);
+      expect(state.players[0].money, 461 + 30);
 
-      // While farm 1 is mortgaged, region bonus is paused so cannot upgrade farm 3.
+      // While farm 1 is mortgaged, color group bonus is paused so cannot upgrade farm 3.
       expect(
         () => applyAction(
           state,
@@ -179,7 +173,7 @@ void main() {
       // Unmortgage farm 1: loan 30 + 10% = 33.
       state = applyAction(state, const UnmortgageTile(1), config);
       expect(state.tiles[1].isMortgaged, isFalse);
-      expect(state.players[0].money, 407);
+      expect(state.players[0].money, 458);
     });
   });
 
@@ -191,32 +185,32 @@ void main() {
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 210,
       );
-      // p1 owns complete region 0 farms (1, 3, 6). Upgrade 1 and 3.
-      state = _ownTiles(state, 'p1', [1, 3], upgrades: {UpgradeType.soil});
-      state = _ownTiles(state, 'p1', [6]);
-      state = _ownTiles(state, 'p2', [10]);
+      // p1 owns complete Group 1 (7, 9, 10). Upgrade 7 & 9 with Soil (leave 10 un-upgraded).
+      state = _ownTiles(state, 'p1', [7, 9], upgrades: {UpgradeType.soil});
+      state = _ownTiles(state, 'p1', [10]);
+      state = _ownTiles(state, 'p2', [12]);
 
-      // Cannot trade upgraded tile 1 directly.
+      // Cannot trade upgraded tile 7 directly.
       expect(
         () => applyAction(
           state,
           const OfferTrade(
             toPlayerId: 'p2',
-            offerTileIndices: [1],
-            requestTileIndices: [10],
+            offerTileIndices: [7],
+            requestTileIndices: [12],
           ),
           config,
         ),
         throwsA(isA<RuleViolationException>()),
       );
 
-      // Trade un-upgraded tile 6 (which still breaks p1's complete region 0!) for tile 10 + 25 cash.
+      // Trade un-upgraded tile 10 (which breaks p1's complete Group 1!) for tile 12 + 25 cash.
       state = applyAction(
         state,
         const OfferTrade(
           toPlayerId: 'p2',
-          offerTileIndices: [6],
-          requestTileIndices: [10],
+          offerTileIndices: [10],
+          requestTileIndices: [12],
           requestMoney: 25,
         ),
         config,
@@ -231,13 +225,13 @@ void main() {
 
       state = applyAction(state, const AcceptTrade('p2'), config);
       expect(state.phase, TurnPhase.awaitingRoll);
-      expect(state.tiles[6].ownerId, 'p2');
-      expect(state.tiles[10].ownerId, 'p1');
+      expect(state.tiles[10].ownerId, 'p2');
+      expect(state.tiles[12].ownerId, 'p1');
       expect(state.players[0].money, 525);
       expect(state.players[1].money, 475);
-      // Remaining farms 1 and 3 in broken region 0 lose their upgrades!
-      expect(state.tiles[1].upgrades, isEmpty);
-      expect(state.tiles[3].upgrades, isEmpty);
+      // Remaining farms 7 and 9 in broken Group 1 lose their upgrades with no refund!
+      expect(state.tiles[7].upgrades, isEmpty);
+      expect(state.tiles[9].upgrades, isEmpty);
     });
   });
 
@@ -248,7 +242,7 @@ void main() {
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 220,
       );
-      // p1 owns 2 farms (1 with 2 upgrades, 3 with 0 upgrades). Levy tile is index 8.
+      // p1 owns 2 farms (1 with 2 upgrades, 3 with 0 upgrades). Levy tile is index 4.
       // Levy = 2 * 25 + 2 * 15 = 80.
       state = _ownTiles(
         state,
@@ -258,34 +252,38 @@ void main() {
       );
       state = _ownTiles(state, 'p1', [3]);
       state = state.copyWith(
-        players: [state.players[0].copyWith(position: 5), state.players[1]],
+        players: [state.players[0].copyWith(position: 0), state.players[1]],
       );
-      state = _primeNextRoll(state, 1, 2); // 5+3=8 (levy)
+      state = _primeNextRoll(state, 1, 3); // 0+4=4 (levy)
       state = applyAction(state, const RollDice(), config);
 
-      expect(state.players[0].position, 8);
+      expect(state.players[0].position, 4);
       expect(state.players[0].money, 500 - 80);
     });
 
     test('event chains have no cap and keepable Get Out card cycles back on use',
         () {
-      // Build custom board & event cards where Event(2) -> moveRelative(+9) -> Event(11) -> moveRelative(+6) -> Event(17) -> getOutOfCustomsHold.
+      // Build custom board & event cards where Event(2) -> moveRelative(+6) -> Event(8) -> moveRelative(+10) -> Event(18) -> getOutOfCustomsHold.
       final cropsJson = _readJson('packages/game_data/crops.json');
       final boardJson = Map<String, dynamic>.from(
         _readJson('packages/game_data/default_board_and_cards.json'),
       );
+      boardJson['tiles'] = [
+        for (final raw in boardJson['tiles'] as List<dynamic>)
+          <String, dynamic>{...raw as Map<String, dynamic>}..remove('deck'),
+      ];
       boardJson['eventCards'] = [
         {
           'id': 'hop_1',
           'name': 'Hop 1',
-          'description': 'Advance 9',
-          'effect': {'kind': 'moveRelative', 'amount': 9},
+          'description': 'Advance 6',
+          'effect': {'kind': 'moveRelative', 'amount': 6},
         },
         {
           'id': 'hop_2',
           'name': 'Hop 2',
-          'description': 'Advance 6',
-          'effect': {'kind': 'moveRelative', 'amount': 6},
+          'description': 'Advance 10',
+          'effect': {'kind': 'moveRelative', 'amount': 10},
         },
         {
           'id': 'pass_card',
@@ -314,8 +312,8 @@ void main() {
       state = _primeNextRoll(state, 1, 1); // pos 0 -> 2 (Event)
       state = applyAction(state, const RollDice(), chainConfig);
 
-      // Chained 2 -> 11 -> 17 without cap and received Get Out card!
-      expect(state.players[0].position, 17);
+      // Chained 2 -> 8 -> 18 without cap and received Get Out card!
+      expect(state.players[0].position, 18);
       expect(state.players[0].getOutCards, 1);
       expect(state.eventDeck, isEmpty);
       expect(state.eventDiscard, equals(['hop_1', 'hop_2']));
@@ -326,7 +324,7 @@ void main() {
         phase: TurnPhase.awaitingRoll,
         canRollAgain: false,
         players: [
-          state.players[0].copyWith(position: 9, inCustomsHold: true),
+          state.players[0].copyWith(position: 11, inCustomsHold: true),
           state.players[1],
         ],
       );
@@ -345,13 +343,13 @@ void main() {
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 230,
       );
-      // p2 owns depot 4 (fee 8). Give p1 money=2 and 2 batches of coffee (basePrice 20, sellImpact 3).
-      state = _ownTiles(state, 'p2', [4]);
+      // p2 owns depot 13 (fee 10). Give p1 money=2 and 2 batches of coffee (basePrice 20, sellImpact 3).
+      state = _ownTiles(state, 'p2', [13]);
       state = state.copyWith(
         players: [
           state.players[0].copyWith(
             money: 2,
-            position: 0,
+            position: 9,
             storage: const [CropLot(cropId: 'coffee', batches: 2)],
           ),
           state.players[1],
@@ -368,7 +366,7 @@ void main() {
         throwsA(isA<RuleViolationException>()),
       );
 
-      state = _primeNextRoll(state, 1, 3); // lands on depot 4 -> owes 8, has 2
+      state = _primeNextRoll(state, 1, 3); // lands on depot 13 -> owes 10, has 2
       state = applyAction(state, const RollDice(), config);
       expect(state.phase, TurnPhase.resolvingDebt);
 
@@ -382,13 +380,13 @@ void main() {
       expect(state.market.prices['coffee'], 17);
       expect(state.players[0].storage.first.batches, 1);
 
-      // PayDebt settles the 8 depot toll and grants temp storage!
+      // PayDebt settles the 10 depot toll and grants temp storage!
       state = applyAction(state, const PayDebt(), config);
       expect(state.phase, TurnPhase.postRoll);
       expect(state.pendingDebt, isNull);
-      expect(state.players[0].money, 4);
+      expect(state.players[0].money, 2);
       expect(state.players[0].tempStorageCapacity, config.rules.depotCapacity);
-      expect(state.players[1].money, 508);
+      expect(state.players[1].money, 510);
     });
 
     test('bankruptcy to creditor transfers everything, clears leftover crops, and wins 2-player game',
@@ -399,12 +397,12 @@ void main() {
         seed: 231,
       );
       state = _ownTiles(state, 'p1', [1]);
-      state = _ownTiles(state, 'p2', [5, 14]); // route 5 toll = 20
+      state = _ownTiles(state, 'p2', [6, 16]); // route 6 toll = 20
       state = state.copyWith(
         players: [
           state.players[0].copyWith(
             money: 5,
-            position: 2,
+            position: 0,
             getOutCards: 1,
             storage: const [CropLot(cropId: 'wheat', batches: 1)],
           ),
@@ -412,7 +410,7 @@ void main() {
         ],
       );
 
-      state = _primeNextRoll(state, 1, 2); // 2+3=5 (toll 20)
+      state = _primeNextRoll(state, 2, 4); // 0+6=6 (toll 20)
       state = applyAction(state, const RollDice(), config);
       expect(state.phase, TurnPhase.resolvingDebt);
 
@@ -437,17 +435,17 @@ void main() {
         ],
         seed: 232,
       );
-      // p1 owns farms 1 and 3 (levy = 2*25 = 50), has money 10, lands on levy tile 8.
+      // p1 owns farms 1 and 3 (levy = 2*25 = 50), has money 10, lands on levy tile 4.
       state = _ownTiles(state, 'p1', [1, 3]);
       state = state.copyWith(
         players: [
-          state.players[0].copyWith(money: 10, position: 5),
+          state.players[0].copyWith(money: 10, position: 0),
           state.players[1],
           state.players[2],
         ],
       );
 
-      state = _primeNextRoll(state, 1, 2); // lands on levy 8
+      state = _primeNextRoll(state, 1, 3); // lands on levy 4
       state = applyAction(state, const RollDice(), config);
       expect(state.phase, TurnPhase.resolvingDebt);
 

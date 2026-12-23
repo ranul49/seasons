@@ -446,6 +446,19 @@ class _BoardGeometry {
   });
 
   factory _BoardGeometry.forTileCount(int count) {
+    if (count == 44) {
+      const corner = 102.0;
+      const edge = 60.0;
+      return const _BoardGeometry(
+        totalTiles: 44,
+        topMid: 10,
+        sideMid: 10,
+        corner: corner,
+        edge: edge,
+        boardW: 2 * corner + 10 * edge,
+        boardH: 2 * corner + 10 * edge,
+      );
+    }
     if (count == 42) {
       const corner = 104.0;
       const edge = 66.0;

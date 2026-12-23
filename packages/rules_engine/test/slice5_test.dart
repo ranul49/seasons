@@ -121,8 +121,8 @@ void main() {
         seed: 301,
       );
       // p1 owns farm 1 (unprotected, seasonsGrown 2) and farm 3 (irrigated, seasonsGrown 2) in region 0,
-      // plus farm 19 in region 2 (unprotected) with stored crops.
-      state = _ownTiles(state, 'p1', [1, 19]);
+      // plus farm 23 in region 2 (unprotected) with stored crops.
+      state = _ownTiles(state, 'p1', [1, 23]);
       state = _ownTiles(
         state,
         'p1',
@@ -190,15 +190,15 @@ void main() {
         ],
         seed: 302,
       );
-      // Region 1 farms: 10, 12, 15. Give all to p1 plus two depots (13, 22 -> cap 8),
-      // and unprotected farm 24 (also targeted by eastern_blight).
+      // Region 1 (Group 2) farms: 12, 14, 15. Give all to p1 plus two depots (13, 25 -> cap 8),
+      // and unprotected farm 27 (also targeted by eastern_blight).
       state = _ownTiles(
         state,
         'p1',
-        [10, 12, 15],
+        [12, 14, 15],
         upgrades: {UpgradeType.soil, UpgradeType.irrigation},
       );
-      state = _ownTiles(state, 'p1', [13, 22, 24]);
+      state = _ownTiles(state, 'p1', [13, 25, 27]);
       state = state.copyWith(
         players: [
           state.players[0].copyWith(money: 1000),
@@ -207,23 +207,23 @@ void main() {
         ],
       );
 
-      // Build 1 greenhouse evenly across 10, 12, 15, then a 2nd on farm 10.
-      state = applyAction(state, const BuyUpgrade(10, UpgradeType.greenhouse), config);
+      // Build 1 greenhouse evenly across 12, 14, 15, then a 2nd on farm 12.
       state = applyAction(state, const BuyUpgrade(12, UpgradeType.greenhouse), config);
+      state = applyAction(state, const BuyUpgrade(14, UpgradeType.greenhouse), config);
       state = applyAction(state, const BuyUpgrade(15, UpgradeType.greenhouse), config);
-      state = applyAction(state, const BuyUpgrade(10, UpgradeType.greenhouse), config);
-      expect(state.tiles[10].greenhouseCount, 2);
+      state = applyAction(state, const BuyUpgrade(12, UpgradeType.greenhouse), config);
+      expect(state.tiles[12].greenhouseCount, 2);
 
       state = state.copyWith(
         currentPlayerId: 'p2',
         phase: TurnPhase.weatherTurn,
-        disasterDeck: const ['eastern_blight'], // targets region 1 & tile 24, destroyGrowingCrops, severity 3
+        disasterDeck: const ['eastern_blight'], // targets region 1 & tile 27, destroyGrowingCrops, severity 3
         disasterDiscard: const [],
         players: [
           state.players[0].copyWith(
             plantings: const [
-              PlantedCrop(tileIndex: 10, cropId: 'coffee', seasonsGrown: 4),
-              PlantedCrop(tileIndex: 24, cropId: 'coffee', seasonsGrown: 4),
+              PlantedCrop(tileIndex: 12, cropId: 'coffee', seasonsGrown: 4),
+              PlantedCrop(tileIndex: 27, cropId: 'coffee', seasonsGrown: 4),
             ],
           ),
           state.players[1].copyWith(role: PlayerRole.weather),
@@ -232,40 +232,40 @@ void main() {
       );
 
       // eastern_blight (severity 3):
-      // - farm 24 (unprotected): crop destroyed!
-      // - farm 10 (irrigation: 3-1=2; 2 greenhouses => 50% mitigation => severity 1, downgraded to reduceYield):
+      // - farm 27 (unprotected): crop destroyed!
+      // - farm 12 (irrigation: 3-1=2; 2 greenhouses => 50% mitigation => severity 1, downgraded to reduceYield):
       //   crop survives with seasonsGrown 4 -> 3!
       state = applyAction(state, const TriggerWeatherDisaster(), config);
       expect(state.players[0].plantings.length, 1);
-      expect(state.players[0].plantings.first.tileIndex, 10);
+      expect(state.players[0].plantings.first.tileIndex, 12);
       expect(state.players[0].plantings.first.seasonsGrown, 3);
 
-      // Switch back to p1 to harvest farm 10:
+      // Switch back to p1 to harvest farm 12:
       state = state.copyWith(
         currentPlayerId: 'p1',
         phase: TurnPhase.postRoll,
         players: [
           state.players[0].copyWith(
             plantings: const [
-              PlantedCrop(tileIndex: 10, cropId: 'coffee', seasonsGrown: 4),
+              PlantedCrop(tileIndex: 12, cropId: 'coffee', seasonsGrown: 4),
             ],
           ),
           state.players[1],
           state.players[2],
         ],
       );
-      // Harvest farm 10: base 1 + region 1 + soil 1 + 2 greenhouses = 5 batches!
-      state = applyAction(state, const HarvestCrop(10), config);
+      // Harvest farm 12: base 1 + region 1 + soil 1 + 2 greenhouses = 5 batches!
+      state = applyAction(state, const HarvestCrop(12), config);
       expect(state.players[0].storage.first.batches, 5);
 
       // Selling 1 greenhouse leaves 1 greenhouse remaining.
       state = applyAction(
         state,
-        const SellUpgrade(10, UpgradeType.greenhouse),
+        const SellUpgrade(12, UpgradeType.greenhouse),
         config,
       );
-      expect(state.tiles[10].greenhouseCount, 1);
-      expect(state.tiles[10].upgrades.contains(UpgradeType.greenhouse), isTrue);
+      expect(state.tiles[12].greenhouseCount, 1);
+      expect(state.tiles[12].upgrades.contains(UpgradeType.greenhouse), isTrue);
     });
   });
 
@@ -278,13 +278,13 @@ void main() {
         seed: 310,
         mode: GameMode.coop,
       );
-      // Set cash so combined = 3995 (target 4000), p1 on stall 7 with 1 coffee (basePrice 20).
+      // Set cash so combined = 3995 (target 4000), p1 on stall 5 with 1 coffee (basePrice 20).
       state = state.copyWith(
         phase: TurnPhase.postRoll,
         players: [
           state.players[0].copyWith(
             money: 2000,
-            position: 7,
+            position: 5,
             storage: const [CropLot(cropId: 'coffee', batches: 1)],
           ),
           state.players[1].copyWith(money: 1995),
@@ -310,12 +310,12 @@ void main() {
         disasterDiscard: const [],
         players: [
           state.players[0].copyWith(
-            position: 15,
+            position: 19,
             plantings: const [
               PlantedCrop(tileIndex: 1, cropId: 'coffee', seasonsGrown: 0),
             ],
           ),
-          state.players[1].copyWith(position: 15),
+          state.players[1].copyWith(position: 19),
         ],
       );
 
@@ -377,7 +377,10 @@ void main() {
       );
       state = state.copyWith(
         year: 2,
-        eventDeck: const ['storm_front_alert'],
+        eventDecks: {
+          'farmersGuild': const ['fg_storm_front_alert'],
+          'courierPost': state.eventDecks['courierPost'] ?? const [],
+        },
         disasterDeck: const ['northern_drought'],
         players: [
           state.players[0].copyWith(
@@ -390,10 +393,10 @@ void main() {
         ],
       );
 
-      state = _primeNextRoll(state, 1, 1); // lands on Event tile 2 -> draws storm_front_alert
+      state = _primeNextRoll(state, 1, 1); // lands on Event tile 2 -> draws fg_storm_front_alert
       state = applyAction(state, const RollDice(), config);
 
-      expect(state.lastEventCardId, 'storm_front_alert');
+      expect(state.lastEventCardId, 'fg_storm_front_alert');
       expect(state.lastDisasterCardId, 'northern_drought');
       // 3 - (2 + 1 escalation - 1 irrigation) = 1 season grown remaining!
       expect(state.players[0].plantings.first.seasonsGrown, 1);
@@ -420,6 +423,12 @@ void main() {
         for (final a in actions) {
           if (s.phase == TurnPhase.awaitingBuyDecision) {
             s = applyAction(s, const DeclineBuy(), config);
+          }
+          while (a is EndTurn && s.canRollAgain) {
+            s = applyAction(s, const RollDice(), config);
+            if (s.phase == TurnPhase.awaitingBuyDecision) {
+              s = applyAction(s, const DeclineBuy(), config);
+            }
           }
           s = applyAction(s, a, config);
         }

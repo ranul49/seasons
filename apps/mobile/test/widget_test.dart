@@ -199,12 +199,12 @@ void main() {
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
 
-    // Verify Route PropertyDeedCard (Tile 5: Timber Road, exponential 1..4 routes: $25..$200)
+    // Verify Route PropertyDeedCard (Tile 6: Timber Road, exponential 1..4 routes: $25..$200)
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: Center(
-            child: PropertyDeedCard(controller: controller, tileIndex: 5),
+            child: PropertyDeedCard(controller: controller, tileIndex: 6),
           ),
         ),
       ),
@@ -216,12 +216,12 @@ void main() {
     expect(find.text('If 4 Routes Owned'), findsOneWidget);
     expect(find.text('\$200 toll'), findsOneWidget);
 
-    // Verify top-tier Monopoly Deed Card (Tile 39: Royal Valley, $400 price, $200 house cost, $1,700 max rent)
+    // Verify top-tier Monopoly Deed Card (Tile 43: Royal Valley, $400 price, $200 house cost, $1,700 max rent)
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: Center(
-            child: PropertyDeedCard(controller: controller, tileIndex: 39),
+            child: PropertyDeedCard(controller: controller, tileIndex: 43),
           ),
         ),
       ),

@@ -133,7 +133,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   segments: const [
                     ButtonSegment(
                       value: ConfigPreset.tuned,
-                      label: Text('Tuned (40-Tile)', maxLines: 1),
+                      label: Text('Tuned (44-Tile)', maxLines: 1),
                     ),
                     ButtonSegment(
                       value: ConfigPreset.baseline,
@@ -220,7 +220,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
           children: [
             _GuideStep(
               num: '1',
-              title: 'Travel the 40-Tile Board',
+              title: 'Travel the 44-Tile Board',
               desc:
                   'Pass Harvest Gate twice to unlock farm buying. Unbought tiles go to live auction.',
             ),
@@ -786,7 +786,7 @@ class _MatchSetupScreenState extends State<_MatchSetupScreen> {
                   segments: const [
                     ButtonSegment(
                       value: ConfigPreset.tuned,
-                      label: Text('Tuned (40-Tile)', maxLines: 1),
+                      label: Text('Tuned (44-Tile)', maxLines: 1),
                     ),
                     ButtonSegment(
                       value: ConfigPreset.baseline,

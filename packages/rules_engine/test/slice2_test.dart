@@ -87,10 +87,10 @@ void main() {
       expect(state.players[0].doublesStreak, 2);
       expect(state.canRollAgain, isTrue);
 
-      // 3rd double: sent straight to Customs Hold (tile 9), no Start payout
+      // 3rd double: sent straight to Customs Hold (tile 11), no Start payout
       state = _primeNextRoll(state, 6, 6);
       state = applyAction(state, const RollDice(), config);
-      expect(state.players[0].position, 9);
+      expect(state.players[0].position, 11);
       expect(state.players[0].inCustomsHold, isTrue);
       expect(state.players[0].doublesStreak, 0);
       expect(state.players[0].money, 500);
@@ -105,14 +105,14 @@ void main() {
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 12,
       );
-      // Tile 27 is goToCustomsHold. Place p1 at 20, roll 3+4 = 7.
+      // Tile 33 is goToCustomsHold. Place p1 at 26, roll 3+4 = 7.
       state = state.copyWith(
-        players: [state.players[0].copyWith(position: 20), state.players[1]],
+        players: [state.players[0].copyWith(position: 26), state.players[1]],
       );
       state = _primeNextRoll(state, 3, 4);
 
       state = applyAction(state, const RollDice(), config);
-      expect(state.players[0].position, 9);
+      expect(state.players[0].position, 11);
       expect(state.players[0].inCustomsHold, isTrue);
       expect(state.players[0].money, 500);
       expect(state.players[0].startPassCount, 0);
@@ -140,9 +140,9 @@ void main() {
         seed: 20,
       );
 
-      // Put p1 at tile 34 (1st lap nearly done), roll 5 -> lands on 3 (pass #1)
+      // Put p1 at tile 42 (1st lap nearly done), roll 5 -> lands on 3 (pass #1)
       state = state.copyWith(
-        players: [state.players[0].copyWith(position: 34), state.players[1]],
+        players: [state.players[0].copyWith(position: 42), state.players[1]],
       );
       state = _primeNextRoll(state, 2, 3);
       state = applyAction(state, const RollDice(), leaderConfig);
@@ -156,20 +156,20 @@ void main() {
 
       state = applyAction(state, const EndTurn(), leaderConfig);
 
-      // Put p2 at 35, roll 3 -> lands on 2 (p2 pass #1). Still Planting.
+      // Put p2 at 41, roll 4 -> lands on 1 (p2 pass #1). Still Planting.
       state = state.copyWith(
-        players: [state.players[0], state.players[1].copyWith(position: 35)],
+        players: [state.players[0], state.players[1].copyWith(position: 41)],
       );
-      state = _primeNextRoll(state, 1, 2);
+      state = _primeNextRoll(state, 1, 3);
       state = applyAction(state, const RollDice(), leaderConfig);
       expect(state.players[1].startPassCount, 1);
       expect(state.season, Season.planting);
       state = applyAction(state, const EndTurn(), leaderConfig);
 
-      // Put p1 at 34 again, roll 1+2 = 3 -> lands on 1 (farm, price 60).
+      // Put p1 at 42 again, roll 1+2 = 3 -> lands on 1 (farm, price 60).
       // p1 now has 2 Start passes -> unlocks buying AND advances season to Growing!
       state = state.copyWith(
-        players: [state.players[0].copyWith(position: 34), state.players[1]],
+        players: [state.players[0].copyWith(position: 42), state.players[1]],
       );
       state = _primeNextRoll(state, 1, 2);
       state = applyAction(state, const RollDice(), leaderConfig);
@@ -188,7 +188,7 @@ void main() {
 
       // When p2 also reaches 2 Start passes, season MUST NOT advance a second time.
       state = state.copyWith(
-        players: [state.players[0], state.players[1].copyWith(position: 35)],
+        players: [state.players[0], state.players[1].copyWith(position: 43)],
       );
       state = _primeNextRoll(state, 2, 3);
       state = applyAction(state, const RollDice(), leaderConfig);
@@ -264,7 +264,7 @@ void main() {
       );
       state = state.copyWith(
         players: [
-          state.players[0].copyWith(position: 35, startPassCount: 1),
+          state.players[0].copyWith(position: 43, startPassCount: 1),
           state.players[1],
         ],
       );
@@ -292,7 +292,7 @@ void main() {
       // p1 has 2 passes (unlocked), p2 and p3 have 0 passes (still locked!).
       state = state.copyWith(
         players: [
-          state.players[0].copyWith(position: 35, startPassCount: 2),
+          state.players[0].copyWith(position: 43, startPassCount: 2),
           state.players[1],
           state.players[2],
         ],
@@ -367,7 +367,7 @@ void main() {
       );
       state = state.copyWith(
         players: [
-          state.players[0].copyWith(position: 9, inCustomsHold: true),
+          state.players[0].copyWith(position: 11, inCustomsHold: true),
           state.players[1],
         ],
       );
@@ -376,7 +376,7 @@ void main() {
       state = applyAction(state, const RollDice(), config);
 
       expect(state.players[0].inCustomsHold, isFalse);
-      expect(state.players[0].position, 15);
+      expect(state.players[0].position, 17);
       expect(state.canRollAgain, isFalse);
       expect(state.phase, TurnPhase.postRoll);
     });
@@ -390,7 +390,7 @@ void main() {
       state = state.copyWith(
         players: [
           state.players[0].copyWith(
-            position: 9,
+            position: 11,
             inCustomsHold: true,
             customsHoldTries: 2,
           ),
@@ -404,7 +404,7 @@ void main() {
       expect(state.players[0].inCustomsHold, isFalse);
       expect(state.players[0].customsHoldTries, 0);
       expect(state.players[0].money, 500 - config.rules.customsHoldFee);
-      expect(state.players[0].position, 12);
+      expect(state.players[0].position, 14);
     });
 
     test('PayCustomsHoldFee and UseGetOutCard release player before rolling', () {
@@ -415,9 +415,9 @@ void main() {
       );
       state = state.copyWith(
         players: [
-          state.players[0].copyWith(position: 9, inCustomsHold: true),
+          state.players[0].copyWith(position: 11, inCustomsHold: true),
           state.players[1].copyWith(
-            position: 9,
+            position: 11,
             inCustomsHold: true,
             getOutCards: 1,
           ),
@@ -431,7 +431,7 @@ void main() {
 
       state = _primeNextRoll(state, 1, 3);
       state = applyAction(state, const RollDice(), config);
-      expect(state.players[0].position, 13);
+      expect(state.players[0].position, 15);
       state = applyAction(state, const EndTurn(), config);
 
       state = applyAction(state, const UseGetOutCard(), config);
