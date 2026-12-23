@@ -179,15 +179,20 @@ void main() {
       state = _ownTiles(state, 'p1', [1, 3, 6]);
       state = applyAction(state, const PlantCrop(1, 'tomatoes'), config);
 
-      // Advance season via leading player passing Start twice (put p1 at 34, passCount 1, roll 3).
+      // Advance season via full round (everyRound default): p1 lands on fallow 18 and ends turn,
+      // p2 lands on fallow 18 and ends turn -> round 2 (Growing!).
       state = state.copyWith(
         players: [
-          state.players[0].copyWith(position: 34, startPassCount: 1),
-          state.players[1],
+          state.players[0].copyWith(position: 15),
+          state.players[1].copyWith(position: 15),
         ],
       );
-      state = _primeNextRoll(state, 1, 2); // lands on 1 (passCount 2 => Growing!)
+      state = _primeNextRoll(state, 1, 2);
       state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
+      state = _primeNextRoll(state, 1, 2);
+      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
       expect(state.season, Season.growing);
       expect(state.players[0].plantings.first.seasonsGrown, 1);
 
@@ -213,46 +218,51 @@ void main() {
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 112,
       );
-      // Give p1 farm 1 (planted tomatoes, growSeasons 1), farm 3 (planted wheat),
+      // Give p1 farm 1 (planted tomatoes, growSeasons 1),
       // depot 4, and stored tomatoes (age 0, shelfLife 1) + tempStorageCapacity 4.
       state = _ownTiles(state, 'p1', [1, 4]);
       state = state.copyWith(
         players: [
           state.players[0].copyWith(
-            position: 34,
-            startPassCount: 1,
+            position: 15,
             tempStorageCapacity: 4,
             plantings: const [PlantedCrop(tileIndex: 1, cropId: 'tomatoes')],
             storage: const [CropLot(cropId: 'tomatoes', batches: 1, ageInSeasons: 0)],
           ),
-          state.players[1],
+          state.players[1].copyWith(position: 15),
         ],
       );
 
-      // Season advance #1 (Planting -> Growing):
+      // Season advance #1 (Planting -> Growing via full round):
       // Stored tomatoes age 0 -> 1 (<= 1, still fresh!). Temp storage resets to 0.
       // Field tomatoes grow 0 -> 1 (ripe!).
       state = _primeNextRoll(state, 1, 2);
       state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
+      state = _primeNextRoll(state, 1, 2);
+      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
       expect(state.season, Season.growing);
       expect(state.players[0].tempStorageCapacity, 0);
       expect(state.players[0].storage.length, 1);
       expect(state.players[0].storage.first.ageInSeasons, 1);
       expect(state.players[0].plantings.length, 1);
 
-      // Season advance #2 (Growing -> Harvest):
+      // Season advance #2 (Growing -> Harvest via full round):
       // Stored tomatoes age 1 -> 2 (> 1, SPOILED and removed!).
       // Ripe field tomatoes STILL wait in the field without spoiling!
       state = state.copyWith(
-        phase: TurnPhase.awaitingRoll,
-        canRollAgain: false,
         players: [
-          state.players[0].copyWith(position: 34, startPassCount: 3),
-          state.players[1],
+          state.players[0].copyWith(position: 15),
+          state.players[1].copyWith(position: 15),
         ],
       );
       state = _primeNextRoll(state, 1, 2);
       state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
+      state = _primeNextRoll(state, 1, 2);
+      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
       expect(state.season, Season.harvest);
       expect(state.players[0].storage, isEmpty);
       expect(state.players[0].plantings.length, 1);
@@ -324,36 +334,41 @@ void main() {
         ..['wheat'] = 9;
       state = state.copyWith(
         season: Season.growing,
-        seasonPassEpoch: 1,
         market: MarketState(customMarket),
         players: [
-          state.players[0].copyWith(position: 34, startPassCount: 3),
-          state.players[1],
+          state.players[0].copyWith(position: 15),
+          state.players[1].copyWith(position: 15),
         ],
       );
 
-      // Advance Growing -> Harvest:
+      // Advance Growing -> Harvest via full round:
       // coffee: 10 -> +1 recovery (11) -> -3 harvest nudge => 8
       // wheat:  9  -> -1 recovery (8)  -> -1 harvest nudge => 7
       state = _primeNextRoll(state, 1, 2);
       state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
+      state = _primeNextRoll(state, 1, 2);
+      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
       expect(state.season, Season.harvest);
       expect(state.market.prices['coffee'], 8);
       expect(state.market.prices['wheat'], 7);
 
-      // Advance Harvest -> Off-season:
+      // Advance Harvest -> Off-season via full round:
       // coffee: 8 -> +1 recovery (9) -> +3 off-season nudge => 12
       // wheat:  7 -> -1 recovery (6) -> +1 off-season nudge => 7
       state = state.copyWith(
-        phase: TurnPhase.awaitingRoll,
-        canRollAgain: false,
         players: [
-          state.players[0].copyWith(position: 34, startPassCount: 5),
-          state.players[1],
+          state.players[0].copyWith(position: 15),
+          state.players[1].copyWith(position: 15),
         ],
       );
       state = _primeNextRoll(state, 1, 2);
       state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
+      state = _primeNextRoll(state, 1, 2);
+      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
       expect(state.season, Season.offSeason);
       expect(state.market.prices['coffee'], 12);
       expect(state.market.prices['wheat'], 7);

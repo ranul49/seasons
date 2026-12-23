@@ -32,7 +32,7 @@ void main() {
       expect(config.rules.lapsBeforeBuy, 2);
       expect(
         config.rules.seasonAdvanceRule,
-        SeasonAdvanceRule.firstPlayerStartPasses,
+        SeasonAdvanceRule.everyRound,
       );
       expect(config.rules.startPassesPerSeason, 2);
     });

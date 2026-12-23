@@ -120,10 +120,22 @@ void main() {
   });
 
   group('Start passes, 2-lap buy lock, and season clock', () {
-    test('crossing Start pays startPayout, counts pass, and leading 2nd pass advances season',
+    test('crossing Start pays startPayout, counts pass, and leaderStartPasses advances season',
         () {
+      final boardJson = Map<String, dynamic>.from(
+        _readJson('packages/game_data/default_board_and_cards.json'),
+      );
+      boardJson['rules'] = {
+        ...Map<String, dynamic>.from(boardJson['rules'] as Map),
+        'seasonAdvanceRule': 'leaderStartPasses',
+      };
+      final leaderConfig = GameConfig.fromJson(
+        cropsJson: _readJson('packages/game_data/crops.json'),
+        boardAndCardsJson: boardJson,
+      );
+
       var state = createInitialState(
-        config: config,
+        config: leaderConfig,
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 20,
       );
@@ -133,7 +145,7 @@ void main() {
         players: [state.players[0].copyWith(position: 34), state.players[1]],
       );
       state = _primeNextRoll(state, 2, 3);
-      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const RollDice(), leaderConfig);
 
       expect(state.players[0].position, 3);
       expect(state.players[0].startPassCount, 1);
@@ -142,17 +154,17 @@ void main() {
       // Still locked (< 2 passes), so landing on unowned farm tile 3 skips buy decision.
       expect(state.phase, TurnPhase.postRoll);
 
-      state = applyAction(state, const EndTurn(), config);
+      state = applyAction(state, const EndTurn(), leaderConfig);
 
       // Put p2 at 35, roll 3 -> lands on 2 (p2 pass #1). Still Planting.
       state = state.copyWith(
         players: [state.players[0], state.players[1].copyWith(position: 35)],
       );
       state = _primeNextRoll(state, 1, 2);
-      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const RollDice(), leaderConfig);
       expect(state.players[1].startPassCount, 1);
       expect(state.season, Season.planting);
-      state = applyAction(state, const EndTurn(), config);
+      state = applyAction(state, const EndTurn(), leaderConfig);
 
       // Put p1 at 34 again, roll 1+2 = 3 -> lands on 1 (farm, price 60).
       // p1 now has 2 Start passes -> unlocks buying AND advances season to Growing!
@@ -160,7 +172,7 @@ void main() {
         players: [state.players[0].copyWith(position: 34), state.players[1]],
       );
       state = _primeNextRoll(state, 1, 2);
-      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const RollDice(), leaderConfig);
 
       expect(state.players[0].startPassCount, 2);
       expect(state.players[0].money, 700);
@@ -169,20 +181,77 @@ void main() {
       expect(state.phase, TurnPhase.awaitingBuyDecision);
 
       // p1 buys tile 1, then ends turn.
-      state = applyAction(state, const BuyTile(1), config);
+      state = applyAction(state, const BuyTile(1), leaderConfig);
       expect(state.tiles[1].ownerId, 'p1');
       expect(state.players[0].money, 640);
-      state = applyAction(state, const EndTurn(), config);
+      state = applyAction(state, const EndTurn(), leaderConfig);
 
       // When p2 also reaches 2 Start passes, season MUST NOT advance a second time.
       state = state.copyWith(
         players: [state.players[0], state.players[1].copyWith(position: 35)],
       );
       state = _primeNextRoll(state, 2, 3);
-      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const RollDice(), leaderConfig);
       expect(state.players[1].startPassCount, 2);
       expect(state.season, Season.growing);
       expect(state.seasonPassEpoch, 1);
+    });
+
+    test('default everyRound advances season after each full round, while everyNRounds waits N rounds',
+        () {
+      var state = createInitialState(
+        config: config,
+        players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+        seed: 21,
+      );
+      expect(state.season, Season.planting);
+      expect(state.roundNumber, 1);
+
+      // Round 1: p1 rolls 1+2=3 (farm 3, locked) -> EndTurn; p2 rolls 1+2=3 -> EndTurn -> Round 2 (Growing!).
+      state = _primeNextRoll(state, 1, 2);
+      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
+      expect(state.season, Season.planting);
+      state = _primeNextRoll(state, 1, 2);
+      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
+      expect(state.roundNumber, 2);
+      expect(state.season, Season.growing);
+
+      // everyNRounds with N=2: advances only on even round boundaries (round 2 -> 3, not round 1 -> 2).
+      final boardJson = Map<String, dynamic>.from(
+        _readJson('packages/game_data/default_board_and_cards.json'),
+      );
+      boardJson['rules'] = {
+        ...Map<String, dynamic>.from(boardJson['rules'] as Map),
+        'seasonAdvanceRule': 'everyNRounds',
+        'seasonsEveryNRounds': 2,
+      };
+      final nRoundsConfig = GameConfig.fromJson(
+        cropsJson: _readJson('packages/game_data/crops.json'),
+        boardAndCardsJson: boardJson,
+      );
+
+      var nState = createInitialState(
+        config: nRoundsConfig,
+        players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+        seed: 22,
+      );
+      for (var r = 0; r < 2; r++) {
+        nState = _primeNextRoll(nState, 1, 2);
+        nState = applyAction(nState, const RollDice(), nRoundsConfig);
+        nState = applyAction(nState, const EndTurn(), nRoundsConfig);
+        nState = _primeNextRoll(nState, 1, 2);
+        nState = applyAction(nState, const RollDice(), nRoundsConfig);
+        nState = applyAction(nState, const EndTurn(), nRoundsConfig);
+        if (r == 0) {
+          expect(nState.roundNumber, 2);
+          expect(nState.season, Season.planting);
+        } else {
+          expect(nState.roundNumber, 3);
+          expect(nState.season, Season.growing);
+        }
+      }
     });
   });
 

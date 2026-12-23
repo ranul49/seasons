@@ -113,7 +113,11 @@ void main() {
         () {
       var state = createInitialState(
         config: config,
-        players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+        players: [
+          (id: 'p1', name: 'Ada'),
+          (id: 'p2', name: 'Tunde'),
+          (id: 'p3', name: 'Chidi'),
+        ],
         seed: 301,
       );
       // p1 owns farm 1 (unprotected, seasonsGrown 2) and farm 3 (irrigated, seasonsGrown 2) in region 0,
@@ -142,6 +146,7 @@ void main() {
             ],
           ),
           state.players[1].copyWith(role: PlayerRole.weather),
+          state.players[2],
         ],
       );
 
@@ -178,7 +183,11 @@ void main() {
         () {
       var state = createInitialState(
         config: config,
-        players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+        players: [
+          (id: 'p1', name: 'Ada'),
+          (id: 'p2', name: 'Tunde'),
+          (id: 'p3', name: 'Chidi'),
+        ],
         seed: 302,
       );
       // Region 1 farms: 10, 12, 15. Give all to p1 plus two depots (13, 22 -> cap 8),
@@ -194,6 +203,7 @@ void main() {
         players: [
           state.players[0].copyWith(money: 1000),
           state.players[1],
+          state.players[2],
         ],
       );
 
@@ -217,6 +227,7 @@ void main() {
             ],
           ),
           state.players[1].copyWith(role: PlayerRole.weather),
+          state.players[2],
         ],
       );
 
@@ -229,8 +240,10 @@ void main() {
       expect(state.players[0].plantings.first.tileIndex, 10);
       expect(state.players[0].plantings.first.seasonsGrown, 3);
 
-      // Grow 1 more season by passing Start twice? Just simulate age or test harvest on ripe crop:
+      // Switch back to p1 to harvest farm 10:
       state = state.copyWith(
+        currentPlayerId: 'p1',
+        phase: TurnPhase.postRoll,
         players: [
           state.players[0].copyWith(
             plantings: const [
@@ -238,6 +251,7 @@ void main() {
             ],
           ),
           state.players[1],
+          state.players[2],
         ],
       );
       // Harvest farm 10: base 1 + region 1 + soil 1 + 2 greenhouses = 5 batches!
@@ -296,19 +310,23 @@ void main() {
         disasterDiscard: const [],
         players: [
           state.players[0].copyWith(
-            position: 34,
-            startPassCount: 1,
+            position: 15,
             plantings: const [
               PlantedCrop(tileIndex: 1, cropId: 'coffee', seasonsGrown: 0),
             ],
           ),
-          state.players[1],
+          state.players[1].copyWith(position: 15),
         ],
       );
 
-      // Crossing Start for 2nd pass advances season (Planting -> Growing) and triggers Co-op season disaster!
+      // Completing a full round (everyRound default) advances season (Planting -> Growing)
+      // and triggers Co-op season disaster!
       state = _primeNextRoll(state, 1, 2);
       state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
+      state = _primeNextRoll(state, 1, 2);
+      state = applyAction(state, const RollDice(), config);
+      state = applyAction(state, const EndTurn(), config);
       expect(state.season, Season.growing);
       expect(state.lastDisasterCardId, 'flash_flood');
       expect(state.players[0].plantings, isEmpty);

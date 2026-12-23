@@ -312,8 +312,7 @@ GameState _applyPositionChangeAndLand(
   var nextState = _replacePlayer(state, updatedPlayer);
 
   if (startPasses > 0 &&
-      config.rules.seasonAdvanceRule ==
-          SeasonAdvanceRule.firstPlayerStartPasses) {
+      config.rules.seasonAdvanceRule == SeasonAdvanceRule.leaderStartPasses) {
     final milestone = newStartPassCount ~/ config.rules.startPassesPerSeason;
     if (milestone > nextState.seasonPassEpoch) {
       nextState = _advanceSeason(nextState, config).copyWith(

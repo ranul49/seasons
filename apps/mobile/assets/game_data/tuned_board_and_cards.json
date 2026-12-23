@@ -18,7 +18,7 @@
     "marketSellBonus": 10,
     "emergencySaleMultiplierNumerator": 1,
     "emergencySaleMultiplierDenominator": 2,
-    "seasonAdvanceRule": "firstPlayerStartPasses",
+    "seasonAdvanceRule": "everyRound",
     "seasonsEveryNRounds": 1,
     "startPassesPerSeason": 2,
     "coopWealthTarget": 8400,

@@ -278,7 +278,7 @@ class RuleSettings {
     this.marketSellBonus = 2,
     this.emergencySaleMultiplierNumerator = 1,
     this.emergencySaleMultiplierDenominator = 2,
-    this.seasonAdvanceRule = SeasonAdvanceRule.firstPlayerStartPasses,
+    this.seasonAdvanceRule = SeasonAdvanceRule.everyRound,
     this.seasonsEveryNRounds = 1,
     this.startPassesPerSeason = 2,
     this.coopWealthTarget = 4000,
@@ -320,6 +320,17 @@ class RuleSettings {
       }
     }
 
+    final rawSeasonRule = j['seasonAdvanceRule'];
+    final seasonAdvanceRule = switch (rawSeasonRule) {
+      'firstPlayerStartPasses' => SeasonAdvanceRule.leaderStartPasses,
+      String s => _parseEnum(
+          SeasonAdvanceRule.values,
+          s,
+          'rules.seasonAdvanceRule',
+        ),
+      _ => SeasonAdvanceRule.everyRound,
+    };
+
     return RuleSettings(
       startingMoney: _optInt(j, 'startingMoney') ?? 500,
       startPayout: _optInt(j, 'startPayout') ?? 100,
@@ -335,13 +346,7 @@ class RuleSettings {
           _optInt(j, 'emergencySaleMultiplierNumerator') ?? 1,
       emergencySaleMultiplierDenominator:
           _optInt(j, 'emergencySaleMultiplierDenominator') ?? 2,
-      seasonAdvanceRule: j['seasonAdvanceRule'] is String
-          ? _parseEnum(
-              SeasonAdvanceRule.values,
-              j['seasonAdvanceRule'] as String,
-              'rules.seasonAdvanceRule',
-            )
-          : SeasonAdvanceRule.firstPlayerStartPasses,
+      seasonAdvanceRule: seasonAdvanceRule,
       seasonsEveryNRounds: _optInt(j, 'seasonsEveryNRounds') ?? 1,
       startPassesPerSeason: _optInt(j, 'startPassesPerSeason') ?? 2,
       coopWealthTarget: _optInt(j, 'coopWealthTarget') ?? 4000,
