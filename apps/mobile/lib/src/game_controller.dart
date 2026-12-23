@@ -451,6 +451,11 @@ class GameController extends ChangeNotifier {
       EventEffectKind.addCrop => '+${card.amount ?? 1} ${card.cropId ?? 'Crop'}',
       EventEffectKind.removeCrop =>
         '-${card.amount ?? 1} ${card.cropId ?? 'Crop'}',
+      EventEffectKind.advanceGrowingCrops =>
+        'Crops +${card.amount ?? 1} Season Growth',
+      EventEffectKind.perFarmMoney => (card.amount ?? 0) >= 0
+          ? '+\$${card.amount ?? 0}/Farm'
+          : '-\$${-(card.amount ?? 0)}/Farm',
       EventEffectKind.sendToCustomsHold => 'Sent to Customs Hold',
       EventEffectKind.triggerDisaster => 'Triggers Weather Disaster',
     };

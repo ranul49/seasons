@@ -504,30 +504,12 @@ GameState _drawAndApplyEventCard(
       return nextState.copyWith(phase: TurnPhase.postRoll);
 
     case EventEffectKind.changeMoney:
-      final delta = card.amount ?? 0;
-      if (delta >= 0) {
-        nextState = _replacePlayer(
-          nextState,
-          player.copyWith(money: player.money + delta),
-        );
-        return nextState.copyWith(phase: TurnPhase.postRoll);
-      }
-      final cost = -delta;
-      if (player.money < cost) {
-        return nextState.copyWith(
-          phase: TurnPhase.resolvingDebt,
-          pendingDebt: PendingDebt(
-            debtorId: playerId,
-            amount: cost,
-            reason: 'event:${card.id}',
-          ),
-        );
-      }
-      nextState = _replacePlayer(
+      return _applyCashDeltaOrDebt(
         nextState,
-        player.copyWith(money: player.money - cost),
+        playerId,
+        card.amount ?? 0,
+        reason: 'event:${card.id}',
       );
-      return nextState.copyWith(phase: TurnPhase.postRoll);
 
     case EventEffectKind.moveToTile:
       final target = card.targetTileIndex!;
@@ -605,21 +587,12 @@ GameState _drawAndApplyEventCard(
       if (totalCost <= 0) {
         return nextState.copyWith(phase: TurnPhase.postRoll);
       }
-      if (player.money < totalCost) {
-        return nextState.copyWith(
-          phase: TurnPhase.resolvingDebt,
-          pendingDebt: PendingDebt(
-            debtorId: playerId,
-            amount: totalCost,
-            reason: 'event:${card.id}',
-          ),
-        );
-      }
-      nextState = _replacePlayer(
+      return _applyCashDeltaOrDebt(
         nextState,
-        player.copyWith(money: player.money - totalCost),
+        playerId,
+        -totalCost,
+        reason: 'event:${card.id}',
       );
-      return nextState.copyWith(phase: TurnPhase.postRoll);
 
     case EventEffectKind.collectFromEachPlayer:
       final perPlayer = card.amount ?? 0;
@@ -692,6 +665,40 @@ GameState _drawAndApplyEventCard(
       }
       return nextState.copyWith(phase: TurnPhase.postRoll);
 
+    case EventEffectKind.advanceGrowingCrops:
+      final growth = card.amount ?? 1;
+      if (growth > 0 && player.plantings.isNotEmpty) {
+        final boosted = List<PlantedCrop>.unmodifiable([
+          for (final p in player.plantings)
+            p.copyWith(seasonsGrown: p.seasonsGrown + growth),
+        ]);
+        nextState = _replacePlayer(
+          nextState,
+          player.copyWith(plantings: boosted),
+        );
+      }
+      return nextState.copyWith(phase: TurnPhase.postRoll);
+
+    case EventEffectKind.perFarmMoney:
+      final perFarm = card.amount ?? 0;
+      var ownedFarms = 0;
+      for (var i = 0; i < config.tiles.length; i++) {
+        if (config.tiles[i].type == TileType.farm &&
+            nextState.tiles[i].ownerId == playerId) {
+          ownedFarms++;
+        }
+      }
+      final delta = ownedFarms * perFarm;
+      if (delta == 0) {
+        return nextState.copyWith(phase: TurnPhase.postRoll);
+      }
+      return _applyCashDeltaOrDebt(
+        nextState,
+        playerId,
+        delta,
+        reason: 'event:${card.id}',
+      );
+
     case EventEffectKind.sendToCustomsHold:
       return _sendToCustomsHold(
         nextState,
@@ -705,6 +712,36 @@ GameState _drawAndApplyEventCard(
         phase: TurnPhase.postRoll,
       );
   }
+}
+
+GameState _applyCashDeltaOrDebt(
+  GameState state,
+  String playerId,
+  int delta, {
+  required String reason,
+}) {
+  final player = _findPlayer(state, playerId);
+  if (delta >= 0) {
+    return _replacePlayer(
+      state,
+      player.copyWith(money: player.money + delta),
+    ).copyWith(phase: TurnPhase.postRoll);
+  }
+  final cost = -delta;
+  if (player.money < cost) {
+    return state.copyWith(
+      phase: TurnPhase.resolvingDebt,
+      pendingDebt: PendingDebt(
+        debtorId: playerId,
+        amount: cost,
+        reason: reason,
+      ),
+    );
+  }
+  return _replacePlayer(
+    state,
+    player.copyWith(money: player.money - cost),
+  ).copyWith(phase: TurnPhase.postRoll);
 }
 
 GameState _moveToNextMatchingTileAndLand(
