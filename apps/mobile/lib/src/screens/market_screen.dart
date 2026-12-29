@@ -3,8 +3,8 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import '../widgets/art_assets.dart';
 import '../widgets/cartoon_chrome.dart';
-import '../widgets/game_icons.dart';
 
 class MarketScreen extends StatefulWidget {
   final GameController controller;
@@ -53,7 +53,7 @@ class _MarketScreenState extends State<MarketScreen> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(7),
+                    padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
                       color: AppColors.harvestAmber.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(11),
@@ -61,10 +61,10 @@ class _MarketScreenState extends State<MarketScreen> {
                         color: AppColors.harvestAmber.withValues(alpha: 0.5),
                       ),
                     ),
-                    child: const GameTileIcon(
+                    child: const TileArtIcon(
                       type: TileType.marketStall,
-                      color: AppColors.harvestGold,
-                      size: 20,
+                      fallbackColor: AppColors.harvestGold,
+                      size: 32,
                     ),
                   ),
                   const SizedBox(width: 9),
@@ -105,9 +105,9 @@ class _MarketScreenState extends State<MarketScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        PlayerTokenIcon(
+                        PlayerTokenArt(
                           token: player.token,
-                          size: 13,
+                          size: 16,
                           color: AppColors.soilDark,
                         ),
                         const SizedBox(width: 4),
@@ -126,9 +126,9 @@ class _MarketScreenState extends State<MarketScreen> {
               ),
               const SizedBox(height: 8),
               if (!canSellHere)
-                const Text(
-                  'Land on Grand Market Stall after rolling to sell stored crops (oldest batches sell first; each batch lowers price by its impact).',
-                  style: TextStyle(
+                Text(
+                  'Why can\'t I sell yet? Land on any Market Stall (${config.tiles.where((t) => t.type == TileType.marketStall).map((t) => t.name).join(", ")}) after rolling to sell stored crops (oldest batches sell first).',
+                  style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: AppColors.mutedText,
@@ -311,9 +311,11 @@ class _CropPriceTile extends StatelessWidget {
       borderColor: AppColors.parchmentBorder,
       child: Row(
         children: [
+          CropArtIcon(cropId: crop.id, size: 38),
+          const SizedBox(width: 8),
           Container(
             width: 50,
-            height: 44,
+            height: 42,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: catColor.withValues(alpha: 0.14),
@@ -332,7 +334,7 @@ class _CropPriceTile extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

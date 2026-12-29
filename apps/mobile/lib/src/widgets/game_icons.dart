@@ -509,7 +509,7 @@ class _DiceVectorPainter extends CustomPainter {
       oldDelegate.value != value || oldDelegate.color != color;
 }
 
-/// Custom vector farm-object token representing each player on the board & HUD.
+/// Custom farm-object token representing each player on the board & HUD.
 class PlayerTokenIcon extends StatelessWidget {
   final PlayerToken token;
   final double size;
@@ -524,9 +524,16 @@ class PlayerTokenIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _PlayerTokenPainter(token: token, color: color),
+    return Image.asset(
+      'assets/images/tokens/${token.name}.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, _, _) => CustomPaint(
+        size: Size.square(size),
+        painter: _PlayerTokenPainter(token: token, color: color),
+      ),
     );
   }
 }

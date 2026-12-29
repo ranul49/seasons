@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import 'art_assets.dart';
 import 'game_icons.dart';
 
 /// Mobile-first scrollable track view displaying previous, current, and upcoming
@@ -273,11 +274,13 @@ class _TileTrackCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        GameTileIcon(
+                        TileArtIcon(
                           type: def.type,
                           deckId: def.deckId,
-                          size: 20,
-                          color: accent ?? AppColors.soilDark,
+                          size: 28,
+                          fallbackColor: accent ?? AppColors.soilDark,
+                          hasConservatory: tileState.upgrades
+                              .contains(UpgradeType.conservatory),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -296,16 +299,33 @@ class _TileTrackCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      tileTypeLabel(def.type) +
-                          (def.price != null ? ' • \$${def.price}' : '') +
-                          (def.fee != null ? ' • Fee \$${def.fee}' : ''),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: AppColors.mutedText,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tileTypeLabel(def.type) +
+                                (def.price != null ? ' • \$${def.price}' : '') +
+                                (def.fee != null ? ' • Fee \$${def.fee}' : ''),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.mutedText,
+                            ),
+                          ),
+                        ),
+                        if (owner != null) ...[
+                          for (final planted in owner.plantings)
+                            if (planted.tileIndex == tileIndex)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 4),
+                                child: CropArtIcon(
+                                  cropId: planted.cropId,
+                                  size: 16,
+                                ),
+                              ),
+                        ],
+                      ],
                     ),
                     const Spacer(),
                     if (owner != null)

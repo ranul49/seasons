@@ -29,3 +29,8 @@ flutter:
     - assets/game_data/default_board_and_cards.json
     - assets/game_data/tuned_crops.json
     - assets/game_data/tuned_board_and_cards.json
+    - assets/images/
+    - assets/images/tiles/
+    - assets/images/crops/
+    - assets/images/seasons/
+    - assets/images/tokens/

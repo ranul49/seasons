@@ -6,6 +6,7 @@ import 'package:simulator/simulator.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import '../widgets/art_assets.dart';
 import '../widgets/cartoon_chrome.dart';
 import '../widgets/game_icons.dart';
 import '../widgets/online_and_replay_dialogs.dart';
@@ -290,125 +291,192 @@ class _LobbyScreenState extends State<LobbyScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    // Wooden illustrated Crest Logo
-                    WoodenSignboard(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 22, vertical: 12),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const GameTileIcon(
-                                type: TileType.farm,
-                                color: AppColors.brassGold,
-                                size: 26,
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                'SEASONS',
-                                style: TextStyle(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 2.2,
-                                  color: Colors.white,
-                                  shadows: [
-                                    Shadow(
-                                      color: Colors.black.withValues(alpha: 0.45),
-                                      offset: const Offset(0, 2.5),
-                                      blurRadius: 0,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.woodLip,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: AppColors.brassGold.withValues(alpha: 0.7),
-                              ),
-                            ),
-                            child: const Text(
-                              'FARM TO MARKET',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.8,
-                                color: AppColors.brassGold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Tagline ribbon + tabletop farm token showcase
-                    ParchmentGameCard(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      child: Column(
-                        children: [
-                          const Text(
-                            'Buy farms, grow crops across 4 seasons, and rule the harvest market.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.3,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.soilDark,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              for (final token in PlayerToken.values)
-                                Tooltip(
-                                  message: playerTokenLabel(token),
-                                  child: Container(
-                                    width: 32,
-                                    height: 32,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: AppColors.soilDark,
-                                        width: 1.5,
+                    // Illustrated countryside hero + farm token showcase
+                    Flexible(
+                      fit: FlexFit.loose,
+                      child: SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            // Wooden illustrated Crest Logo
+                            WoodenSignboard(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 22, vertical: 10),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const TileArtIcon(
+                                        type: TileType.farm,
+                                        fallbackColor: AppColors.brassGold,
+                                        size: 32,
                                       ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: AppColors.soilDark
-                                              .withValues(alpha: 0.14),
-                                          offset: const Offset(0, 2),
-                                          blurRadius: 0,
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        'SEASONS',
+                                        style: TextStyle(
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 2.2,
+                                          color: Colors.white,
+                                          shadows: [
+                                            Shadow(
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.45),
+                                              offset: const Offset(0, 2.5),
+                                              blurRadius: 0,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.woodLip,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: AppColors.brassGold
+                                            .withValues(alpha: 0.7),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'FARM TO MARKET',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 1.8,
+                                        color: AppColors.brassGold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+
+                            // Framed countryside illustration banner
+                            Container(
+                              decoration: BoxDecoration(
+                                color: AppColors.parchment,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: AppColors.boardFrame,
+                                  width: 2.2,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.soilDark
+                                        .withValues(alpha: 0.16),
+                                    offset: const Offset(0, 4),
+                                    blurRadius: 0,
+                                  ),
+                                ],
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  SizedBox(
+                                    height: 126,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        Image.asset(
+                                          GameArtPaths.heroFarmstead,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => Container(
+                                            color: AppColors.boardFelt,
+                                          ),
+                                        ),
+                                        Positioned(
+                                          left: 0,
+                                          right: 0,
+                                          bottom: 0,
+                                          child: Container(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                12, 16, 12, 8),
+                                            decoration: BoxDecoration(
+                                              gradient: LinearGradient(
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                                colors: [
+                                                  Colors.transparent,
+                                                  Colors.black
+                                                      .withValues(alpha: 0.62),
+                                                ],
+                                              ),
+                                            ),
+                                            child: const Text(
+                                              'Buy farms, grow crops across 4 seasons, and rule the harvest market.',
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                height: 1.25,
+                                                fontWeight: FontWeight.w800,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
                                         ),
                                       ],
                                     ),
-                                    child: PlayerTokenIcon(
-                                      token: token,
-                                      size: 17,
-                                      color: AppColors.soilDark,
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 8),
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      alignment: WrapAlignment.center,
+                                      children: [
+                                        for (final token in PlayerToken.values)
+                                          Tooltip(
+                                            message: playerTokenLabel(token),
+                                            child: Container(
+                                              width: 34,
+                                              height: 34,
+                                              padding: const EdgeInsets.all(4),
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: Colors.white,
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                  color: AppColors.soilDark,
+                                                  width: 1.5,
+                                                ),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: AppColors.soilDark
+                                                        .withValues(
+                                                            alpha: 0.14),
+                                                    offset: const Offset(0, 2),
+                                                    blurRadius: 0,
+                                                  ),
+                                                ],
+                                              ),
+                                              child: PlayerTokenIcon(
+                                                token: token,
+                                                size: 24,
+                                                color: AppColors.soilDark,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                   ),
-                                ),
-                            ],
-                          ),
-                        ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-
-                    const Spacer(),
+                    const SizedBox(height: 10),
 
                     // Tactile Monopoly-style Play Actions
                     TactileGameButton(

@@ -6,14 +6,17 @@ import 'package:rules_engine/rules_engine.dart';
 import '../game_controller.dart';
 import '../theme.dart';
 import '../widgets/animated_dice.dart';
+import '../widgets/art_assets.dart';
 import '../widgets/board_track_view.dart';
 import '../widgets/card_reveal.dart';
 import '../widgets/cartoon_chrome.dart';
+import '../widgets/game_fx_overlay.dart';
 import '../widgets/game_icons.dart';
 import '../widgets/match_overlays.dart';
 import '../widgets/mini_map.dart';
 import '../widgets/property_card.dart';
 import '../widgets/turn_modals.dart';
+import '../widgets/tutorial_dialog.dart';
 import 'farm_screen.dart';
 import 'market_screen.dart';
 
@@ -35,11 +38,19 @@ class _GameScreenState extends State<GameScreen> {
   int _tabIndex = 0;
   int? _inspectedTile;
   final Map<String, int> _visualPositions = {};
+  final Map<String, int> _prevMoney = {};
+  final Map<String, int> _prevStorageTotals = {};
+  final List<FloatingPopEvent> _floatingPops = [];
   Timer? _hopTimer;
   Timer? _cardRevealTimer;
   Timer? _seasonBannerTimer;
   int _seenCardDrawSeq = 0;
   int _lastDiceTick = 0;
+  int _seenDisasterCount = 0;
+  int _disasterFxTick = 0;
+  int _seasonFxTick = 0;
+  int _popSeq = 0;
+  bool _showQuickTip = true;
   Season? _seenSeason;
   int? _seenYear;
   String? _seasonBannerText;
@@ -70,6 +81,22 @@ class _GameScreenState extends State<GameScreen> {
     _syncFromController(initial: false);
   }
 
+  void _enqueuePop(String text, Color color, IconData icon) {
+    final id = ++_popSeq;
+    _floatingPops.add(
+      FloatingPopEvent(id: id, text: text, color: color, icon: icon),
+    );
+    if (_floatingPops.length > 3) {
+      _floatingPops.removeAt(0);
+    }
+    Timer(const Duration(milliseconds: 1250), () {
+      if (!mounted) return;
+      setState(() {
+        _floatingPops.removeWhere((e) => e.id == id);
+      });
+    });
+  }
+
   void _syncFromController({required bool initial}) {
     final ctrl = widget.controller;
     final state = ctrl.state;
@@ -78,18 +105,56 @@ class _GameScreenState extends State<GameScreen> {
     if (initial) {
       for (final p in state.players) {
         _visualPositions[p.id] = p.position;
+        _prevMoney[p.id] = p.money;
+        _prevStorageTotals[p.id] =
+            p.storage.fold<int>(0, (s, l) => s + l.batches);
       }
       _seenCardDrawSeq = ctrl.cardDrawSeq;
       _lastDiceTick = ctrl.rollAnimationTick;
+      _seenDisasterCount = state.disasterDiscard.length;
       _seenSeason = state.season;
       _seenYear = state.year;
       return;
     }
 
-    // Track season transitions for a celebratory HUD pill.
+    // Floating +/- cash and storage harvest popups for human/active deltas.
+    for (final p in state.players) {
+      final prevM = _prevMoney[p.id];
+      if (prevM != null && p.money != prevM) {
+        final d = p.money - prevM;
+        if (d.abs() >= 5) {
+          _enqueuePop(
+            d > 0 ? '+\$$d' : '-\$${-d}',
+            d > 0 ? AppColors.leafGreen : AppColors.terracotta,
+            d > 0 ? Icons.attach_money_rounded : Icons.money_off_rounded,
+          );
+        }
+      }
+      _prevMoney[p.id] = p.money;
+
+      final stored = p.storage.fold<int>(0, (s, l) => s + l.batches);
+      final prevS = _prevStorageTotals[p.id];
+      if (prevS != null && stored > prevS) {
+        _enqueuePop(
+          '+${stored - prevS} Harvest',
+          AppColors.harvestGold,
+          Icons.eco_rounded,
+        );
+      }
+      _prevStorageTotals[p.id] = stored;
+    }
+
+    // Trigger screen shake and storm overlay whenever a disaster strikes.
+    if (state.disasterDiscard.length > _seenDisasterCount) {
+      _seenDisasterCount = state.disasterDiscard.length;
+      _disasterFxTick++;
+    }
+
+    // Track season transitions for both full-banner & particle celebration.
     if (_seenSeason != state.season || _seenYear != state.year) {
       _seenSeason = state.season;
       _seenYear = state.year;
+      _seasonFxTick++;
       _seasonBannerTimer?.cancel();
       _seasonBannerText =
           'New Season: ${seasonLabel(state.season)} (Yr ${state.year}) • Tap for Recap';
@@ -265,6 +330,12 @@ class _GameScreenState extends State<GameScreen> {
             ),
             actions: [
               IconButton(
+                tooltip: 'Farmer Guide',
+                icon: const Icon(Icons.help_outline_rounded),
+                onPressed: () =>
+                    showInteractiveTutorialDialog(context, config: config),
+              ),
+              IconButton(
                 tooltip: 'Save & Replay',
                 icon: const Icon(Icons.save_rounded),
                 onPressed: () => showSaveReplayDialog(context, ctrl),
@@ -302,12 +373,46 @@ class _GameScreenState extends State<GameScreen> {
                   ],
                 ),
               Expanded(
-                child: IndexedStack(
-                  index: _tabIndex,
+                child: Stack(
                   children: [
-                    _buildBoardTab(context, ctrl, state, config),
-                    FarmScreen(controller: ctrl),
-                    MarketScreen(controller: ctrl),
+                    IndexedStack(
+                      index: _tabIndex,
+                      children: [
+                        _buildBoardTab(context, ctrl, state, config),
+                        FarmScreen(controller: ctrl),
+                        MarketScreen(controller: ctrl),
+                      ],
+                    ),
+                    WeatherDisasterOverlay(triggerTick: _disasterFxTick),
+                    SeasonTransitionOverlay(
+                      season: state.season,
+                      year: state.year,
+                      triggerTick: _seasonFxTick,
+                    ),
+                    if (_floatingPops.isNotEmpty)
+                      Positioned(
+                        top: 90,
+                        left: 0,
+                        right: 0,
+                        child: IgnorePointer(
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (var i = 0; i < _floatingPops.length; i++)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: FloatingPopBadge(
+                                      key: ValueKey(_floatingPops[i].id),
+                                      event: _floatingPops[i],
+                                      laneIndex: i,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -326,10 +431,10 @@ class _GameScreenState extends State<GameScreen> {
               onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
               destinations: [
                 NavigationDestination(
-                  icon: GameTileIcon(
+                  icon: TileArtIcon(
                     type: TileType.start,
-                    size: 22,
-                    color: _tabIndex == 0
+                    size: 24,
+                    fallbackColor: _tabIndex == 0
                         ? AppColors.leafGreen
                         : AppColors.soilDark,
                   ),
@@ -340,10 +445,10 @@ class _GameScreenState extends State<GameScreen> {
                     count: farmBadge,
                     isLabelVisible: farmBadge > 0,
                     backgroundColor: AppColors.terracotta,
-                    child: GameTileIcon(
+                    child: TileArtIcon(
                       type: TileType.farm,
-                      size: 22,
-                      color: _tabIndex == 1
+                      size: 24,
+                      fallbackColor: _tabIndex == 1
                           ? AppColors.leafGreen
                           : AppColors.soilDark,
                     ),
@@ -351,10 +456,10 @@ class _GameScreenState extends State<GameScreen> {
                   label: 'My Farm',
                 ),
                 NavigationDestination(
-                  icon: GameTileIcon(
+                  icon: TileArtIcon(
                     type: TileType.marketStall,
-                    size: 22,
-                    color: _tabIndex == 2
+                    size: 24,
+                    fallbackColor: _tabIndex == 2
                         ? AppColors.leafGreen
                         : AppColors.soilDark,
                   ),
@@ -395,13 +500,16 @@ class _GameScreenState extends State<GameScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
-                child: BoardMiniMap(
-                  controller: ctrl,
-                  selectedTileIndex: inspectedIdx,
-                  displayPositions: _visualPositions,
-                  onTileTap: (idx) => _handleTileTap(context, ctrl, idx),
-                  onDeckTap: (deckId) =>
-                      showDeckInspectorDialog(context, ctrl, deckId),
+                child: DisasterShakeWrapper(
+                  shakeTick: _disasterFxTick,
+                  child: BoardMiniMap(
+                    controller: ctrl,
+                    selectedTileIndex: inspectedIdx,
+                    displayPositions: _visualPositions,
+                    onTileTap: (idx) => _handleTileTap(context, ctrl, idx),
+                    onDeckTap: (deckId) =>
+                        showDeckInspectorDialog(context, ctrl, deckId),
+                  ),
                 ),
               ),
             ),
@@ -415,6 +523,45 @@ class _GameScreenState extends State<GameScreen> {
               ),
             ),
           const SizedBox(height: 8),
+          if (_showQuickTip && state.roundNumber <= 2)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: ParchmentGameCard(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                fillColor: const Color(0xFFF3F8EE),
+                borderColor: AppColors.leafGreen.withValues(alpha: 0.5),
+                child: Row(
+                  children: [
+                    const Icon(Icons.lightbulb_outline_rounded,
+                        size: 18, color: AppColors.leafGreen),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Opening laps (${ctrl.currentPlayer.startPassCount}/${config.rules.lapsBeforeBuy} passes): cross Harvest Gate twice to unlock direct buying, or bid in Auctions!',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.soilDark,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          showInteractiveTutorialDialog(context, config: config),
+                      child: const Text('Guide'),
+                    ),
+                    IconButton(
+                      tooltip: 'Dismiss',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close_rounded, size: 16),
+                      onPressed: () => setState(() => _showQuickTip = false),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: _ActionDock(
@@ -558,13 +705,6 @@ class _SeasonBanner extends StatelessWidget {
     this.seasonAlert,
   });
 
-  IconData _seasonIcon(Season s) => switch (s) {
-    Season.planting => Icons.eco_rounded,
-    Season.growing => Icons.wb_sunny_rounded,
-    Season.harvest => Icons.agriculture_rounded,
-    Season.offSeason => Icons.ac_unit_rounded,
-  };
-
   @override
   Widget build(BuildContext context) {
     final state = controller.state;
@@ -596,9 +736,8 @@ class _SeasonBanner extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(_seasonIcon(state.season),
-                        size: 14, color: Colors.white),
-                    const SizedBox(width: 5),
+                    SeasonArtEmblem(season: state.season, size: 22),
+                    const SizedBox(width: 6),
                     Text(
                       '${seasonLabel(state.season)} • Year ${state.year}',
                       style: const TextStyle(
@@ -1171,6 +1310,45 @@ class _ActionDock extends StatelessWidget {
               ],
             ),
           ],
+          if (state.phase == TurnPhase.postRoll &&
+              landedDef.isOwnable &&
+              state.tiles[player.position].ownerId == null &&
+              player.startPassCount < config.rules.lapsBeforeBuy)
+            ClarityHintBanner(
+              icon: Icons.lock_clock_rounded,
+              color: AppColors.harvestGold,
+              text:
+                  'Buy locked (${player.startPassCount}/${config.rules.lapsBeforeBuy} Start passes) — cross Harvest Gate ${config.rules.lapsBeforeBuy - player.startPassCount} more time(s) to buy directly.',
+            ),
+          if (state.phase == TurnPhase.awaitingBuyDecision &&
+              player.money < (landedDef.price ?? 0))
+            ClarityHintBanner(
+              icon: Icons.account_balance_wallet_outlined,
+              color: AppColors.terracotta,
+              text:
+                  'Need \$${(landedDef.price ?? 0) - player.money} more to buy directly — tap Decline → Auction!',
+            ),
+          if ((state.phase == TurnPhase.awaitingRoll ||
+                  state.phase == TurnPhase.postRoll) &&
+              harvestCount == 0 &&
+              player.plantings.any((p) =>
+                  p.seasonsGrown >=
+                  (config.cropsById[p.cropId]?.growSeasons ?? 99)))
+            ClarityHintBanner(
+              icon: Icons.inventory_2_outlined,
+              color: AppColors.terracotta,
+              text:
+                  'Harvest blocked: Depot space (${controller.usedStorage(player)}/${controller.totalCapacity(player)}) cannot fit ripe crops — buy or land on a Depot!',
+            ),
+          if (state.phase == TurnPhase.postRoll &&
+              player.storage.isNotEmpty &&
+              landedDef.type != TileType.marketStall)
+            ClarityHintBanner(
+              icon: Icons.storefront_rounded,
+              color: AppColors.skyBlue,
+              text:
+                  'Holding ${controller.usedStorage(player)} crop batch(es) — land on any Market Stall to sell.',
+            ),
         ],
       ),
     );

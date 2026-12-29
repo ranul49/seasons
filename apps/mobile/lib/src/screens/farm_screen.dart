@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import '../widgets/art_assets.dart';
 import '../widgets/cartoon_chrome.dart';
 import '../widgets/game_icons.dart';
 import '../widgets/property_card.dart';
@@ -40,18 +41,18 @@ class FarmScreen extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
                       color: AppColors.skyBlue.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: AppColors.skyBlue.withValues(alpha: 0.4),
                       ),
                     ),
-                    child: const GameTileIcon(
+                    child: const TileArtIcon(
                       type: TileType.depot,
-                      color: AppColors.skyBlue,
-                      size: 20,
+                      fallbackColor: AppColors.skyBlue,
+                      size: 32,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -60,7 +61,7 @@ class FarmScreen extends StatelessWidget {
                       children: [
                         PlayerTokenIcon(
                           token: player.token,
-                          size: 16,
+                          size: 20,
                           color: AppColors.soilDark,
                         ),
                         const SizedBox(width: 6),
@@ -126,6 +127,7 @@ class FarmScreen extends StatelessWidget {
                   children: [
                     for (final lot in player.storage)
                       Chip(
+                        avatar: CropArtIcon(cropId: lot.cropId, size: 22),
                         backgroundColor: Colors.white,
                         side: const BorderSide(color: AppColors.parchmentBorder),
                         label: Text(
@@ -410,17 +412,19 @@ class _OwnedTileCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: accent.withValues(alpha: 0.4)),
                 ),
-                child: GameTileIcon(
+                child: TileArtIcon(
                   type: def.type,
                   deckId: def.deckId,
-                  color: accent,
-                  size: 18,
+                  fallbackColor: accent,
+                  hasConservatory:
+                      tileState.upgrades.contains(UpgradeType.conservatory),
+                  size: 28,
                 ),
               ),
               const SizedBox(width: 8),
@@ -477,9 +481,11 @@ class _OwnedTileCard extends StatelessWidget {
             ),
             if (def.type == TileType.farm) ...[
               const SizedBox(height: 8),
-              if (planted != null && plantedCrop != null)
+              if (planted != null && plantedCrop != null) ...[
                 Row(
                   children: [
+                    CropArtIcon(cropId: planted.cropId, size: 28),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Growing: ${plantedCrop.name} (${planted.seasonsGrown}/${plantedCrop.growSeasons} seasons)${isRipe ? ' — RIPE!' : ''}',
@@ -492,17 +498,44 @@ class _OwnedTileCard extends StatelessWidget {
                       ),
                     ),
                     if (isRipe && canAct && !tileState.isMortgaged)
-                      FilledButton.icon(
-                        onPressed: () =>
-                            controller.dispatch(HarvestCrop(def.index)),
-                        icon: const Icon(Icons.agriculture, size: 16),
-                        label: Text(
-                          'Harvest (+${controller.expectedHarvestBatches(def.index, player.id)})',
-                        ),
+                      Builder(
+                        builder: (context) {
+                          final yieldBatches = controller.expectedHarvestBatches(
+                            def.index,
+                            player.id,
+                          );
+                          final freeSpace = controller.totalCapacity(player) -
+                              controller.usedStorage(player);
+                          final hasSpace = freeSpace >= yieldBatches;
+                          return FilledButton.icon(
+                            onPressed: hasSpace
+                                ? () => controller
+                                    .dispatch(HarvestCrop(def.index))
+                                : null,
+                            icon: const Icon(Icons.agriculture, size: 16),
+                            label: Text('Harvest (+$yieldBatches)'),
+                          );
+                        },
                       ),
                   ],
-                )
-              else if (!tileState.isMortgaged &&
+                ),
+                if (isRipe &&
+                    !tileState.isMortgaged &&
+                    (controller.totalCapacity(player) -
+                            controller.usedStorage(player)) <
+                        controller.expectedHarvestBatches(def.index, player.id))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Why can\'t I harvest? Need ${controller.expectedHarvestBatches(def.index, player.id)} free Depot space (currently ${(controller.totalCapacity(player) - controller.usedStorage(player)).clamp(0, 999)} free). Buy or land on a Depot, or sell stored crops.',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.terracotta,
+                      ),
+                    ),
+                  ),
+              ] else if (!tileState.isMortgaged &&
                   state.season == Season.planting &&
                   canAct)
                 _PlantCropPicker(
@@ -515,13 +548,25 @@ class _OwnedTileCard extends StatelessWidget {
                 Text(
                   tileState.isMortgaged
                       ? 'Mortgaged farms cannot plant or harvest.'
-                      : 'Empty plot (${state.season == Season.planting ? 'ready to plant' : 'plant during Planting season'}).',
+                      : 'Empty plot (${state.season == Season.planting ? 'ready to plant' : 'why locked: planting is only allowed during Planting season'}).',
                   style: const TextStyle(
                     fontSize: 12.5,
                     color: AppColors.mutedText,
                   ),
                 ),
               const SizedBox(height: 8),
+              if (!fullGroup)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    'Own all farms in $groupLabel to unlock Soil, Irrigation, and Greenhouses (must be built evenly).',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.mutedText,
+                    ),
+                  ),
+                ),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
@@ -735,6 +780,7 @@ class _PlantCropPicker extends StatelessWidget {
             builder: (context) {
               final cost = effectivePlantCost(crop, player);
               return ActionChip(
+                avatar: CropArtIcon(cropId: crop.id, size: 22),
                 label: Text('${crop.name} (\$$cost)'),
                 onPressed:
                     player.money >= cost ? () => onSelect(crop.id) : null,

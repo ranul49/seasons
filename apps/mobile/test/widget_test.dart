@@ -455,4 +455,82 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
+
+  testWidgets('Interactive Farmer Guide and clarity hints render cleanly',
+      (tester) async {
+    final cropsJson = jsonDecode(
+      File('assets/game_data/tuned_crops.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final boardJson = jsonDecode(
+      File('assets/game_data/tuned_board_and_cards.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final config = GameConfig.fromJson(
+      cropsJson: cropsJson,
+      boardAndCardsJson: boardJson,
+    );
+
+    final baseState = createInitialState(
+      config: config,
+      players: const [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+      seed: 202,
+      mode: GameMode.competitive,
+    );
+    final customState = baseState.copyWith(
+      phase: TurnPhase.postRoll,
+      players: [
+        baseState.players[0].copyWith(
+          position: 1,
+          startPassCount: 0,
+          plantings: const [
+            PlantedCrop(tileIndex: 3, cropId: 'corn', seasonsGrown: 1),
+          ],
+        ),
+        baseState.players[1],
+      ],
+    );
+
+    final controller = GameController(
+      config: config,
+      seats: const [
+        SeatSetup(id: 'p1', name: 'Ada', isBot: false, token: PlayerToken.tractor),
+        SeatSetup(id: 'p2', name: 'Tunde', isBot: false, token: PlayerToken.sickle),
+      ],
+      seed: 202,
+      mode: GameMode.competitive,
+      initialState: customState,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(controller: controller, ownsController: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Buy locked (0/2 Start passes)'), findsOneWidget);
+    expect(find.textContaining('Harvest blocked: Depot space'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.help_outline_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('1. Quiet Laps & Auctions'), findsOneWidget);
+
+    await tester.tap(find.text('Next Tip'));
+    await tester.pumpAndSettle();
+    expect(find.text('2. Plant & Depot Storage'), findsOneWidget);
+
+    await tester.tap(find.text('Next Tip'));
+    await tester.pumpAndSettle();
+    expect(find.text('3. Market Stall Selling'), findsOneWidget);
+
+    await tester.tap(find.text('Next Tip'));
+    await tester.pumpAndSettle();
+    expect(find.text('4. Sets, Upgrades & Storms'), findsOneWidget);
+
+    await tester.tap(find.text('Start Farming!'));
+    await tester.pumpAndSettle();
+    expect(find.text('4. Sets, Upgrades & Storms'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
 }

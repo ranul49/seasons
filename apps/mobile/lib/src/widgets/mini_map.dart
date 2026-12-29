@@ -6,6 +6,7 @@ import 'package:rules_engine/rules_engine.dart';
 import '../game_controller.dart';
 import '../theme.dart';
 import 'animated_dice.dart';
+import 'art_assets.dart';
 import 'game_icons.dart';
 
 /// Full tabletop Farm-to-Market board displaying true Monopoly-proportioned
@@ -297,16 +298,35 @@ class BoardMiniMap extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            if (!isFarm || isCorner)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 1.5),
-                                child: GameTileIcon(
-                                  type: def.type,
-                                  deckId: def.deckId,
-                                  size: isCorner ? 22 : 14,
-                                  color: AppColors.soilDark,
-                                ),
-                              ),
+                            Builder(
+                              builder: (_) {
+                                final planted = owner?.plantings
+                                    .where((p) => p.tileIndex == index)
+                                    .firstOrNull;
+                                if (planted != null) {
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 1.5),
+                                    child: CropArtIcon(
+                                      cropId: planted.cropId,
+                                      size: 16,
+                                    ),
+                                  );
+                                }
+                                if (!isFarm || isCorner || owner != null) {
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 1.5),
+                                    child: TileArtIcon(
+                                      type: def.type,
+                                      deckId: def.deckId,
+                                      size: isCorner ? 26 : 16,
+                                      fallbackColor: AppColors.soilDark,
+                                      hasConservatory: hasConservatory,
+                                    ),
+                                  );
+                                }
+                                return const SizedBox.shrink();
+                              },
+                            ),
                             Text(
                               def.name,
                               textAlign: TextAlign.center,
@@ -385,8 +405,9 @@ class BoardMiniMap extends StatelessWidget {
                       children: [
                         for (final p in playersHere)
                           Container(
-                            width: isCorner ? 17 : 15,
-                            height: isCorner ? 17 : 15,
+                            width: isCorner ? 19 : 17,
+                            height: isCorner ? 19 : 17,
+                            padding: const EdgeInsets.all(1.5),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: p.id == state.currentPlayerId
@@ -397,9 +418,16 @@ class BoardMiniMap extends StatelessWidget {
                                 color: p.id == state.currentPlayerId
                                     ? AppColors.leafGreen
                                     : AppColors.soilDark,
-                                width: p.id == state.currentPlayerId ? 1.8 : 1.1,
+                                width: p.id == state.currentPlayerId ? 2.0 : 1.1,
                               ),
                               boxShadow: [
+                                if (p.id == state.currentPlayerId)
+                                  BoxShadow(
+                                    color: AppColors.harvestGold
+                                        .withValues(alpha: 0.65),
+                                    blurRadius: 4,
+                                    spreadRadius: 1,
+                                  ),
                                 BoxShadow(
                                   color:
                                       AppColors.soilDark.withValues(alpha: 0.2),
@@ -410,7 +438,7 @@ class BoardMiniMap extends StatelessWidget {
                             ),
                             child: PlayerTokenIcon(
                               token: p.token,
-                              size: isCorner ? 11.5 : 10,
+                              size: isCorner ? 14 : 12,
                               color: AppColors.soilDark,
                             ),
                           ),
@@ -576,8 +604,28 @@ class _BoardCenterField extends StatelessWidget {
       child: Stack(
         children: [
           Positioned.fill(
-            child: CustomPaint(
-              painter: _BoardTerrainPainter(season: state.season),
+            child: Image.asset(
+              GameArtPaths.boardMeadow,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => CustomPaint(
+                painter: _BoardTerrainPainter(season: state.season),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: switch (state.season) {
+                  Season.planting =>
+                    const Color(0xFFD6ECCB).withValues(alpha: 0.22),
+                  Season.growing =>
+                    const Color(0xFFBFE6B0).withValues(alpha: 0.20),
+                  Season.harvest =>
+                    const Color(0xFFF6D99C).withValues(alpha: 0.28),
+                  Season.offSeason =>
+                    const Color(0xFFCDE1EF).withValues(alpha: 0.28),
+                },
+              ),
             ),
           ),
 
@@ -1055,52 +1103,80 @@ class _CardStackWidget extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: SizedBox(
-                  width: 168,
-                  child: Column(
+                  width: 172,
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        width: 52,
+                        height: 70,
                         decoration: BoxDecoration(
-                          color: tint.withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: tint, width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.14),
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
-                        child: CardStackIcon(
-                          deckId: deckId,
-                          size: 26,
-                          color: tint,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.soilDark,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppColors.uncoloredBg,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '$remainingCount cards left',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.mutedText,
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.asset(
+                          isLeftStack
+                              ? GameArtPaths.cardCourierPost
+                              : GameArtPaths.cardFarmersGuild,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            color: tint.withValues(alpha: 0.12),
+                            alignment: Alignment.center,
+                            child: CardStackIcon(
+                              deckId: deckId,
+                              size: 26,
+                              color: tint,
+                            ),
                           ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                height: 1.15,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.soilDark,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppColors.uncoloredBg,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: AppColors.parchmentBorder,
+                                ),
+                              ),
+                              child: Text(
+                                '$remainingCount left',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.mutedText,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
