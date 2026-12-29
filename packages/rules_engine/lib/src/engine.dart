@@ -469,11 +469,23 @@ GameState _drawAndApplyEventCard(
   }
 
   final cardId = deck.first;
-  final remainingDeck = List<String>.unmodifiable(deck.sublist(1));
+  final tail = deck.sublist(1);
   final card = config.eventCardsById[cardId]!;
-  final nextDiscard = card.keepable
-      ? List<String>.unmodifiable(discard)
-      : List<String>.unmodifiable([...discard, cardId]);
+  late final List<String> remainingDeck;
+  if (card.keepable) {
+    remainingDeck = List<String>.unmodifiable(tail);
+  } else if (tail.isEmpty) {
+    remainingDeck = List<String>.unmodifiable([cardId]);
+  } else {
+    final minIndex = (tail.length ~/ 2) + 1;
+    final span = tail.length - minIndex + 1;
+    final (offset, nextCounter) =
+        SeededRng.nextInt(state.seed, counter, span);
+    counter = nextCounter;
+    final mutable = List<String>.of(tail)..insert(minIndex + offset, cardId);
+    remainingDeck = List<String>.unmodifiable(mutable);
+  }
+  final nextDiscard = List<String>.unmodifiable(discard);
 
   final nextDecks = Map<String, List<String>>.unmodifiable({
     ...state.eventDecks,
@@ -491,6 +503,7 @@ GameState _drawAndApplyEventCard(
     eventDecks: nextDecks,
     eventDiscards: nextDiscards,
     lastEventCardId: cardId,
+    eventDrawSeq: state.eventDrawSeq + 1,
   );
 
   final player = _findPlayer(nextState, playerId);
@@ -1076,19 +1089,40 @@ GameState _handleUseGetOutCard(GameState state, GameConfig config) {
     cardToReturn ??= card;
   }
 
-  var nextDiscard = state.eventDiscard;
-  var nextDiscards = state.eventDiscards;
+  var counter = state.rngCounter;
+  var nextDefaultDeck = state.eventDeck;
+  var nextDecks = state.eventDecks;
   if (cardToReturn != null) {
     final deckId = cardToReturn.deck;
-    if (deckId == 'default') {
-      nextDiscard =
-          List<String>.unmodifiable([...nextDiscard, cardToReturn.id]);
+    final useLegacyDefault = deckId == 'default' &&
+        (!state.eventDecks.containsKey('default') ||
+            !_stringListEquals(
+                state.eventDeck, state.eventDecks['default']!));
+    final existingDeck = useLegacyDefault
+        ? state.eventDeck
+        : (state.eventDecks[deckId] ?? const <String>[]);
+
+    late final List<String> updatedDeck;
+    if (existingDeck.isEmpty) {
+      updatedDeck = List<String>.unmodifiable([cardToReturn.id]);
+    } else {
+      final minIndex = (existingDeck.length ~/ 2) + 1;
+      final span = existingDeck.length - minIndex + 1;
+      final (offset, nextCounter) =
+          SeededRng.nextInt(state.seed, counter, span);
+      counter = nextCounter;
+      final mutable = List<String>.of(existingDeck)
+        ..insert(minIndex + offset, cardToReturn.id);
+      updatedDeck = List<String>.unmodifiable(mutable);
     }
-    if (nextDiscards.containsKey(deckId) || deckId != 'default') {
-      final existing = nextDiscards[deckId] ?? const [];
-      nextDiscards = Map<String, List<String>>.unmodifiable({
-        ...nextDiscards,
-        deckId: List<String>.unmodifiable([...existing, cardToReturn.id]),
+
+    if (deckId == 'default') {
+      nextDefaultDeck = updatedDeck;
+    }
+    if (nextDecks.containsKey(deckId) || deckId != 'default') {
+      nextDecks = Map<String, List<String>>.unmodifiable({
+        ...nextDecks,
+        deckId: updatedDeck,
       });
     }
   }
@@ -1099,8 +1133,9 @@ GameState _handleUseGetOutCard(GameState state, GameConfig config) {
     customsHoldTries: 0,
   );
   return _replacePlayer(state, released).copyWith(
-    eventDiscard: nextDiscard,
-    eventDiscards: nextDiscards,
+    rngCounter: counter,
+    eventDeck: nextDefaultDeck,
+    eventDecks: nextDecks,
   );
 }
 

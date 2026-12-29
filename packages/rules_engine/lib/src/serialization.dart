@@ -256,6 +256,7 @@ Map<String, dynamic> stateToJson(GameState state) {
           },
     'lastDisasterCardId': state.lastDisasterCardId,
     'lastEventCardId': state.lastEventCardId,
+    'eventDrawSeq': state.eventDrawSeq,
     'tradeAttemptedThisTurn': state.tradeAttemptedThisTurn,
     'outcome': state.outcome == null
         ? null
@@ -400,6 +401,7 @@ GameState stateFromJson(Map<String, dynamic> json) {
           ),
     lastDisasterCardId: json['lastDisasterCardId'] as String?,
     lastEventCardId: json['lastEventCardId'] as String?,
+    eventDrawSeq: (json['eventDrawSeq'] as int?) ?? 0,
     tradeAttemptedThisTurn: json['tradeAttemptedThisTurn'] as bool,
     outcome: outcomeRaw == null
         ? null

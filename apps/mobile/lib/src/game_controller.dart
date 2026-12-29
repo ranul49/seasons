@@ -636,7 +636,8 @@ class GameController extends ChangeNotifier {
         _state.eventDiscards.values.fold<int>(0, (s, l) => s + l.length);
 
     if (_state.lastEventCardId != null &&
-        (_state.lastEventCardId != prevEvent ||
+        (_state.eventDrawSeq != prevState.eventDrawSeq ||
+            _state.lastEventCardId != prevEvent ||
             nextEventDiscardLen != prevEventDiscardLen ||
             nextDeckCount != prevDeckCount) &&
         action is! UseGetOutCard) {

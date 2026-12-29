@@ -313,13 +313,14 @@ void main() {
       state = applyAction(state, const RollDice(), chainConfig);
 
       // Chained 2 -> 8 -> 18 without cap and received Get Out card!
+      // Non-keepable hop_1 & hop_2 shuffled back under the active deck.
       expect(state.players[0].position, 18);
       expect(state.players[0].getOutCards, 1);
-      expect(state.eventDeck, isEmpty);
-      expect(state.eventDiscard, equals(['hop_1', 'hop_2']));
+      expect(state.eventDeck, unorderedEquals(['hop_1', 'hop_2']));
+      expect(state.eventDiscard, isEmpty);
       expect(state.lastEventCardId, 'pass_card');
 
-      // Put p1 in Customs Hold and use the pass: it returns pass_card to eventDiscard!
+      // Put p1 in Customs Hold and use the pass: it shuffles pass_card right back into eventDeck!
       state = state.copyWith(
         phase: TurnPhase.awaitingRoll,
         canRollAgain: false,
@@ -331,7 +332,9 @@ void main() {
       state = applyAction(state, const UseGetOutCard(), chainConfig);
       expect(state.players[0].inCustomsHold, isFalse);
       expect(state.players[0].getOutCards, 0);
-      expect(state.eventDiscard, contains('pass_card'));
+      expect(state.eventDeck, contains('pass_card'));
+      expect(state.eventDeck.length, equals(3));
+      expect(state.eventDiscard, isEmpty);
     });
   });
 

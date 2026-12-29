@@ -90,7 +90,9 @@ Future<void> showDeckInspectorDialog(
                             ),
                           ),
                           Text(
-                            '$remaining remaining • $discardCount discarded',
+                            discardCount > 0
+                                ? '$remaining in stack • $discardCount discarded'
+                                : '$remaining cards in stack • Shuffles back under',
                             style: const TextStyle(
                               color: Colors.white70,
                               fontSize: 11.5,

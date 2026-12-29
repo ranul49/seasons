@@ -147,19 +147,16 @@ void main() {
       expect(state.lastEventCardId, equals('fg_coffee_shortage'));
       expect(
         state.eventDecks['farmersGuild'],
-        equals(['fg_soil_inoculant']),
+        equals(['fg_soil_inoculant', 'fg_coffee_shortage']),
       );
-      expect(
-        state.eventDiscards['farmersGuild'],
-        equals(['fg_coffee_shortage']),
-      );
+      expect(state.eventDiscards['farmersGuild'], isEmpty);
       expect(state.eventDecks['courierPost'], equals(initialCp));
       expect(state.eventDiscards['courierPost'], isEmpty);
 
       // Move p1 onto tile 8 (Courier Post) by rolling 2+4=6 from tile 2.
       state = state.copyWith(
         eventDecks: {
-          'courierPost': ['cp_bank_grant'],
+          'courierPost': ['cp_bank_grant', 'cp_export_dividend'],
           'farmersGuild': state.eventDecks['farmersGuild']!,
         },
       );
@@ -171,12 +168,45 @@ void main() {
       );
 
       expect(state.lastEventCardId, equals('cp_bank_grant'));
-      expect(state.eventDecks['courierPost'], isEmpty);
-      expect(state.eventDiscards['courierPost'], equals(['cp_bank_grant']));
+      expect(
+        state.eventDecks['courierPost'],
+        equals(['cp_export_dividend', 'cp_bank_grant']),
+      );
+      expect(state.eventDiscards['courierPost'], isEmpty);
       expect(
         state.eventDecks['farmersGuild'],
-        equals(['fg_soil_inoculant']),
+        equals(['fg_soil_inoculant', 'fg_coffee_shortage']),
       );
+
+      // Repeated Farmer's Guild draws keep count constant at 16 and shuffle picked card under.
+      var fresh = createInitialState(
+        config: tunedConfig,
+        players: const [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+        seed: 42,
+      );
+      final startFg = List<String>.from(fresh.eventDecks['farmersGuild']!);
+      for (var d = 0; d < 10; d++) {
+        final topCard = fresh.eventDecks['farmersGuild']!.first;
+        final c = _findCounterForRoll(fresh.seed, fresh.rngCounter, 1, 1);
+        fresh = fresh.copyWith(
+          rngCounter: c,
+          phase: TurnPhase.awaitingRoll,
+          canRollAgain: false,
+          players: [
+            fresh.players[0].copyWith(
+              position: 0,
+              doublesStreak: 0,
+              inCustomsHold: false,
+            ),
+            fresh.players[1],
+          ],
+        );
+        fresh = applyAction(fresh, const RollDice(), tunedConfig);
+        expect(fresh.eventDrawSeq, equals(d + 1));
+        expect(fresh.eventDecks['farmersGuild']!.length, equals(startFg.length));
+        expect(fresh.eventDecks['farmersGuild']!.first, isNot(equals(topCard)));
+        expect(fresh.eventDiscards['farmersGuild'], isEmpty);
+      }
     });
 
     test('farm upgrade and harvest bonus follow 8 color groups rather than 4 geographic regions',
@@ -217,7 +247,7 @@ void main() {
       );
     });
 
-    test('using a kept Get Out card returns it to its originating deck discard', () {
+    test('using a kept Get Out card shuffles it back under its originating deck', () {
       var state = createInitialState(
         config: tunedConfig,
         players: const [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
@@ -246,7 +276,9 @@ void main() {
 
       state = applyAction(state, const UseGetOutCard(), tunedConfig);
       expect(state.players[0].inCustomsHold, isFalse);
-      expect(state.eventDiscards['courierPost'], contains('cp_customs_pass'));
+      expect(state.eventDecks['courierPost'], contains('cp_customs_pass'));
+      expect(state.eventDecks['courierPost']!.length, equals(cpWithoutPass.length + 1));
+      expect(state.eventDiscards['courierPost'], isEmpty);
       expect(state.eventDiscards['farmersGuild'], isEmpty);
     });
 
