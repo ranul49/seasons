@@ -5,7 +5,6 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
-import '../widgets/animated_dice.dart';
 import '../widgets/art_assets.dart';
 import '../widgets/board_track_view.dart';
 import '../widgets/card_reveal.dart';
@@ -49,7 +48,11 @@ class _GameScreenState extends State<GameScreen> {
   int _seenDisasterCount = 0;
   int _disasterFxTick = 0;
   int _seasonFxTick = 0;
+  int _celebrationTick = 0;
+  Color _celebrationColor = AppColors.brassGold;
+  String? _celebrationLabel;
   int _popSeq = 0;
+  int _prevOwnedTileCount = 0;
   bool _showQuickTip = true;
   Season? _seenSeason;
   int? _seenYear;
@@ -114,10 +117,12 @@ class _GameScreenState extends State<GameScreen> {
       _seenDisasterCount = state.disasterDiscard.length;
       _seenSeason = state.season;
       _seenYear = state.year;
+      _prevOwnedTileCount = state.tiles.where((t) => t.ownerId != null).length;
       return;
     }
 
-    // Floating +/- cash and storage harvest popups for human/active deltas.
+    var harvestedTotal = 0;
+    // Floating +/- cash and storage harvest popups for active deltas.
     for (final p in state.players) {
       final prevM = _prevMoney[p.id];
       if (prevM != null && p.money != prevM) {
@@ -135,14 +140,28 @@ class _GameScreenState extends State<GameScreen> {
       final stored = p.storage.fold<int>(0, (s, l) => s + l.batches);
       final prevS = _prevStorageTotals[p.id];
       if (prevS != null && stored > prevS) {
+        final gained = stored - prevS;
+        harvestedTotal += gained;
         _enqueuePop(
-          '+${stored - prevS} Harvest',
+          '+$gained Harvest',
           AppColors.harvestGold,
           Icons.eco_rounded,
         );
       }
       _prevStorageTotals[p.id] = stored;
     }
+
+    final ownedNow = state.tiles.where((t) => t.ownerId != null).length;
+    if (ownedNow > _prevOwnedTileCount) {
+      _celebrationTick++;
+      _celebrationColor = AppColors.leafGreen;
+      _celebrationLabel = 'DEED CLAIMED!';
+    } else if (harvestedTotal > 0) {
+      _celebrationTick++;
+      _celebrationColor = AppColors.harvestGold;
+      _celebrationLabel = 'HARVEST IN!';
+    }
+    _prevOwnedTileCount = ownedNow;
 
     // Trigger screen shake and storm overlay whenever a disaster strikes.
     if (state.disasterDiscard.length > _seenDisasterCount) {
@@ -184,6 +203,11 @@ class _GameScreenState extends State<GameScreen> {
 
     final diceJustRolled = ctrl.rollAnimationTick != _lastDiceTick;
     _lastDiceTick = ctrl.rollAnimationTick;
+    if (diceJustRolled && (state.lastRoll?.isDoubles ?? false)) {
+      _celebrationTick++;
+      _celebrationColor = AppColors.brassGold;
+      _celebrationLabel = 'DOUBLES!';
+    }
 
     // Queue automatic 3D card reveal for human card draws (non-blocking banner
     // handles bot draws so dialogs don't pile up).
@@ -389,6 +413,11 @@ class _GameScreenState extends State<GameScreen> {
                       year: state.year,
                       triggerTick: _seasonFxTick,
                     ),
+                    CelebrationBurstOverlay(
+                      triggerTick: _celebrationTick,
+                      accentColor: _celebrationColor,
+                      label: _celebrationLabel,
+                    ),
                     if (_floatingPops.isNotEmpty)
                       Positioned(
                         top: 90,
@@ -499,7 +528,10 @@ class _GameScreenState extends State<GameScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
+                constraints: BoxConstraints(
+                  maxWidth:
+                      MediaQuery.sizeOf(context).height < 720 ? 380.0 : 500.0,
+                ),
                 child: DisasterShakeWrapper(
                   shakeTick: _disasterFxTick,
                   child: BoardMiniMap(
@@ -514,34 +546,43 @@ class _GameScreenState extends State<GameScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: _ActionDock(
+              controller: ctrl,
+              onPlayAgain: () => Navigator.of(context).pop(),
+              onOpenFarm: () => setState(() => _tabIndex = 1),
+              onOpenMarket: () => setState(() => _tabIndex = 2),
+            ),
+          ),
           if (ctrl.log.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
               child: _TurnStoryStrip(
                 controller: ctrl,
                 onTapLog: () => _showLogSheet(context, ctrl),
               ),
             ),
-          const SizedBox(height: 8),
           if (_showQuickTip && state.roundNumber <= 2)
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
               child: ParchmentGameCard(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 fillColor: const Color(0xFFF3F8EE),
                 borderColor: AppColors.leafGreen.withValues(alpha: 0.5),
                 child: Row(
                   children: [
                     const Icon(Icons.lightbulb_outline_rounded,
-                        size: 18, color: AppColors.leafGreen),
-                    const SizedBox(width: 8),
+                        size: 16, color: AppColors.leafGreen),
+                    const SizedBox(width: 7),
                     Expanded(
                       child: Text(
-                        'Opening laps (${ctrl.currentPlayer.startPassCount}/${config.rules.lapsBeforeBuy} passes): cross Harvest Gate twice to unlock direct buying, or bid in Auctions!',
+                        'Pass Harvest Gate ${config.rules.lapsBeforeBuy}× to buy farms (${ctrl.currentPlayer.startPassCount}/${config.rules.lapsBeforeBuy}), or win Auctions!',
                         style: const TextStyle(
-                          fontSize: 11.5,
-                          height: 1.25,
+                          fontSize: 11,
+                          height: 1.2,
                           fontWeight: FontWeight.w700,
                           color: AppColors.soilDark,
                         ),
@@ -562,15 +603,6 @@ class _GameScreenState extends State<GameScreen> {
                 ),
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: _ActionDock(
-              controller: ctrl,
-              onPlayAgain: () => Navigator.of(context).pop(),
-              onOpenFarm: () => setState(() => _tabIndex = 1),
-              onOpenMarket: () => setState(() => _tabIndex = 2),
-            ),
-          ),
           if (ctrl.latestDrawnCard != null ||
               state.lastDisasterCardId != null ||
               state.lastEventCardId != null)
@@ -620,21 +652,105 @@ class _GameScreenState extends State<GameScreen> {
 
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(tileIcon(def.type), color: AppColors.soilDark),
-            const SizedBox(width: 8),
-            Expanded(child: Text(def.name)),
-          ],
-        ),
-        content: Text(detail),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: ParchmentGameCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                  decoration: const BoxDecoration(
+                    color: AppColors.woodMedium,
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(15)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.soilDark,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: TileArtIcon(
+                          type: def.type,
+                          deckId: def.deckId,
+                          size: 26,
+                          fallbackColor: AppColors.woodMedium,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tileTypeLabel(def.type).toUpperCase(),
+                              style: const TextStyle(
+                                color: AppColors.brassGold,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.0,
+                              ),
+                            ),
+                            Text(
+                              def.name,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        detail,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          height: 1.38,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.soilDark,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TactileGameButton(
+                        label: 'Got It',
+                        icon: Icons.check_rounded,
+                        minHeight: 42,
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -722,123 +838,145 @@ class _SeasonBanner extends StatelessWidget {
       child: Column(
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: sColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppColors.soilDark.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    SeasonArtEmblem(season: state.season, size: 22),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${seasonLabel(state.season)} • Year ${state.year}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 12,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        color: sColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.soilDark.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SeasonArtEmblem(season: state.season, size: 20),
+                            const SizedBox(width: 5),
+                            Text(
+                              '${seasonLabel(state.season)} • Year ${state.year}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
+                    Text(
+                      'Rd ${state.roundNumber}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11.5,
+                        color: AppColors.soilDark,
+                      ),
+                    ),
+                    if (rules.maxBankGreenhouses > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: bankGreenhousesRemaining(
+                                      state, controller.config) ==
+                                  0
+                              ? AppColors.dangerRed.withValues(alpha: 0.14)
+                              : AppColors.uncoloredHeader,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'GH ${bankGreenhousesRemaining(state, controller.config)}/${rules.maxBankGreenhouses}',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: bankGreenhousesRemaining(
+                                        state, controller.config) ==
+                                    0
+                                ? AppColors.dangerRed
+                                : AppColors.soilDark,
+                          ),
+                        ),
+                      ),
+                    if (controller.latestSeasonRecap != null)
+                      InkWell(
+                        onTap: () => showSeasonRecapDialog(
+                          context,
+                          controller.latestSeasonRecap!,
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color:
+                                AppColors.harvestAmber.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: AppColors.harvestAmber
+                                  .withValues(alpha: 0.6),
+                            ),
+                          ),
+                          child: const Text(
+                            'Recap',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.soilDark,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
               const SizedBox(width: 6),
-              Text(
-                'Rd ${state.roundNumber}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12,
-                  color: AppColors.soilDark,
-                ),
-              ),
-              if (rules.maxBankGreenhouses > 0) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: bankGreenhousesRemaining(state, controller.config) == 0
-                        ? AppColors.dangerRed.withValues(alpha: 0.14)
-                        : AppColors.uncoloredHeader,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'GH ${bankGreenhousesRemaining(state, controller.config)}/${rules.maxBankGreenhouses}',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color:
-                          bankGreenhousesRemaining(state, controller.config) == 0
-                              ? AppColors.dangerRed
-                              : AppColors.soilDark,
+              Flexible(
+                flex: 0,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 132),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.parchmentBorder),
                     ),
-                  ),
-                ),
-              ],
-              const Spacer(),
-              if (controller.latestSeasonRecap != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: InkWell(
-                    onTap: () => showSeasonRecapDialog(
-                      context,
-                      controller.latestSeasonRecap!,
-                    ),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.harvestAmber.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: AppColors.harvestAmber.withValues(alpha: 0.6),
-                        ),
-                      ),
-                      child: const Text(
-                        'Recap',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w900,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PlayerTokenArt(
+                          token: controller.currentPlayer.token,
+                          size: 15,
                           color: AppColors.soilDark,
                         ),
-                      ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            controller.currentPlayer.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11.5,
+                              color: AppColors.soilDark,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.parchmentBorder),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    PlayerTokenIcon(
-                      token: controller.currentPlayer.token,
-                      size: 13,
-                      color: AppColors.soilDark,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      controller.currentPlayer.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
-                        color: AppColors.soilDark,
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ],
@@ -891,26 +1029,42 @@ class _PlayerStrip extends StatelessWidget {
 
     Widget buildCard(int i) {
       final p = state.players[i];
+      final seatColor = AppColors.playerColor(i);
       final isCurrent = p.id == state.currentPlayerId;
       final isEliminated = p.role == PlayerRole.weather;
-      return Container(
+      final deedCount = state.tiles.where((t) => t.ownerId == p.id).length;
+
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
-          color: isCurrent
-              ? const Color(0xFF2B6733)
-              : const Color(0xFFD6C7AC),
+          color: isCurrent ? seatColor : const Color(0xFFD6C7AC),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: isCurrent
-                ? AppColors.leafGreen
+                ? seatColor
                 : AppColors.soilDark.withValues(alpha: 0.45),
             width: isCurrent ? 1.8 : 1.3,
           ),
+          boxShadow: isCurrent
+              ? [
+                  BoxShadow(
+                    color: seatColor.withValues(alpha: 0.25),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
         ),
         padding: const EdgeInsets.only(bottom: 2.5),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
-            color: isCurrent ? const Color(0xFFEAF7EB) : AppColors.parchment,
+            color: isCurrent
+                ? Color.alphaBlend(
+                    seatColor.withValues(alpha: 0.08),
+                    Colors.white,
+                  )
+                : AppColors.parchment,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -920,24 +1074,23 @@ class _PlayerStrip extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(2.5),
+                    width: 22,
+                    height: 22,
+                    padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
                       color: isEliminated
                           ? Colors.grey.shade200
                           : Colors.white,
-                      borderRadius: BorderRadius.circular(7),
+                      shape: BoxShape.circle,
                       border: Border.all(
-                        color: isCurrent
-                            ? AppColors.leafGreen
-                            : AppColors.soilDark.withValues(alpha: 0.3),
+                        color: isEliminated ? AppColors.mutedText : seatColor,
+                        width: 1.8,
                       ),
                     ),
-                    child: PlayerTokenIcon(
+                    child: PlayerTokenArt(
                       token: p.token,
-                      size: 13,
-                      color: isEliminated
-                          ? AppColors.mutedText
-                          : AppColors.soilDark,
+                      size: 16,
+                      color: isEliminated ? AppColors.mutedText : seatColor,
                     ),
                   ),
                   const SizedBox(width: 5),
@@ -958,14 +1111,18 @@ class _PlayerStrip extends StatelessWidget {
               const SizedBox(height: 3),
               Row(
                 children: [
-                  Text(
-                    p.role == PlayerRole.weather ? 'Weather' : '\$${p.money}',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 13,
-                      color: p.role == PlayerRole.weather
-                          ? AppColors.mutedText
-                          : AppColors.soilDark,
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: Text(
+                      p.role == PlayerRole.weather ? 'Weather' : '\$${p.money}',
+                      key: ValueKey('money_${p.id}_${p.money}_${p.role.name}'),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        color: p.role == PlayerRole.weather
+                            ? AppColors.mutedText
+                            : AppColors.soilDark,
+                      ),
                     ),
                   ),
                   const Spacer(),
@@ -973,13 +1130,17 @@ class _PlayerStrip extends StatelessWidget {
                     Text(
                       p.inCustomsHold
                           ? 'Hold'
-                          : '${p.startPassCount}/$lapsRequired',
+                          : (deedCount > 0
+                              ? '${p.startPassCount}/$lapsRequired • ${deedCount}d'
+                              : '${p.startPassCount}/$lapsRequired'),
                       style: TextStyle(
                         fontSize: 10,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                         color: p.inCustomsHold
                             ? AppColors.dangerRed
-                            : AppColors.mutedText,
+                            : (p.startPassCount >= lapsRequired
+                                ? AppColors.leafGreen
+                                : AppColors.mutedText),
                       ),
                     ),
                 ],
@@ -1007,13 +1168,13 @@ class _PlayerStrip extends StatelessWidget {
     }
 
     return SizedBox(
-      height: 64,
+      height: 68,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: state.players.length,
         separatorBuilder: (_, _) => const SizedBox(width: 6),
         itemBuilder: (context, i) => SizedBox(
-          width: 126,
+          width: 132,
           child: buildCard(i),
         ),
       ),
@@ -1220,22 +1381,49 @@ class _ActionDock extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                AnimatedDicePair(
-                  die1: state.lastRoll!.die1,
-                  die2: state.lastRoll!.die2,
-                  rollTick: controller.rollAnimationTick,
-                  dieSize: 26,
-                  showOutcomeBadge: true,
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: state.lastRoll!.isDoubles
+                        ? AppColors.harvestGold.withValues(alpha: 0.2)
+                        : AppColors.cream,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: state.lastRoll!.isDoubles
+                          ? AppColors.harvestGold
+                          : AppColors.parchmentBorder,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const DiceVectorIcon(size: 14, color: AppColors.soilDark),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Rolled ${state.lastRoll!.die1}+${state.lastRoll!.die2} = ${state.lastRoll!.total}'
+                        '${state.lastRoll!.isDoubles ? ' • Doubles!' : ''}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.soilDark,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const Spacer(),
-                Text(
-                  'At ${landedDef.name}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.mutedText,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'At ${landedDef.name}',
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.mutedText,
+                    ),
                   ),
                 ),
               ],

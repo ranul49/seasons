@@ -1,6 +1,69 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'art_assets.dart';
+
+/// Full-bleed painterly countryside backdrop for the Home screen using the
+/// bespoke hero farmstead illustration with a warm sunrise-to-parchment fade.
+class HeroCountrysideBackdrop extends StatelessWidget {
+  final Widget? child;
+
+  const HeroCountrysideBackdrop({super.key, this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0xFFD7EEF9),
+                Color(0xFFF3EBD3),
+                AppColors.cream,
+              ],
+              stops: [0.0, 0.55, 1.0],
+            ),
+          ),
+        ),
+        Align(
+          alignment: const Alignment(0, -0.15),
+          child: FractionallySizedBox(
+            widthFactor: 1.0,
+            heightFactor: 0.72,
+            child: Image.asset(
+              GameArtPaths.heroFarmstead,
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              errorBuilder: (_, _, _) => const CozyFarmBackdrop(),
+            ),
+          ),
+        ),
+        // Soft sunrise sky mist at very top & parchment tray fade at bottom
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0xAAE2F2FA),
+                Color(0x18FFF9EA),
+                Color(0x28FFF9EA),
+                Color(0xE8F6EED9),
+                Color(0xFFF6EED9),
+              ],
+              stops: [0.0, 0.22, 0.56, 0.80, 1.0],
+            ),
+          ),
+        ),
+        ?child,
+      ],
+    );
+  }
+}
 
 /// Full-bleed cozy cartoon farm scenery backdrop (sky, clouds, sun, red barn,
 /// silo, windmill, rolling hills, golden wheat rows, and dirt farm road).

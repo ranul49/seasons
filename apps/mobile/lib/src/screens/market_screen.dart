@@ -304,6 +304,11 @@ class _CropPriceTile extends StatelessWidget {
         : (delta < 0 ? AppColors.terracotta : AppColors.mutedText);
     final catColor = cropCategoryColor(crop.type);
     final catLabel = cropCategoryLabel(crop.type);
+    final lowBound = (crop.basePrice * 0.5).floor().clamp(1, crop.basePrice);
+    final highBound = (crop.basePrice * 1.6).ceil();
+    final gaugeRatio = ((currentPrice - lowBound) /
+            (highBound - lowBound).clamp(1, 999))
+        .clamp(0.06, 1.0);
 
     return ParchmentGameCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -311,28 +316,19 @@ class _CropPriceTile extends StatelessWidget {
       borderColor: AppColors.parchmentBorder,
       child: Row(
         children: [
-          CropArtIcon(cropId: crop.id, size: 38),
-          const SizedBox(width: 8),
           Container(
-            width: 50,
-            height: 42,
-            alignment: Alignment.center,
+            width: 48,
+            height: 48,
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: catColor.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(12),
+              color: catColor.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: catColor.withValues(alpha: 0.45),
-                width: 1.4,
+                width: 1.5,
               ),
             ),
-            child: Text(
-              '\$$currentPrice',
-              style: const TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 15.5,
-                color: AppColors.soilDark,
-              ),
-            ),
+            child: CropArtIcon(cropId: crop.id, size: 38),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -349,7 +345,7 @@ class _CropPriceTile extends StatelessWidget {
                         color: AppColors.soilDark,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 7),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 7, vertical: 2),
@@ -360,7 +356,7 @@ class _CropPriceTile extends StatelessWidget {
                       child: Text(
                         catLabel,
                         style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 10,
                           fontWeight: FontWeight.w800,
                           color: catColor,
                         ),
@@ -372,14 +368,14 @@ class _CropPriceTile extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.leafGreen.withValues(alpha: 0.15),
+                          color: AppColors.leafGreen.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           'Held: $heldBatches',
                           style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
                             color: AppColors.leafGreen,
                           ),
                         ),
@@ -391,42 +387,91 @@ class _CropPriceTile extends StatelessWidget {
                 Text(
                   'Seed \$${crop.plantCost} • Grow ${crop.growSeasons}s • Shelf ${crop.shelfLifeSeasons}s • -\$${crop.sellImpact}/batch',
                   style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: AppColors.mutedText,
                   ),
                 ),
+                const SizedBox(height: 5),
+                // Market price gauge relative to base & peak
+                Row(
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          minHeight: 5.5,
+                          value: gaugeRatio,
+                          backgroundColor: AppColors.uncoloredHeader,
+                          color: delta < 0
+                              ? AppColors.terracotta
+                              : (delta > 0 ? AppColors.leafGreen : catColor),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Base \$${crop.basePrice}',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.mutedText,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            width: 64,
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
             decoration: BoxDecoration(
               color: deltaColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: deltaColor.withValues(alpha: 0.35)),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: deltaColor.withValues(alpha: 0.4), width: 1.4),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Icon(
-                  delta > 0
-                      ? Icons.trending_up_rounded
-                      : (delta < 0
-                          ? Icons.trending_down_rounded
-                          : Icons.horizontal_rule_rounded),
-                  size: 15,
-                  color: deltaColor,
-                ),
                 Text(
-                  delta == 0
-                      ? 'Base'
-                      : (delta > 0 ? '+\$$delta' : '-\$${-delta}'),
-                  style: TextStyle(
+                  '\$$currentPrice',
+                  style: const TextStyle(
                     fontWeight: FontWeight.w900,
-                    fontSize: 11.5,
-                    color: deltaColor,
+                    fontSize: 15.5,
+                    color: AppColors.soilDark,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        delta > 0
+                            ? Icons.trending_up_rounded
+                            : (delta < 0
+                                ? Icons.trending_down_rounded
+                                : Icons.horizontal_rule_rounded),
+                        size: 13,
+                        color: deltaColor,
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        delta == 0
+                            ? 'Base'
+                            : (delta > 0 ? '+\$$delta' : '-\$${-delta}'),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 10.5,
+                          color: deltaColor,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

@@ -456,3 +456,169 @@ class _StormRainPainter extends CustomPainter {
   bool shouldRepaint(covariant _StormRainPainter oldDelegate) =>
       oldDelegate.progress != progress;
 }
+
+/// Finite radial celebration burst (confetti coins, leaves & stars) for buys,
+/// doubles, harvests, and completed color sets.
+class CelebrationBurstOverlay extends StatefulWidget {
+  final int triggerTick;
+  final Color accentColor;
+  final String? label;
+
+  const CelebrationBurstOverlay({
+    super.key,
+    required this.triggerTick,
+    this.accentColor = AppColors.brassGold,
+    this.label,
+  });
+
+  @override
+  State<CelebrationBurstOverlay> createState() =>
+      _CelebrationBurstOverlayState();
+}
+
+class _CelebrationBurstOverlayState extends State<CelebrationBurstOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 950),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.triggerTick > 0) {
+      _ctrl.forward(from: 0);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CelebrationBurstOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.triggerTick != oldWidget.triggerTick && widget.triggerTick > 0) {
+      _ctrl.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.triggerTick == 0) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, _) {
+        final t = _ctrl.value;
+        if (t <= 0 || t >= 1.0) return const SizedBox.shrink();
+        final opacity = t < 0.72 ? 1.0 : ((1.0 - t) / 0.28).clamp(0.0, 1.0);
+        return IgnorePointer(
+          child: Opacity(
+            opacity: opacity,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _CelebrationBurstPainter(
+                      progress: t,
+                      accentColor: widget.accentColor,
+                    ),
+                  ),
+                ),
+                if (widget.label != null && widget.label!.isNotEmpty)
+                  Align(
+                    alignment: Alignment(0, -0.15 - t * 0.14),
+                    child: Transform.scale(
+                      scale: Curves.easeOutBack
+                          .transform((t / 0.25).clamp(0.0, 1.0)),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: widget.accentColor,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.28),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          widget.label!,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CelebrationBurstPainter extends CustomPainter {
+  final double progress;
+  final Color accentColor;
+
+  const _CelebrationBurstPainter({
+    required this.progress,
+    required this.accentColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width * 0.5, size.height * 0.42);
+    final ease = Curves.easeOutCubic.transform(progress);
+    final palette = [
+      accentColor,
+      AppColors.brassGold,
+      AppColors.leafGreen,
+      AppColors.harvestGold,
+      Colors.white,
+    ];
+    final paint = Paint()..style = PaintingStyle.fill;
+
+    for (var i = 0; i < 24; i++) {
+      final angle = (i / 24.0) * math.pi * 2 + (i % 3) * 0.14;
+      final dist = (48.0 + (i % 4) * 34.0) * ease;
+      final gravity = progress * progress * 44.0;
+      final x = center.dx + math.cos(angle) * dist;
+      final y = center.dy + math.sin(angle) * dist + gravity;
+      paint.color = palette[i % palette.length];
+
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(progress * math.pi * 3 + i);
+      if (i % 2 == 0) {
+        canvas.drawCircle(Offset.zero, 4.2, paint);
+      } else {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset.zero, width: 9, height: 5),
+            const Radius.circular(2),
+          ),
+          paint,
+        );
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CelebrationBurstPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.accentColor != accentColor;
+}
