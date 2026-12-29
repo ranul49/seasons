@@ -334,6 +334,21 @@ class GameController extends ChangeNotifier {
     return free < 0 ? 0 : free;
   }
 
+  bool isPlayerNearInsolvency(String playerId) =>
+      isNearInsolvency(_state, config, playerId);
+
+  int maxLandingThreatFor(String playerId) =>
+      maxOpponentLandingThreat(_state, config, playerId);
+
+  int tileBankSaleProceedsFor(int tileIndex) =>
+      tileBankSaleValue(_state, config, tileIndex);
+
+  bool canResolveByPropertySales(String playerId, int amount) =>
+      canAvoidBankruptcyBySellingProperties(_state, config, playerId, amount);
+
+  bool canAvoidBankruptcy(String playerId, int amount) =>
+      canEverPayDebt(_state, config, playerId, amount);
+
   bool ownsFullColorGroup(String playerId, int? groupId) {
     if (groupId == null) return false;
     var count = 0;
@@ -594,6 +609,7 @@ class GameController extends ChangeNotifier {
       case PlantCrop():
         GameFeedback.purchase();
       case DeclareBankruptcy():
+      case AutoResolveDebt():
         GameFeedback.alert();
       default:
         GameFeedback.buttonTap();
@@ -837,6 +853,9 @@ class GameController extends ChangeNotifier {
         '$actorName unmortgaged ${config.tiles[tileIndex].name}',
       PayDebt() => '$actorName paid debt',
       DeclareBankruptcy() => '$actorName declared bankruptcy!',
+      SellPropertyToBank(:final tileIndex) =>
+        '$actorName sold ${config.tiles[tileIndex].name} to the bank',
+      AutoResolveDebt() => '$actorName auto-resolved debt (bank rule)',
       OfferTrade(:final toPlayerId) =>
         '$actorName offered trade to ${playerById(toPlayerId).name}',
       AcceptTrade() => '$actorName accepted trade',

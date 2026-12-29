@@ -82,6 +82,15 @@ class DeclareBankruptcy extends GameAction {
   const DeclareBankruptcy();
 }
 
+class SellPropertyToBank extends GameAction {
+  final int tileIndex;
+  const SellPropertyToBank(this.tileIndex);
+}
+
+class AutoResolveDebt extends GameAction {
+  const AutoResolveDebt();
+}
+
 class OfferTrade extends GameAction {
   final String toPlayerId;
   final List<int> offerTileIndices;

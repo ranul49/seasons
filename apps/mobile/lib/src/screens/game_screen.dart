@@ -547,6 +547,38 @@ class _GameScreenState extends State<GameScreen> {
             ),
           ),
           const SizedBox(height: 8),
+          if (state.phase != TurnPhase.resolvingDebt &&
+              state.phase != TurnPhase.gameOver &&
+              ctrl.isPlayerNearInsolvency(ctrl.currentPlayer.id))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+              child: ParchmentGameCard(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                fillColor: const Color(0xFFFFF4E5),
+                borderColor: AppColors.harvestGold,
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: Color(0xFFB45309),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Low cash warning: \$${ctrl.currentPlayer.money} on hand is below the highest board charge (\$${ctrl.maxLandingThreatFor(ctrl.currentPlayer.id)}). Sell crops or hold reserve!',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF78350F),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: _ActionDock(
@@ -1106,6 +1138,15 @@ class _PlayerStrip extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (controller.isPlayerNearInsolvency(p.id))
+                    const Tooltip(
+                      message: 'Close to insolvency',
+                      child: Icon(
+                        Icons.warning_amber_rounded,
+                        size: 14,
+                        color: AppColors.dangerRed,
+                      ),
+                    ),
                 ],
               ),
               const SizedBox(height: 3),

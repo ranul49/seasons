@@ -399,7 +399,14 @@ void main() {
         players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
         seed: 231,
       );
+      // Already-mortgaged tile 1 ($0 net equity) + 1 wheat ($3 distress) + $5 cash = $8 < $20 toll.
       state = _ownTiles(state, 'p1', [1]);
+      state = state.copyWith(
+        tiles: [
+          for (final t in state.tiles)
+            if (t.index == 1) t.copyWith(isMortgaged: true) else t,
+        ],
+      );
       state = _ownTiles(state, 'p2', [6, 16]); // route 6 toll = 20
       state = state.copyWith(
         players: [
@@ -421,13 +428,14 @@ void main() {
       expect(state.phase, TurnPhase.gameOver);
       expect(state.outcome?.winnerPlayerId, 'p2');
       expect(state.tiles[1].ownerId, 'p2');
+      expect(state.tiles[1].isMortgaged, isTrue);
       expect(state.players[1].money, 505);
       expect(state.players[1].getOutCards, 1);
       expect(state.players[0].role, PlayerRole.weather);
       expect(state.players[0].storage, isEmpty);
     });
 
-    test('bankruptcy to bank in 3-player game auctions returned assets sequentially',
+    test('bankruptcy to bank in 3-player game returns assets unowned without auction',
         () {
       var state = createInitialState(
         config: config,
@@ -438,45 +446,34 @@ void main() {
         ],
         seed: 232,
       );
-      // p1 owns farms 1 and 3 (levy = 2*25 = 50), has money 10, lands on levy tile 4.
+      // p1 owns mortgaged farm 1 and unmortgaged farm 3 ($30 bank sale); total equity=$35 < levy $50.
       state = _ownTiles(state, 'p1', [1, 3]);
       state = state.copyWith(
+        tiles: [
+          for (final t in state.tiles)
+            if (t.index == 1) t.copyWith(isMortgaged: true) else t,
+        ],
         players: [
-          state.players[0].copyWith(money: 10, position: 0),
+          state.players[0].copyWith(money: 5, position: 0),
           state.players[1],
           state.players[2],
         ],
       );
 
-      state = _primeNextRoll(state, 1, 3); // lands on levy 4
+      state = _primeNextRoll(state, 1, 3); // lands on levy 4 (levy = 2*25 = 50)
       state = applyAction(state, const RollDice(), config);
       expect(state.phase, TurnPhase.resolvingDebt);
 
       state = applyAction(state, const DeclareBankruptcy(), config);
-      // Both tiles returned to bank; auction starts for tile 1, tile 3 queued!
-      expect(state.phase, TurnPhase.auction);
-      expect(state.auction?.tileIndex, 1);
-      expect(state.pendingAuctionTiles, equals([3]));
-      expect(state.tiles[1].ownerId, isNull);
-      expect(state.tiles[3].ownerId, isNull);
-
-      // p2 bids 20 on tile 1, p3 passes -> p2 wins tile 1, then auction moves to tile 3!
-      state = applyAction(
-        state,
-        const PlaceBid(playerId: 'p2', amount: 20),
-        config,
-      );
-      state = applyAction(state, const PassAuction('p3'), config);
-      expect(state.tiles[1].ownerId, 'p2');
-      expect(state.auction?.tileIndex, 3);
-      expect(state.pendingAuctionTiles, isEmpty);
-
-      // Both active players pass on tile 3 -> tile 3 stays unowned, turn advances to p2!
-      state = applyAction(state, const PassAuction('p2'), config);
-      state = applyAction(state, const PassAuction('p3'), config);
-      expect(state.tiles[3].ownerId, isNull);
+      // Both tiles return to bank as unowned/unmortgaged with no auction; turn advances to p2!
       expect(state.phase, TurnPhase.awaitingRoll);
       expect(state.currentPlayerId, 'p2');
+      expect(state.pendingAuctionTiles, isEmpty);
+      expect(state.auction, isNull);
+      expect(state.tiles[1].ownerId, isNull);
+      expect(state.tiles[1].isMortgaged, isFalse);
+      expect(state.tiles[3].ownerId, isNull);
+      expect(state.players[0].role, PlayerRole.weather);
     });
   });
 }

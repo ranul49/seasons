@@ -244,6 +244,8 @@ class RuleSettings {
   final int marketRecoveryPerSeason;
   final int emergencySaleMultiplierNumerator;
   final int emergencySaleMultiplierDenominator;
+  final int bankSaleMultiplierNumerator;
+  final int bankSaleMultiplierDenominator;
   final SeasonAdvanceRule seasonAdvanceRule;
   final int seasonsEveryNRounds;
   final int startPassesPerSeason;
@@ -281,6 +283,8 @@ class RuleSettings {
     this.marketRecoveryPerSeason = 1,
     this.emergencySaleMultiplierNumerator = 1,
     this.emergencySaleMultiplierDenominator = 2,
+    this.bankSaleMultiplierNumerator = 1,
+    this.bankSaleMultiplierDenominator = 2,
     this.seasonAdvanceRule = SeasonAdvanceRule.everyRound,
     this.seasonsEveryNRounds = 1,
     this.startPassesPerSeason = 2,
@@ -351,6 +355,10 @@ class RuleSettings {
           _optInt(j, 'emergencySaleMultiplierNumerator') ?? 1,
       emergencySaleMultiplierDenominator:
           _optInt(j, 'emergencySaleMultiplierDenominator') ?? 2,
+      bankSaleMultiplierNumerator:
+          _optInt(j, 'bankSaleMultiplierNumerator') ?? 1,
+      bankSaleMultiplierDenominator:
+          _optInt(j, 'bankSaleMultiplierDenominator') ?? 2,
       seasonAdvanceRule: seasonAdvanceRule,
       seasonsEveryNRounds: _optInt(j, 'seasonsEveryNRounds') ?? 1,
       startPassesPerSeason: _optInt(j, 'startPassesPerSeason') ?? 2,

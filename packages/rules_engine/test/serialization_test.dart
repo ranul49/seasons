@@ -33,6 +33,8 @@ void main() {
         UnmortgageTile(5),
         PayDebt(),
         DeclareBankruptcy(),
+        SellPropertyToBank(5),
+        AutoResolveDebt(),
         OfferTrade(
           toPlayerId: 'p2',
           offerTileIndices: [1],
@@ -118,10 +120,25 @@ void main() {
         seats: seats,
         actions: recorded,
       );
+      final bundleJson = bundle.toJson();
+      expect(bundleJson['version'], 2);
       final parsedBundle =
           MatchReplayRecord.fromJsonString(bundle.toJsonString());
       final replayed = parsedBundle.replayState(config);
       expect(stateToJson(replayed), stateToJson(state));
+
+      // Backwards-compatible load of version 1 bundles and rejection of unsupported versions.
+      final v1Bundle = Map<String, dynamic>.from(bundleJson)..['version'] = 1;
+      expect(
+        MatchReplayRecord.fromJson(v1Bundle).actions.length,
+        recorded.length,
+      );
+      expect(
+        () => MatchReplayRecord.fromJson(
+          Map<String, dynamic>.from(bundleJson)..['version'] = 99,
+        ),
+        throwsFormatException,
+      );
 
       // Partial step replay (stepCount: 1) reconstructs earlier point cleanly.
       final step1 = parsedBundle.replayState(config, stepCount: 1);

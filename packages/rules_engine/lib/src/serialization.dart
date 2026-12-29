@@ -60,6 +60,11 @@ Map<String, dynamic> actionToJson(GameAction action) {
     },
     PayDebt() => {'type': 'payDebt'},
     DeclareBankruptcy() => {'type': 'declareBankruptcy'},
+    SellPropertyToBank(:final tileIndex) => {
+      'type': 'sellPropertyToBank',
+      'tileIndex': tileIndex,
+    },
+    AutoResolveDebt() => {'type': 'autoResolveDebt'},
     OfferTrade(
       :final toPlayerId,
       :final offerTileIndices,
@@ -131,6 +136,8 @@ GameAction actionFromJson(Map<String, dynamic> json) {
     'unmortgageTile' => UnmortgageTile(json['tileIndex'] as int),
     'payDebt' => const PayDebt(),
     'declareBankruptcy' => const DeclareBankruptcy(),
+    'sellPropertyToBank' => SellPropertyToBank(json['tileIndex'] as int),
+    'autoResolveDebt' => const AutoResolveDebt(),
     'offerTrade' => OfferTrade(
       toPlayerId: json['toPlayerId'] as String,
       offerTileIndices: (json['offerTileIndices'] as List? ?? const [])
@@ -430,7 +437,7 @@ class MatchReplayRecord {
   });
 
   Map<String, dynamic> toJson() => {
-    'version': 1,
+    'version': 2,
     'presetId': presetId,
     'mode': mode.name,
     'seed': seed,
@@ -449,6 +456,10 @@ class MatchReplayRecord {
   String toJsonString() => const JsonEncoder.withIndent('  ').convert(toJson());
 
   factory MatchReplayRecord.fromJson(Map<String, dynamic> json) {
+    final version = (json['version'] as int?) ?? 1;
+    if (version < 1 || version > 2) {
+      throw FormatException('Unsupported replay format version: $version');
+    }
     return MatchReplayRecord(
       presetId: (json['presetId'] as String?) ?? 'tuned',
       mode: GameMode.values.byName(json['mode'] as String),

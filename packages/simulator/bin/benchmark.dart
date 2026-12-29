@@ -107,7 +107,9 @@ void main(List<String> args) {
   );
   print(
     'Upgrades: ${coop.totalUpgrades}, Conservatories: ${coop.totalConservatories}, '
-    'Disasters: ${coop.totalDisasters}, Bankruptcies: ${coop.totalBankruptcies}',
+    'Disasters: ${coop.totalDisasters}, Bankruptcies: ${coop.totalBankruptcies} '
+    '(Case3=${coop.totalCase3DebtsResolved}/${coop.totalCase3PropertiesSold}props, '
+    'Case4=${coop.totalCase4Bankruptcies}, Case5=${coop.totalCase5Bankruptcies})',
   );
 }
 
@@ -168,6 +170,15 @@ void _printCompetitiveReport({
       '(${((summary.winsByPlayerId[seat] ?? 0) * 100 / summary.gamesRun).toStringAsFixed(1)}%)',
   ].join(', ');
   print('Wins by Seat: $seatRates');
+  print(
+    'Debt Cases: Case3=${summary.totalCase3DebtsResolved} '
+    '(${(summary.totalCase3DebtsResolved / g).toStringAsFixed(2)}/game, '
+    '${summary.totalCase3PropertiesSold} props), '
+    'Case4(ToPlayer)=${summary.totalCase4Bankruptcies} '
+    '(${(summary.totalCase4Bankruptcies / g).toStringAsFixed(2)}/game), '
+    'Case5(ToBank)=${summary.totalCase5Bankruptcies} '
+    '(${(summary.totalCase5Bankruptcies / g).toStringAsFixed(2)}/game)',
+  );
 
   if (!compact) {
     print('Crop Harvest -> Sell / Spoil:');

@@ -31,6 +31,10 @@ class MatchResult {
   final int disastersTriggered;
   final int upgradesBuilt;
   final int bankruptcies;
+  final int case3DebtsResolvedByPropertySale;
+  final int case3PropertiesSoldToBank;
+  final int case4BankruptciesToPlayer;
+  final int case5BankruptciesToBank;
   final int tradesAccepted;
   final int conservatoriesBuilt;
   final bool bankShortageHit;
@@ -64,6 +68,10 @@ class MatchResult {
     required this.disastersTriggered,
     required this.upgradesBuilt,
     required this.bankruptcies,
+    this.case3DebtsResolvedByPropertySale = 0,
+    this.case3PropertiesSoldToBank = 0,
+    this.case4BankruptciesToPlayer = 0,
+    this.case5BankruptciesToBank = 0,
     this.tradesAccepted = 0,
     this.conservatoriesBuilt = 0,
     this.bankShortageHit = false,
@@ -104,6 +112,10 @@ class BatchSummary {
   final int totalDisasters;
   final int totalUpgrades;
   final int totalBankruptcies;
+  final int totalCase3DebtsResolved;
+  final int totalCase3PropertiesSold;
+  final int totalCase4Bankruptcies;
+  final int totalCase5Bankruptcies;
   final int totalTradesAccepted;
   final int totalConservatories;
   final int shortageGames;
@@ -141,6 +153,10 @@ class BatchSummary {
     required this.totalDisasters,
     required this.totalUpgrades,
     required this.totalBankruptcies,
+    this.totalCase3DebtsResolved = 0,
+    this.totalCase3PropertiesSold = 0,
+    this.totalCase4Bankruptcies = 0,
+    this.totalCase5Bankruptcies = 0,
     this.totalTradesAccepted = 0,
     this.totalConservatories = 0,
     this.shortageGames = 0,
@@ -200,6 +216,11 @@ class SimulationRunner {
     var disasters = 0;
     var upgrades = 0;
     var bankruptcies = 0;
+    var case3DebtsResolved = 0;
+    var case3PropertiesSold = 0;
+    var case4BankruptciesToPlayer = 0;
+    var case5BankruptciesToBank = 0;
+    var usedCase3InCurrentDebt = false;
     var tradesAccepted = 0;
     var conservatories = 0;
     var bankShortageHit = false;
@@ -326,6 +347,10 @@ class SimulationRunner {
         } else if (debt.reason.startsWith('toll:')) {
           moneyOutInfraTolls += debt.amount;
         }
+        if (usedCase3InCurrentDebt) {
+          case3DebtsResolved++;
+          usedCase3InCurrentDebt = false;
+        }
       }
 
       if (action is PlantCrop) {
@@ -337,8 +362,45 @@ class SimulationRunner {
         }
       } else if (action is AcceptTrade) {
         tradesAccepted++;
+      } else if (action is SellPropertyToBank) {
+        case3PropertiesSold++;
+        usedCase3InCurrentDebt = true;
+      } else if (action is AutoResolveDebt && prevState.pendingDebt != null) {
+        final debt = prevState.pendingDebt!;
+        final nextDebtor = state.players.firstWhere((p) => p.id == debt.debtorId);
+        if (nextDebtor.role == PlayerRole.weather) {
+          bankruptcies++;
+          if (debt.creditorId != null) {
+            case4BankruptciesToPlayer++;
+          } else {
+            case5BankruptciesToBank++;
+          }
+          usedCase3InCurrentDebt = false;
+        } else if (state.pendingDebt == null) {
+          final prevOwnerTiles = prevState.tiles
+              .where((t) => t.ownerId == debt.debtorId)
+              .length;
+          final nextOwnerTiles = state.tiles
+              .where((t) => t.ownerId == debt.debtorId)
+              .length;
+          final soldCount = prevOwnerTiles - nextOwnerTiles;
+          if (soldCount > 0) {
+            case3PropertiesSold += soldCount;
+            usedCase3InCurrentDebt = true;
+          }
+          if (usedCase3InCurrentDebt) {
+            case3DebtsResolved++;
+            usedCase3InCurrentDebt = false;
+          }
+        }
       } else if (action is DeclareBankruptcy) {
         bankruptcies++;
+        if (prevState.pendingDebt?.creditorId != null) {
+          case4BankruptciesToPlayer++;
+        } else {
+          case5BankruptciesToBank++;
+        }
+        usedCase3InCurrentDebt = false;
       } else if (action is HarvestCrop) {
         final nextStorage = _storageTotalsByCrop(state);
         for (final entry in nextStorage.entries) {
@@ -435,6 +497,10 @@ class SimulationRunner {
       disastersTriggered: disasters,
       upgradesBuilt: upgrades,
       bankruptcies: bankruptcies,
+      case3DebtsResolvedByPropertySale: case3DebtsResolved,
+      case3PropertiesSoldToBank: case3PropertiesSold,
+      case4BankruptciesToPlayer: case4BankruptciesToPlayer,
+      case5BankruptciesToBank: case5BankruptciesToBank,
       tradesAccepted: tradesAccepted,
       conservatoriesBuilt: conservatories,
       bankShortageHit: bankShortageHit,
@@ -498,6 +564,10 @@ class SimulationRunner {
     var disasters = 0;
     var upgrades = 0;
     var bankruptcies = 0;
+    var case3DebtsResolved = 0;
+    var case3PropertiesSold = 0;
+    var case4BankruptciesToPlayer = 0;
+    var case5BankruptciesToBank = 0;
     var tradesAccepted = 0;
     var conservatories = 0;
     var shortageGames = 0;
@@ -558,6 +628,10 @@ class SimulationRunner {
       disasters += result.disastersTriggered;
       upgrades += result.upgradesBuilt;
       bankruptcies += result.bankruptcies;
+      case3DebtsResolved += result.case3DebtsResolvedByPropertySale;
+      case3PropertiesSold += result.case3PropertiesSoldToBank;
+      case4BankruptciesToPlayer += result.case4BankruptciesToPlayer;
+      case5BankruptciesToBank += result.case5BankruptciesToBank;
       tradesAccepted += result.tradesAccepted;
       conservatories += result.conservatoriesBuilt;
       if (result.bankShortageHit) shortageGames++;
@@ -596,6 +670,10 @@ class SimulationRunner {
       totalDisasters: disasters,
       totalUpgrades: upgrades,
       totalBankruptcies: bankruptcies,
+      totalCase3DebtsResolved: case3DebtsResolved,
+      totalCase3PropertiesSold: case3PropertiesSold,
+      totalCase4Bankruptcies: case4BankruptciesToPlayer,
+      totalCase5Bankruptcies: case5BankruptciesToBank,
       totalTradesAccepted: tradesAccepted,
       totalConservatories: conservatories,
       shortageGames: shortageGames,

@@ -105,6 +105,47 @@ class HeuristicBot {
           }
           return SellUpgrade(t.index, UpgradeType.soil);
         }
+        final ownedInGroup = <int, int>{};
+        for (final t in state.tiles) {
+          final def = config.tiles[t.index];
+          final gid = def.effectiveColorGroup;
+          if (t.ownerId == debtor.id &&
+              def.type == TileType.farm &&
+              gid != null) {
+            ownedInGroup[gid] = (ownedInGroup[gid] ?? 0) + 1;
+          }
+        }
+        // Step 1: mortgage strategic tiles (multi-farm sets, routes, depots, stalls) first.
+        final strategicMortgage = [
+          for (final t in state.tiles)
+            if (t.ownerId == debtor.id &&
+                !t.isMortgaged &&
+                t.upgrades.isEmpty &&
+                (config.tiles[t.index].type != TileType.farm ||
+                    (ownedInGroup[config.tiles[t.index].effectiveColorGroup] ??
+                            0) >=
+                        2))
+              t,
+        ]..sort(
+            (a, b) => (config.tiles[a.index].price ?? 0)
+                .compareTo(config.tiles[b.index].price ?? 0),
+          );
+        if (strategicMortgage.isNotEmpty) {
+          return MortgageTile(strategicMortgage.first.index);
+        }
+
+        // Case 3: sell remaining unmortgaged / bank-sellable tiles to bank (lowest bank price first).
+        final bankSaleCandidates = autoSelectPropertiesForDebt(
+          state,
+          config,
+          debtor.id,
+          debt.amount,
+        );
+        if (bankSaleCandidates.isNotEmpty) {
+          return SellPropertyToBank(bankSaleCandidates.first);
+        }
+
+        // Fallback: mortgage any leftover unmortgaged tile if any remains.
         for (final t in state.tiles) {
           if (t.ownerId == debtor.id && !t.isMortgaged && t.upgrades.isEmpty) {
             return MortgageTile(t.index);
