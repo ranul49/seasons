@@ -241,6 +241,7 @@ class RuleSettings {
   final int depotCapacity;
   final Map<UpgradeType, int> upgradeCosts;
   final int marketSellBonus;
+  final int marketRecoveryPerSeason;
   final int emergencySaleMultiplierNumerator;
   final int emergencySaleMultiplierDenominator;
   final SeasonAdvanceRule seasonAdvanceRule;
@@ -277,6 +278,7 @@ class RuleSettings {
       UpgradeType.conservatory: 90,
     },
     this.marketSellBonus = 2,
+    this.marketRecoveryPerSeason = 1,
     this.emergencySaleMultiplierNumerator = 1,
     this.emergencySaleMultiplierDenominator = 2,
     this.seasonAdvanceRule = SeasonAdvanceRule.everyRound,
@@ -344,6 +346,7 @@ class RuleSettings {
       depotCapacity: _optInt(j, 'depotCapacity') ?? 4,
       upgradeCosts: Map.unmodifiable(upgradeCosts),
       marketSellBonus: _optInt(j, 'marketSellBonus') ?? 2,
+      marketRecoveryPerSeason: _optInt(j, 'marketRecoveryPerSeason') ?? 1,
       emergencySaleMultiplierNumerator:
           _optInt(j, 'emergencySaleMultiplierNumerator') ?? 1,
       emergencySaleMultiplierDenominator:

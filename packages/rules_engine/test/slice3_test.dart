@@ -375,5 +375,48 @@ void main() {
       expect(state.market.prices['coffee'], 12);
       expect(state.market.prices['wheat'], 7);
     });
+
+    test('configurable marketRecoveryPerSeason recovers without overshooting basePrice',
+        () {
+      final tunedBoard = _readJson('packages/game_data/tuned_board_and_cards.json');
+      final fastRecoveryConfig = GameConfig.fromJson(
+        cropsJson: _readJson('packages/game_data/crops.json'),
+        boardAndCardsJson: <String, dynamic>{
+          ...tunedBoard,
+          'rules': <String, dynamic>{
+            ...tunedBoard['rules'] as Map<String, dynamic>,
+            'marketRecoveryPerSeason': 5,
+          },
+        },
+      );
+      var state = createInitialState(
+        config: fastRecoveryConfig,
+        players: [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+        seed: 122,
+      );
+      // coffee base 20 -> set to 17 (within 5, should clamp at 20).
+      // wheat base 6 -> set to 9 (within 5, should clamp at 6).
+      final customMarket = Map<String, int>.from(state.market.prices)
+        ..['coffee'] = 17
+        ..['wheat'] = 9;
+      state = state.copyWith(
+        season: Season.planting,
+        market: MarketState(customMarket),
+        players: [
+          state.players[0].copyWith(position: 19),
+          state.players[1].copyWith(position: 19),
+        ],
+      );
+      state = _primeNextRoll(state, 1, 2);
+      state = applyAction(state, const RollDice(), fastRecoveryConfig);
+      state = applyAction(state, const EndTurn(), fastRecoveryConfig);
+      state = _primeNextRoll(state, 1, 2);
+      state = applyAction(state, const RollDice(), fastRecoveryConfig);
+      state = applyAction(state, const EndTurn(), fastRecoveryConfig);
+
+      expect(state.season, Season.growing);
+      expect(state.market.prices['coffee'], 20);
+      expect(state.market.prices['wheat'], 6);
+    });
   });
 }

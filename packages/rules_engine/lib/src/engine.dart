@@ -2746,10 +2746,13 @@ GameState _advanceSeason(GameState state, GameConfig config) {
     final crop = entry.value;
     var price = state.market.prices[cropId] ?? crop.basePrice;
 
+    final step = config.rules.marketRecoveryPerSeason;
     if (price < crop.basePrice) {
-      price += 1;
+      final recovered = price + step;
+      price = recovered > crop.basePrice ? crop.basePrice : recovered;
     } else if (price > crop.basePrice) {
-      price -= 1;
+      final recovered = price - step;
+      price = recovered < crop.basePrice ? crop.basePrice : recovered;
     }
 
     if (nextSeason == Season.harvest) {

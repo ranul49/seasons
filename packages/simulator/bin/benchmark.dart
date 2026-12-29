@@ -6,80 +6,189 @@ import 'package:simulator/simulator.dart';
 
 void main(List<String> args) {
   final games = args.isNotEmpty ? (int.tryParse(args.first) ?? 120) : 120;
+  final cropsFile =
+      args.length > 1 ? args[1] : '../game_data/tuned_crops.json';
+  final boardFile =
+      args.length > 2 ? args[2] : '../game_data/tuned_board_and_cards.json';
+
   final cropsJson = jsonDecode(
-    File('../game_data/tuned_crops.json').readAsStringSync(),
+    File(cropsFile).readAsStringSync(),
   ) as Map<String, dynamic>;
   final boardJson = jsonDecode(
-    File('../game_data/tuned_board_and_cards.json').readAsStringSync(),
+    File(boardFile).readAsStringSync(),
   ) as Map<String, dynamic>;
   final config = GameConfig.fromJson(
     cropsJson: cropsJson,
     boardAndCardsJson: boardJson,
   );
 
-  final seats = const [
+  final symmetricSeats = const [
+    (id: 'p1', name: 'Seat1', bot: HeuristicBot(cropPreference: BotCropPreference.balanced)),
+    (id: 'p2', name: 'Seat2', bot: HeuristicBot(cropPreference: BotCropPreference.balanced)),
+    (id: 'p3', name: 'Seat3', bot: HeuristicBot(cropPreference: BotCropPreference.balanced)),
+    (id: 'p4', name: 'Seat4', bot: HeuristicBot(cropPreference: BotCropPreference.balanced)),
+  ];
+
+  final mixedSeats = const [
     (id: 'p1', name: 'Balanced', bot: HeuristicBot(cropPreference: BotCropPreference.balanced)),
     (id: 'p2', name: 'Staples', bot: HeuristicBot(cropPreference: BotCropPreference.preferStaples)),
     (id: 'p3', name: 'CashCrops', bot: HeuristicBot(cropPreference: BotCropPreference.preferCashCrops)),
     (id: 'p4', name: 'Perishables', bot: HeuristicBot(cropPreference: BotCropPreference.preferPerishables)),
   ];
 
-  final comp = SimulationRunner.runBatch(
+  final compSym = SimulationRunner.runBatch(
     config: config,
-    seats: seats,
+    seats: symmetricSeats,
     games: games,
     startSeed: 1000,
     mode: GameMode.competitive,
     maxActionsPerGame: 6000,
   );
 
-  print('=== COMPETITIVE MONOPOLY BENCHMARK ($games games, 4 bots) ===');
-  print(
-    'Completed: ${comp.completedGames}/${comp.gamesRun} '
-    '(${(comp.completedGames * 100 / comp.gamesRun).toStringAsFixed(1)}%), '
-    'Stalemates: ${comp.stalemates}',
+  _printCompetitiveReport(
+    title: 'COMPETITIVE BENCHMARK - SYMMETRIC SEATS ($games games, 4x Balanced)',
+    config: config,
+    summary: compSym,
+    seatLabels: const ['p1', 'p2', 'p3', 'p4'],
   );
-  print(
-    'Avg Rounds: ${comp.avgRounds.toStringAsFixed(1)}, '
-    'Avg Years: ${comp.avgYears.toStringAsFixed(1)}',
+
+  final compMix = SimulationRunner.runBatch(
+    config: config,
+    seats: mixedSeats,
+    games: games,
+    startSeed: 2000,
+    mode: GameMode.competitive,
+    maxActionsPerGame: 6000,
   );
-  print(
-    'Trades Accepted: ${comp.totalTradesAccepted}, '
-    'Upgrades Built: ${comp.totalUpgrades}, '
-    'Conservatories Built: ${comp.totalConservatories}, '
-    '32-GH Shortages Hit: ${comp.shortageGames} games, '
-    'Bankruptcies: ${comp.totalBankruptcies}, '
-    'Disasters: ${comp.totalDisasters}',
+
+  _printCompetitiveReport(
+    title: 'COMPETITIVE BENCHMARK - MIXED STRATEGIES ($games games)',
+    config: config,
+    summary: compMix,
+    seatLabels: const ['p1', 'p2', 'p3', 'p4'],
+    compact: true,
   );
-  print('Wins by Seat/Strategy: ${comp.winsByPlayerId}');
-  print('Winner Completed Color Groups:');
-  for (final group in config.colorGroups) {
-    final wins = comp.winsByColorGroup[group.id] ?? 0;
-    final pct = comp.completedGames > 0
-        ? (wins * 100 / comp.completedGames).toStringAsFixed(1)
-        : '0.0';
-    print('  Group ${group.id} (${group.name}, H\$${group.houseCost}): $wins ($pct% of completed games)');
-  }
-  print('Sold Batches by Crop: ${comp.soldBatchesByCrop}');
-  print('Spoiled Batches by Crop: ${comp.spoiledBatchesByCrop}');
 
   final coopGames = games ~/ 2;
   final coop = SimulationRunner.runBatch(
     config: config,
-    seats: seats,
+    seats: symmetricSeats,
     games: coopGames,
     startSeed: 5000,
     mode: GameMode.coop,
     maxActionsPerGame: 6000,
   );
 
-  print('\n=== CO-OP BENCHMARK ($coopGames games, target \$${config.rules.coopWealthTarget}) ===');
+  final coopWinRate =
+      coop.gamesRun == 0 ? 0.0 : coop.coopWins * 100.0 / coop.gamesRun;
   print(
-    'Co-op Wins: ${coop.coopWins}, Co-op Losses: ${coop.coopLosses}, '
-    'Stalemates: ${coop.stalemates}, Avg Rounds: ${coop.avgRounds.toStringAsFixed(1)}',
+    '\n=== CO-OP BENCHMARK ($coopGames games, target \$${config.rules.coopWealthTarget}, '
+    'onSeason=${config.rules.coopDisasterOnSeasonChange}, '
+    'autoEveryNRounds=${config.rules.coopAutoDisasterEveryNRounds}, '
+    'escalationPerYear=${config.rules.coopDisasterEscalationPerYear}) ===',
+  );
+  print(
+    'Co-op Win Rate: ${coopWinRate.toStringAsFixed(1)}% '
+    '(Wins: ${coop.coopWins}, Losses: ${coop.coopLosses}, '
+    'Stalemates/Limits: ${coop.stalemates}), '
+    'EndReasons: ${coop.endReasonCounts}, '
+    'Avg Rounds: ${coop.avgRounds.toStringAsFixed(1)}',
+  );
+  print(
+    'Stall Landings: ${coop.stallLandingsPerPlayerPerGame.toStringAsFixed(2)}/player/game '
+    '(${coop.stallLandingRatePct.toStringAsFixed(1)}% of moves), '
+    'Market Sales: ${coop.avgMarketSalesPerPlayerPerGame.toStringAsFixed(2)}/player/game, '
+    'Blocked Harvests: ${(coop.totalHarvestsBlockedByStorage / coop.gamesRun).toStringAsFixed(2)}/game',
+  );
+  print(
+    'Money IN (per game): Start \$${(coop.totalMoneyInStartPayouts / coop.gamesRun).toStringAsFixed(0)}, '
+    'Sales \$${(coop.totalMoneyInMarketSales / coop.gamesRun).toStringAsFixed(0)} | '
+    'Money OUT (per game): Levies \$${(coop.totalMoneyOutLevies / coop.gamesRun).toStringAsFixed(0)}',
   );
   print(
     'Upgrades: ${coop.totalUpgrades}, Conservatories: ${coop.totalConservatories}, '
     'Disasters: ${coop.totalDisasters}, Bankruptcies: ${coop.totalBankruptcies}',
   );
+}
+
+void _printCompetitiveReport({
+  required String title,
+  required GameConfig config,
+  required BatchSummary summary,
+  required List<String> seatLabels,
+  bool compact = false,
+}) {
+  print('\n=== $title ===');
+  print(
+    'Completed: ${summary.completedGames}/${summary.gamesRun} '
+    '(${(summary.completedGames * 100 / summary.gamesRun).toStringAsFixed(1)}%), '
+    'Limits/Stalls: ${summary.stalemates}, '
+    'EndReasons: ${summary.endReasonCounts}',
+  );
+  print(
+    'Avg Rounds: ${summary.avgRounds.toStringAsFixed(1)}, '
+    'Avg Years: ${summary.avgYears.toStringAsFixed(1)}, '
+    'First Purchase Round: ${summary.avgFirstPurchaseRound.toStringAsFixed(1)} '
+    '(${summary.gamesWithPurchase}/${summary.gamesRun} games)',
+  );
+  print(
+    'Stall Landings: ${summary.stallLandingsPerPlayerPerGame.toStringAsFixed(2)}/player/game '
+    '(${summary.stallLandingRatePct.toStringAsFixed(1)}% of ${summary.totalMoveLandings} moves), '
+    'Market Sales: ${summary.avgMarketSalesPerPlayerPerGame.toStringAsFixed(2)}/player/game',
+  );
+  print(
+    'Harvests Blocked (no storage): '
+    '${(summary.totalHarvestsBlockedByStorage / summary.gamesRun).toStringAsFixed(2)}/game '
+    '(${(summary.totalHarvestsBlockedByStorage / (summary.gamesRun * summary.seatCount)).toStringAsFixed(2)}/player/game)',
+  );
+
+  final g = summary.gamesRun;
+  final moneyInStart = summary.totalMoneyInStartPayouts / g;
+  final moneyInSales = summary.totalMoneyInMarketSales / g;
+  final moneyInEmerg = summary.totalMoneyInEmergencySales / g;
+  final moneyOutRent = summary.totalMoneyOutFarmRent / g;
+  final moneyOutInfra = summary.totalMoneyOutInfraTolls / g;
+  final moneyOutLevy = summary.totalMoneyOutLevies / g;
+  print(
+    'Money IN (per game): Start=\$${moneyInStart.toStringAsFixed(0)}, '
+    'Sales=\$${moneyInSales.toStringAsFixed(0)}, '
+    'Emerg=\$${moneyInEmerg.toStringAsFixed(0)} '
+    '(Total Bank-In=\$${(moneyInStart + moneyInSales + moneyInEmerg).toStringAsFixed(0)})',
+  );
+  print(
+    'Money OUT (per game): FarmRent=\$${moneyOutRent.toStringAsFixed(0)}, '
+    'InfraTolls=\$${moneyOutInfra.toStringAsFixed(0)}, '
+    'Levies=\$${moneyOutLevy.toStringAsFixed(0)} '
+    '(P2P Rent+Tolls=\$${(moneyOutRent + moneyOutInfra).toStringAsFixed(0)})',
+  );
+
+  final seatRates = [
+    for (final seat in seatLabels)
+      '$seat:${summary.winsByPlayerId[seat] ?? 0}'
+      '(${((summary.winsByPlayerId[seat] ?? 0) * 100 / summary.gamesRun).toStringAsFixed(1)}%)',
+  ].join(', ');
+  print('Wins by Seat: $seatRates');
+
+  if (!compact) {
+    print('Crop Harvest -> Sell / Spoil:');
+    for (final cropId in config.cropsById.keys) {
+      final harv = summary.harvestedBatchesByCrop[cropId] ?? 0;
+      final sold = summary.soldBatchesByCrop[cropId] ?? 0;
+      final emerg = summary.emergencySoldBatchesByCrop[cropId] ?? 0;
+      final spoil = summary.spoiledBatchesByCrop[cropId] ?? 0;
+      final spoilPct = harv > 0 ? (spoil * 100.0 / harv).toStringAsFixed(1) : '0.0';
+      print(
+        '  $cropId: planted=${summary.plantedByCrop[cropId] ?? 0}, '
+        'harv=$harv, sold=$sold, emerg=$emerg, spoil=$spoil ($spoilPct%)',
+      );
+    }
+    print(
+      'Trades: ${summary.totalTradesAccepted}, '
+      'Upgrades: ${summary.totalUpgrades}, '
+      'Conservatories: ${summary.totalConservatories}, '
+      '32-GH Shortages: ${summary.shortageGames} games, '
+      'Bankruptcies: ${summary.totalBankruptcies}, '
+      'Disasters: ${summary.totalDisasters}',
+    );
+  }
 }

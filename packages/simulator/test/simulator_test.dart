@@ -68,7 +68,7 @@ void main() {
     expect(summary.completedGames + summary.stalemates, 10);
   });
 
-  test('Tuned Monopoly 40-tile config completes competitive and co-op batches cleanly',
+  test('Tuned Monopoly 44-tile config completes competitive and co-op batches cleanly',
       () {
     final tunedCrops = jsonDecode(
       File('../game_data/tuned_crops.json').readAsStringSync(),
@@ -98,6 +98,9 @@ void main() {
     expect(comp.completedGames, greaterThan(0));
     expect(comp.totalTradesAccepted, greaterThan(0));
     expect(comp.totalConservatories, greaterThan(0));
+    expect(comp.avgFirstPurchaseRound, greaterThan(0));
+    expect(comp.totalStallLandings, greaterThan(0));
+    expect(comp.totalMoneyInStartPayouts, greaterThan(0));
 
     final coop = SimulationRunner.runBatch(
       config: tunedConfig,
