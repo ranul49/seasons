@@ -26,17 +26,17 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Roll 2d6'), findsOneWidget);
+    expect(find.text('Tap dice to roll'), findsOneWidget);
     expect(find.text('Planting • Year 1'), findsOneWidget);
     expect(find.text('FARM-TO-MARKET SUPPLY LOOP'), findsOneWidget);
     expect(find.text('Buy & Plant'), findsOneWidget);
     expect(find.text('Sell at Stalls'), findsOneWidget);
 
-    // Roll 2d6 for Player 1 (triggers 700ms AnimatedDicePair tumble animation)
-    await tester.ensureVisible(find.text('Roll 2d6'));
+    // Tap the dice directly on the board to roll 2d6 for Player 1
+    await tester.ensureVisible(find.text('Tap dice to roll'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Roll 2d6'));
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.text('Tap dice to roll'));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(
       find.byWidgetPredicate(
@@ -359,13 +359,13 @@ void main() {
     await tester.ensureVisible(find.text('Start Game'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start Game'));
-    for (var i = 0; i < 40 && find.text('Roll 2d6').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 40 && find.text('Tap dice to roll').evaluate().isEmpty; i++) {
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();
     }
 
-    expect(find.text('Roll 2d6'), findsOneWidget);
+    expect(find.text('Tap dice to roll'), findsOneWidget);
     expect(find.text('Farmer Ada'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -433,7 +433,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text("I'm Tunde — Ready"));
       await tester.pumpAndSettle();
-      expect(find.text('Roll 2d6'), findsOneWidget);
+      expect(find.text('Tap dice to roll'), findsOneWidget);
     }
 
     // Export deterministic replay and open ReplayViewerScreen

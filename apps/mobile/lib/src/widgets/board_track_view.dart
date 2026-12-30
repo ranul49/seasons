@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import 'animated_dice.dart';
 import 'art_assets.dart';
 import 'game_icons.dart';
 
@@ -101,29 +102,22 @@ class _BoardTrackViewState extends State<BoardTrackView> {
                   ),
                 ),
               ),
-              if (state.lastRoll != null) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.harvestGold.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      'Last roll: ${state.lastRoll!.die1} + ${state.lastRoll!.die2} = ${state.lastRoll!.total}${state.lastRoll!.isDoubles ? ' (Doubles!)' : ''}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.soilDark,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              const SizedBox(width: 8),
+              AnimatedDicePair(
+                die1: state.lastRoll?.die1,
+                die2: state.lastRoll?.die2,
+                rollTick: widget.controller.rollAnimationTick,
+                dieSize: 28,
+                showOutcomeBadge: true,
+                roamBoard: false,
+                canRoll: !widget.controller.isCurrentActorBot &&
+                    !widget.controller.isWaitingForRemotePlayer &&
+                    (state.phase == TurnPhase.awaitingRoll ||
+                        (state.phase == TurnPhase.postRoll &&
+                            state.canRollAgain)),
+                rollPrompt: state.canRollAgain ? 'Doubles!' : 'Tap dice',
+                onTap: () => widget.controller.dispatch(const RollDice()),
+              ),
             ],
           ),
         ),

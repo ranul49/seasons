@@ -894,18 +894,22 @@ class _BoardCenterField extends StatelessWidget {
           width: 1.8,
         ),
       ),
-      clipBehavior: Clip.antiAlias,
       child: Stack(
+        clipBehavior: Clip.none,
         fit: StackFit.expand,
         children: [
-          // Zoomed 1.26x so raw pale frame crops cleanly and countryside stream fills center
-          Transform.scale(
-            scale: 1.26,
-            child: Image.asset(
-              GameArtPaths.boardMeadow,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => CustomPaint(
-                painter: _BoardTerrainPainter(season: state.season),
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12.2),
+              child: Transform.scale(
+                scale: 1.26,
+                child: Image.asset(
+                  GameArtPaths.boardMeadow,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => CustomPaint(
+                    painter: _BoardTerrainPainter(season: state.season),
+                  ),
+                ),
               ),
             ),
           ),
@@ -1064,44 +1068,25 @@ class _BoardCenterField extends StatelessWidget {
                   ],
                 ),
 
-                // Center: Walnut & Felt Dice Arena
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: AppColors.woodLip,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: AppColors.soilDark, width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.28),
-                        offset: const Offset(0, 5),
-                        blurRadius: 10,
-                      ),
-                    ],
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 11),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF2D6A36), Color(0xFF1F4E26)],
-                      ),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: AppColors.brassGold.withValues(alpha: 0.65),
-                        width: 1.4,
-                      ),
-                    ),
-                    child: AnimatedDicePair(
-                      die1: lastRoll?.die1,
-                      die2: lastRoll?.die2,
-                      rollTick: controller.rollAnimationTick,
-                      dieSize: 46,
-                      showOutcomeBadge: true,
-                    ),
-                  ),
+                // Center: Unconfined Dice on the Board — tap directly to roll
+                AnimatedDicePair(
+                  die1: lastRoll?.die1,
+                  die2: lastRoll?.die2,
+                  rollTick: controller.rollAnimationTick,
+                  dieSize: 52,
+                  showOutcomeBadge: true,
+                  roamBoard: true,
+                  canRoll: !controller.isCurrentActorBot &&
+                      !controller.isWaitingForRemotePlayer &&
+                      (state.phase == TurnPhase.awaitingRoll ||
+                          (state.phase == TurnPhase.postRoll &&
+                              state.canRollAgain)),
+                  rollPrompt: controller.currentPlayer.inCustomsHold
+                      ? 'Tap dice (${controller.currentPlayer.customsHoldTries}/3)'
+                      : (state.canRollAgain
+                          ? 'Tap dice for Doubles!'
+                          : 'Tap dice to roll'),
+                  onTap: () => controller.dispatch(const RollDice()),
                 ),
 
                 // Bottom-Mid: Physical Tactile Illustrated Card Stacks

@@ -224,7 +224,7 @@ class _GameScreenState extends State<GameScreen> {
 
     if (needsHop && _hopTimer == null) {
       final initialDelay = diceJustRolled
-          ? const Duration(milliseconds: 240)
+          ? const Duration(milliseconds: 780)
           : const Duration(milliseconds: 60);
       _scheduleNextHop(initialDelay);
     }
@@ -1351,14 +1351,40 @@ class _ActionDock extends StatelessWidget {
               children: [
                 Expanded(
                   flex: 2,
-                  child: TactileGameButton(
-                    label: player.inCustomsHold
-                        ? 'Roll Doubles (${player.customsHoldTries}/3)'
-                        : 'Roll 2d6',
-                    customIcon:
-                        const DiceVectorIcon(size: 18, color: Colors.white),
-                    minHeight: 46,
-                    onPressed: () => controller.dispatch(const RollDice()),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 46),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.cream,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.harvestGold,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const DiceVectorIcon(
+                            size: 18, color: AppColors.soilDark),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            player.inCustomsHold
+                                ? 'Customs Hold (${player.customsHoldTries}/3) — Tap dice on board'
+                                : 'Tap dice on the board to roll',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.soilDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1388,13 +1414,38 @@ class _ActionDock extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: state.canRollAgain
-                      ? TactileGameButton(
-                          label: 'Roll Doubles Again',
-                          customIcon: const DiceVectorIcon(
-                              size: 18, color: Colors.white),
-                          minHeight: 46,
-                          onPressed: () =>
-                              controller.dispatch(const RollDice()),
+                      ? Container(
+                          constraints: const BoxConstraints(minHeight: 46),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: AppColors.harvestGold.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.harvestGold,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              DiceVectorIcon(
+                                  size: 18, color: AppColors.soilDark),
+                              SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'Doubles! Tap dice to roll again',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.soilDark,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         )
                       : TactileGameButton.amber(
                           label: 'End Turn',
