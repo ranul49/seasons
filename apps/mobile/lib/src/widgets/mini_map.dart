@@ -417,56 +417,11 @@ class BoardMiniMap extends StatelessWidget {
     required Color? ownerColor,
   }) {
     final children = <Widget>[
-      if (hasConservatory)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-          decoration: BoxDecoration(
-            color: AppColors.brassGold,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: AppColors.soilDark, width: 0.8),
-          ),
-          child: const Text(
-            '★',
-            style: TextStyle(
-              fontSize: 8.5,
-              height: 1.0,
-              fontWeight: FontWeight.w900,
-              color: AppColors.soilDark,
-            ),
-          ),
-        )
-      else if (houses > 0)
-        Wrap(
-          spacing: 1.5,
-          runSpacing: 1.5,
-          children: [
-            for (var h = 0; h < houses.clamp(0, 4); h++)
-              Container(
-                width: 6.5,
-                height: 6.5,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF86EFAC),
-                  borderRadius: BorderRadius.circular(1.5),
-                  border: Border.all(color: AppColors.soilDark, width: 0.7),
-                ),
-              ),
-          ],
-        )
-      else if (tileState.upgrades.contains(UpgradeType.soil) ||
-          tileState.upgrades.contains(UpgradeType.irrigation))
-        Text(
-          [
-            if (tileState.upgrades.contains(UpgradeType.soil)) 'S',
-            if (tileState.upgrades.contains(UpgradeType.irrigation)) 'I',
-          ].join(''),
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 8,
-            fontWeight: FontWeight.w900,
-          ),
-        )
-      else
-        const SizedBox.shrink(),
+      MiniMapBuildingSilhouettes(
+        tileState: tileState,
+        hasConservatory: hasConservatory,
+        houses: houses,
+      ),
       if (owner != null)
         Container(
           width: 13,
@@ -1379,5 +1334,115 @@ class _CardStackWidget extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Shape-distinct miniature building silhouettes for mini-map tiles:
+/// Soil furrow patch, Irrigation pump, 1–4 pitched Greenhouses, or 1 large Conservatory.
+class MiniMapBuildingSilhouettes extends StatelessWidget {
+  final TileState tileState;
+  final bool hasConservatory;
+  final int houses;
+
+  const MiniMapBuildingSilhouettes({
+    super.key,
+    required this.tileState,
+    required this.hasConservatory,
+    required this.houses,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (hasConservatory) {
+      return Semantics(
+        label: 'Export Conservatory',
+        child: Container(
+          padding: const EdgeInsets.all(1.5),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFEF3C7),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: AppColors.soilDark, width: 0.9),
+          ),
+          child: const UpgradeTierIcon(
+            tier: UpgradeType.conservatory,
+            size: 12,
+            color: AppColors.soilDark,
+          ),
+        ),
+      );
+    }
+
+    if (houses > 0) {
+      return Semantics(
+        label: '$houses Greenhouses',
+        child: Wrap(
+          spacing: 1.2,
+          runSpacing: 1.2,
+          children: [
+            for (var h = 0; h < houses.clamp(0, 4); h++)
+              Container(
+                padding: const EdgeInsets.all(0.8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCFCE7),
+                  borderRadius: BorderRadius.circular(2.5),
+                  border: Border.all(color: AppColors.soilDark, width: 0.75),
+                ),
+                child: const UpgradeTierIcon(
+                  tier: UpgradeType.greenhouse,
+                  size: 8.5,
+                  color: AppColors.soilDark,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final hasSoil = tileState.upgrades.contains(UpgradeType.soil);
+    final hasIrrig = tileState.upgrades.contains(UpgradeType.irrigation);
+    if (hasSoil || hasIrrig) {
+      return Wrap(
+        spacing: 1.5,
+        runSpacing: 1.5,
+        children: [
+          if (hasSoil)
+            Semantics(
+              label: 'Tilled Soil Patch',
+              child: Container(
+                padding: const EdgeInsets.all(1),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3E8DC),
+                  borderRadius: BorderRadius.circular(2.5),
+                  border: Border.all(color: AppColors.soilDark, width: 0.75),
+                ),
+                child: const UpgradeTierIcon(
+                  tier: UpgradeType.soil,
+                  size: 8.5,
+                  color: AppColors.soilDark,
+                ),
+              ),
+            ),
+          if (hasIrrig)
+            Semantics(
+              label: 'Irrigation Pump',
+              child: Container(
+                padding: const EdgeInsets.all(1),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0F2FE),
+                  borderRadius: BorderRadius.circular(2.5),
+                  border: Border.all(color: AppColors.soilDark, width: 0.75),
+                ),
+                child: const UpgradeTierIcon(
+                  tier: UpgradeType.irrigation,
+                  size: 8.5,
+                  color: AppColors.soilDark,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return const SizedBox.shrink();
   }
 }
