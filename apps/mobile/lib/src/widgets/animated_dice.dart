@@ -37,11 +37,16 @@ class AnimatedDicePair extends StatefulWidget {
 }
 
 class _AnimatedDicePairState extends State<AnimatedDicePair>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 820),
   );
+  late final AnimationController _chargeCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 650),
+  );
+  bool _charging = false;
 
   @override
   void didUpdateWidget(covariant AnimatedDicePair oldWidget) {
@@ -54,7 +59,29 @@ class _AnimatedDicePairState extends State<AnimatedDicePair>
   @override
   void dispose() {
     _ctrl.dispose();
+    _chargeCtrl.dispose();
     super.dispose();
+  }
+
+  void _startCharge() {
+    if (!widget.canRoll || _ctrl.isAnimating) return;
+    setState(() => _charging = true);
+    _chargeCtrl.forward(from: 0);
+  }
+
+  void _releaseChargeAndRoll() {
+    if (!_charging) return;
+    setState(() => _charging = false);
+    _chargeCtrl.reset();
+    if (widget.canRoll) {
+      widget.onTap?.call();
+    }
+  }
+
+  void _cancelCharge() {
+    if (!_charging) return;
+    setState(() => _charging = false);
+    _chargeCtrl.reset();
   }
 
   @override
@@ -278,11 +305,31 @@ class _AnimatedDicePairState extends State<AnimatedDicePair>
             diceRow,
             if (widget.canRoll && !rolling) ...[
               const SizedBox(height: 6),
+              if (_charging)
+                AnimatedBuilder(
+                  animation: _chargeCtrl,
+                  builder: (context, _) => SizedBox(
+                    width: widget.dieSize * 2.4,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: _chargeCtrl.value.clamp(0.08, 1.0),
+                        minHeight: 6,
+                        backgroundColor:
+                            AppColors.parchmentBorder.withValues(alpha: 0.45),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          AppColors.harvestGold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (_charging) const SizedBox(height: 4),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.leafGreen,
+                  color: _charging ? AppColors.harvestGold : AppColors.leafGreen,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: Colors.white, width: 1.2),
                   boxShadow: [
@@ -294,7 +341,9 @@ class _AnimatedDicePairState extends State<AnimatedDicePair>
                   ],
                 ),
                 child: Text(
-                  widget.rollPrompt ?? 'Tap dice to roll',
+                  _charging
+                      ? 'Charging roll...'
+                      : (widget.rollPrompt ?? 'Tap dice to roll'),
                   style: const TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w900,
@@ -314,7 +363,9 @@ class _AnimatedDicePairState extends State<AnimatedDicePair>
               : SystemMouseCursors.basic,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: widget.canRoll ? widget.onTap : null,
+            onTapDown: widget.canRoll ? (_) => _startCharge() : null,
+            onTapUp: widget.canRoll ? (_) => _releaseChargeAndRoll() : null,
+            onTapCancel: _cancelCharge,
             child: content,
           ),
         );

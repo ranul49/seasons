@@ -372,6 +372,11 @@ class _GameScreenState extends State<GameScreen> {
                 onPressed: () => _showLogSheet(context, ctrl),
               ),
               IconButton(
+                tooltip: 'Settings',
+                icon: const Icon(Icons.tune_rounded),
+                onPressed: () => _showGameSettingsDialog(context, ctrl),
+              ),
+              IconButton(
                 tooltip: 'Lobby',
                 icon: const Icon(Icons.exit_to_app_rounded),
                 onPressed: () => Navigator.of(context).pop(),
@@ -799,6 +804,76 @@ class _GameScreenState extends State<GameScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  void _showGameSettingsDialog(BuildContext context, GameController ctrl) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          backgroundColor: AppColors.parchment,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: AppColors.soilDark, width: 2),
+          ),
+          title: const Row(
+            children: [
+              Icon(Icons.tune_rounded, color: AppColors.woodMedium),
+              SizedBox(width: 8),
+              Text(
+                'Audio & Haptics',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 17,
+                  color: AppColors.soilDark,
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Sound Effects',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.soilDark,
+                  ),
+                ),
+                value: ctrl.soundEnabled,
+                onChanged: (val) {
+                  ctrl.setSoundEnabled(val);
+                  setModalState(() {});
+                },
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Haptic Feedback',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.soilDark,
+                  ),
+                ),
+                value: ctrl.hapticsEnabled,
+                onChanged: (val) {
+                  ctrl.setHapticsEnabled(val);
+                  setModalState(() {});
+                },
+              ),
+            ],
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Done'),
+            ),
+          ],
         ),
       ),
     );

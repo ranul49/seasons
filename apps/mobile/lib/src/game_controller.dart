@@ -8,6 +8,7 @@ import 'package:simulator/simulator.dart';
 
 import 'services/game_feedback.dart';
 import 'services/room_client.dart';
+import 'services/settings_store.dart';
 import 'theme.dart';
 
 enum ConfigPreset { tuned, baseline }
@@ -123,7 +124,8 @@ class GameController extends ChangeNotifier {
   int _seasonRecapSeq = 0;
   SeasonRecapRecord? _latestSeasonRecap;
   String? _pendingHandoffPlayerId;
-  bool _hapticsEnabled = true;
+  bool _hapticsEnabled = SettingsStore.instance.hapticsEnabled;
+  bool _soundEnabled = SettingsStore.instance.soundEnabled;
 
   GameController({
     required this.config,
@@ -263,9 +265,17 @@ class GameController extends ChangeNotifier {
   bool get isOnline => remoteClient != null;
   String? get pendingHandoffPlayerId => _pendingHandoffPlayerId;
   bool get hapticsEnabled => _hapticsEnabled;
+  bool get soundEnabled => _soundEnabled;
 
   void setHapticsEnabled(bool enabled) {
     _hapticsEnabled = enabled;
+    SettingsStore.instance.setHapticsEnabled(enabled);
+    notifyListeners();
+  }
+
+  void setSoundEnabled(bool enabled) {
+    _soundEnabled = enabled;
+    SettingsStore.instance.setSoundEnabled(enabled);
     notifyListeners();
   }
 
@@ -567,15 +577,24 @@ class GameController extends ChangeNotifier {
         return false;
       }
       if (_hapticsEnabled) _triggerHaptics(action);
+      if (_soundEnabled) _triggerSound(action);
       remoteClient!.sendAction(remoteRoomCode!, action);
       return true;
     }
 
     try {
       final actor = playerById(actingPlayerId);
+      final prevDisasters = _state.disasterDiscard.length;
       final nextState = applyAction(_state, action, config);
+      final disasterTriggered =
+          nextState.disasterDiscard.length > prevDisasters;
       if (_hapticsEnabled && !botsById.containsKey(actor.id)) {
         _triggerHaptics(action);
+      }
+      if (_soundEnabled && !botsById.containsKey(actor.id)) {
+        _triggerSound(action, disasterOccurred: disasterTriggered);
+      } else if (_soundEnabled && disasterTriggered) {
+        GameFeedback.playSound(SoundEffect.stormThunder);
       }
       final drewCard = _applyTransition(
         newState: nextState,
@@ -613,6 +632,37 @@ class GameController extends ChangeNotifier {
         GameFeedback.alert();
       default:
         GameFeedback.buttonTap();
+    }
+  }
+
+  void _triggerSound(GameAction action, {bool disasterOccurred = false}) {
+    if (disasterOccurred) {
+      GameFeedback.playSound(SoundEffect.stormThunder);
+      return;
+    }
+    switch (action) {
+      case RollDice():
+        GameFeedback.playSound(SoundEffect.diceTumble);
+      case HarvestCrop():
+        GameFeedback.playSound(SoundEffect.harvestPop);
+      case TriggerWeatherDisaster():
+        GameFeedback.playSound(SoundEffect.stormThunder);
+      case DeclineBuy():
+      case PlaceBid():
+      case PassAuction():
+        GameFeedback.playSound(SoundEffect.auctionGavel);
+      case BuyTile():
+      case BuyUpgrade():
+      case SellUpgrade():
+      case SellCrop():
+      case EmergencySellCrop():
+      case PayDebt():
+      case MortgageTile():
+      case UnmortgageTile():
+      case PayCustomsHoldFee():
+        GameFeedback.playSound(SoundEffect.coinClink);
+      default:
+        break;
     }
   }
 

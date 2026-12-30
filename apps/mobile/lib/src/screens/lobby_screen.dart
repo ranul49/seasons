@@ -5,6 +5,7 @@ import 'package:rules_engine/rules_engine.dart';
 import 'package:simulator/simulator.dart';
 
 import '../game_controller.dart';
+import '../services/settings_store.dart';
 import '../theme.dart';
 import '../widgets/art_assets.dart';
 import '../widgets/cartoon_chrome.dart';
@@ -148,6 +149,41 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 ),
               ),
               const SizedBox(height: 14),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
+                  'Sound Effects',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    color: AppColors.soilDark,
+                  ),
+                ),
+                value: SettingsStore.instance.soundEnabled,
+                onChanged: (val) {
+                  SettingsStore.instance.setSoundEnabled(val);
+                  setModalState(() {});
+                },
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
+                  'Haptic Feedback',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    color: AppColors.soilDark,
+                  ),
+                ),
+                value: SettingsStore.instance.hapticsEnabled,
+                onChanged: (val) {
+                  SettingsStore.instance.setHapticsEnabled(val);
+                  setModalState(() {});
+                },
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
