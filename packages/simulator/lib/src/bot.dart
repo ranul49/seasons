@@ -107,28 +107,12 @@ class HeuristicBot {
         }
         final ownedInGroup = <int, int>{};
         for (final t in state.tiles) {
-<<<<<<< HEAD
-          if (t.ownerId == debtor.id &&
-              t.upgrades.isNotEmpty &&
-              canSellUpgradeEvenly(state, config, t.index)) {
-            if (t.upgrades.contains(UpgradeType.conservatory)) {
-              return SellUpgrade(t.index, UpgradeType.conservatory);
-            }
-            if (t.upgrades.contains(UpgradeType.greenhouse)) {
-              return SellUpgrade(t.index, UpgradeType.greenhouse);
-            }
-            if (t.upgrades.contains(UpgradeType.irrigation)) {
-              return SellUpgrade(t.index, UpgradeType.irrigation);
-            }
-            return SellUpgrade(t.index, UpgradeType.soil);
-=======
           final def = config.tiles[t.index];
           final gid = def.effectiveColorGroup;
           if (t.ownerId == debtor.id &&
               def.type == TileType.farm &&
               gid != null) {
             ownedInGroup[gid] = (ownedInGroup[gid] ?? 0) + 1;
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
           }
         }
         // Step 1: mortgage strategic tiles (multi-farm sets, routes, depots, stalls) first.
@@ -567,17 +551,10 @@ class HeuristicBot {
     ];
     if (eligibleFarms.isEmpty) return null;
 
-<<<<<<< HEAD
-    // Step 1: Soil & Irrigation first on any owned monopoly set (evenly).
-    for (final t in eligibleFarms) {
-      if (!canBuildUpgradeEvenly(state, config, t.index)) continue;
-      if (!t.upgrades.contains(UpgradeType.soil)) {
-=======
     // Step 1a: Soil evenly across completed color sets.
     for (final t in eligibleFarms) {
       if (!t.upgrades.contains(UpgradeType.soil) &&
           canBuildUpgradeEvenly(state, config, t.index)) {
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
         final cost = config.upgradeCostFor(t.index, UpgradeType.soil);
         if (player.money >= cost + safetyReserve) {
           return BuyUpgrade(t.index, UpgradeType.soil);

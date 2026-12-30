@@ -196,82 +196,13 @@
       "effect": { "kind": "changeMoney", "amount": 150 }
     },
     {
-<<<<<<< HEAD
-      "id": "cp_bumper_grant",
-      "name": "Agricultural Bank Grant",
-      "description": "Bank settlement error in your favor — collect $200.",
-=======
       "id": "cp_bank_grant",
       "name": "Postal Settlement Favor",
       "description": "Bank transfer error in your favor — collect $200.",
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       "deck": "courierPost",
       "effect": { "kind": "changeMoney", "amount": 200 }
     },
     {
-<<<<<<< HEAD
-      "id": "cp_harvest_gala",
-      "name": "Courier Trade Gala",
-      "description": "Collect $50 from every other active farmer for prize delivery.",
-      "deck": "courierPost",
-      "effect": { "kind": "collectFromEachPlayer", "amount": 50 }
-    },
-    {
-      "id": "cp_freight_surcharge",
-      "name": "Express Freight Surcharge",
-      "description": "Pay $50 for urgent courier route surcharges.",
-      "deck": "courierPost",
-      "effect": { "kind": "changeMoney", "amount": -50 }
-    },
-    {
-      "id": "fg_general_repairs",
-      "name": "Seasonal Infrastructure Repairs",
-      "description": "Pay $25 for each Greenhouse and $100 for each Export Conservatory you own.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "perUpgradeAssessment", "amount": 25, "conservatoryAmount": 100 }
-    },
-    {
-      "id": "fg_street_repairs",
-      "name": "Guild Upgrade Assessment",
-      "description": "Pay $40 per Greenhouse and $115 per Export Conservatory owned.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "perUpgradeAssessment", "amount": 40, "conservatoryAmount": 115 }
-    },
-    {
-      "id": "fg_storm_front_alert",
-      "name": "Storm Front Alert",
-      "description": "Draw and resolve a disaster card immediately.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "triggerDisaster" }
-    },
-    {
-      "id": "fg_coffee_shortage",
-      "name": "Roaster Demand Spike",
-      "description": "Coffee market price rises by $12.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "changeMarketPrice", "cropId": "coffee", "amount": 12 }
-    },
-    {
-      "id": "fg_tomato_glut",
-      "name": "Tomato Market Glut",
-      "description": "Bumper tomato supply drops Tomato market price by $6.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "changeMarketPrice", "cropId": "tomatoes", "amount": -6 }
-    },
-    {
-      "id": "fg_cotton_boom",
-      "name": "Textile Mill Demand",
-      "description": "Mill orders raise Cotton market price by $8.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "changeMarketPrice", "cropId": "cotton", "amount": 8 }
-    },
-    {
-      "id": "fg_rice_export",
-      "name": "Rice Export Boom",
-      "description": "Overseas demand raises Rice market price by $7.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "changeMarketPrice", "cropId": "rice", "amount": 7 }
-=======
       "id": "cp_reserve_matures",
       "name": "Transit Bond Matures",
       "description": "Your courier bond matures — collect $100.",
@@ -284,7 +215,6 @@
       "description": "Pay $100 in highway transit fines.",
       "deck": "courierPost",
       "effect": { "kind": "changeMoney", "amount": -100 }
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
     },
     {
       "id": "fg_windfall_wheat",
@@ -301,60 +231,13 @@
       "effect": { "kind": "addCrop", "cropId": "potatoes", "amount": 1 }
     },
     {
-<<<<<<< HEAD
-      "id": "fg_sugarcane_surplus",
-      "name": "Cane Harvest Surplus",
-      "description": "Gain 1 batch of sugarcane in storage if space allows.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "addCrop", "cropId": "sugarcane", "amount": 1 }
-    },
-    {
-      "id": "fg_corn_windfall",
-      "name": "Co-op Corn Allocation",
-=======
       "id": "fg_corn_reserve",
       "name": "Guild Corn Allocation",
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       "description": "Gain 2 batches of corn in storage if space allows.",
       "deck": "farmersGuild",
       "effect": { "kind": "addCrop", "cropId": "corn", "amount": 2 }
     },
     {
-<<<<<<< HEAD
-      "id": "fg_weevil_spoilage",
-      "name": "Barn Pest Outbreak",
-      "description": "Lose 1 batch of stored wheat to grain weevils.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "removeCrop", "cropId": "wheat", "amount": 1 }
-    },
-    {
-      "id": "fg_ideal_rains",
-      "name": "Ideal Growing Rains",
-      "description": "All of your planted crops advance +1 season of growth.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "advanceGrowingCrops", "amount": 1 }
-    },
-    {
-      "id": "fg_early_warmth",
-      "name": "Early Spring Sun",
-      "description": "Warm weather speeds all of your planted crops by +1 season.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "advanceGrowingCrops", "amount": 1 }
-    },
-    {
-      "id": "fg_yield_subsidy",
-      "name": "Bumper Yield Rebate",
-      "description": "Collect $35 per farm you own from the Farmer's Guild.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "perFarmMoney", "amount": 35 }
-    },
-    {
-      "id": "fg_seed_cost_spike",
-      "name": "Fertilizer & Seed Price Spike",
-      "description": "Pay $30 per farm you own for higher seasonal planting inputs.",
-      "deck": "farmersGuild",
-      "effect": { "kind": "perFarmMoney", "amount": -30 }
-=======
       "id": "fg_berry_spoilage",
       "name": "Crate Spoilage Recall",
       "description": "Discard 1 batch of tomatoes from storage due to mold inspection.",
@@ -444,7 +327,6 @@
       "description": "Draw and resolve a weather disaster card immediately.",
       "deck": "farmersGuild",
       "effect": { "kind": "triggerDisaster" }
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
     }
   ],
   "disasterCards": [

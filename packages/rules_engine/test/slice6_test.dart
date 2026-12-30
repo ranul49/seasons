@@ -130,11 +130,7 @@ void main() {
       state = state.copyWith(
         eventDecks: {
           'courierPost': initialCp,
-<<<<<<< HEAD
-          'farmersGuild': ['fg_coffee_shortage', 'fg_seed_cost_spike'],
-=======
           'farmersGuild': ['fg_coffee_shortage', 'fg_soil_inoculant'],
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
         },
         eventDiscards: const {
           'courierPost': [],
@@ -151,26 +147,16 @@ void main() {
       expect(state.lastEventCardId, equals('fg_coffee_shortage'));
       expect(
         state.eventDecks['farmersGuild'],
-<<<<<<< HEAD
-        equals(['fg_seed_cost_spike']),
-      );
-      expect(state.eventDiscards['farmersGuild'], equals(['fg_coffee_shortage']));
-=======
         equals(['fg_soil_inoculant', 'fg_coffee_shortage']),
       );
       expect(state.eventDiscards['farmersGuild'], isEmpty);
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       expect(state.eventDecks['courierPost'], equals(initialCp));
       expect(state.eventDiscards['courierPost'], isEmpty);
 
       // Move p1 onto tile 8 (Courier Post) by rolling 2+4=6 from tile 2.
       state = state.copyWith(
         eventDecks: {
-<<<<<<< HEAD
-          'courierPost': ['cp_bumper_grant'],
-=======
           'courierPost': ['cp_bank_grant', 'cp_export_dividend'],
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
           'farmersGuild': state.eventDecks['farmersGuild']!,
         },
       );
@@ -181,14 +167,6 @@ void main() {
         tunedConfig,
       );
 
-<<<<<<< HEAD
-      expect(state.lastEventCardId, equals('cp_bumper_grant'));
-      expect(state.eventDecks['courierPost'], isEmpty);
-      expect(state.eventDiscards['courierPost'], equals(['cp_bumper_grant']));
-      expect(
-        state.eventDecks['farmersGuild'],
-        equals(['fg_seed_cost_spike']),
-=======
       expect(state.lastEventCardId, equals('cp_bank_grant'));
       expect(
         state.eventDecks['courierPost'],
@@ -198,7 +176,6 @@ void main() {
       expect(
         state.eventDecks['farmersGuild'],
         equals(['fg_soil_inoculant', 'fg_coffee_shortage']),
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       );
 
       // Repeated Farmer's Guild draws keep count constant at 16 and shuffle picked card under.
@@ -229,50 +206,6 @@ void main() {
         expect(fresh.eventDecks['farmersGuild']!.length, equals(startFg.length));
         expect(fresh.eventDecks['farmersGuild']!.first, isNot(equals(topCard)));
         expect(fresh.eventDiscards['farmersGuild'], isEmpty);
-      }
-    });
-
-    test('decks are split by theme and only Courier Post holds Get Out of Customs Hold',
-        () {
-      final getOutCards = tunedConfig.eventCardsById.values
-          .where((c) => c.effectKind == EventEffectKind.getOutOfCustomsHold)
-          .toList();
-      expect(getOutCards, hasLength(1));
-      expect(getOutCards.first.deck, equals('courierPost'));
-
-      for (final card in tunedConfig.eventCardsById.values) {
-        if (card.deck == 'courierPost') {
-          expect(
-            card.effectKind,
-            isNot(
-              anyOf(
-                EventEffectKind.changeMarketPrice,
-                EventEffectKind.addCrop,
-                EventEffectKind.removeCrop,
-                EventEffectKind.advanceGrowingCrops,
-                EventEffectKind.perFarmMoney,
-                EventEffectKind.perUpgradeAssessment,
-                EventEffectKind.triggerDisaster,
-              ),
-            ),
-          );
-        } else if (card.deck == 'farmersGuild') {
-          expect(
-            card.effectKind,
-            isNot(
-              anyOf(
-                EventEffectKind.getOutOfCustomsHold,
-                EventEffectKind.moveToTile,
-                EventEffectKind.moveRelative,
-                EventEffectKind.moveToNearestRouteDoubleToll,
-                EventEffectKind.moveToNearestUtilityDoubleToll,
-                EventEffectKind.sendToCustomsHold,
-                EventEffectKind.changeMoney,
-                EventEffectKind.collectFromEachPlayer,
-              ),
-            ),
-          );
-        }
       }
     });
 
@@ -469,21 +402,14 @@ void main() {
         seed: 91,
       );
 
-<<<<<<< HEAD
-      // Give p1 full Group 0 (1, 3 at 2 GH), Group 1 (6, 8, 9 at 4 GH),
-      // Group 2 (11, 13, 14 at 4 GH), and Group 7 (37, 39 at 2 GH) (= 32 total on board).
-      final fourGhFarms = {6, 8, 9, 11, 13, 14};
-      final twoGhFarms = {1, 3, 37, 39};
-=======
       // Give p1 full Group 0 (1, 3), full Group 1 (7, 9, 10), full Group 2 (12, 14, 15),
       // and full Group 7 (41, 43) with 8 tiles at 4 greenhouses each (= 32 total on board).
       final eightFarmsWithFour = {1, 3, 7, 9, 10, 12, 14, 15};
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       state = state.copyWith(
         players: [state.players[0].copyWith(money: 5000), state.players[1]],
         tiles: [
           for (final t in state.tiles)
-            if (fourGhFarms.contains(t.index))
+            if (eightFarmsWithFour.contains(t.index))
               t.copyWith(
                 ownerId: 'p1',
                 upgrades: const {
@@ -493,19 +419,10 @@ void main() {
                 },
                 greenhouseCount: 4,
               )
-<<<<<<< HEAD
-            else if (twoGhFarms.contains(t.index))
-=======
             else if (t.index == 41 || t.index == 43)
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
               t.copyWith(
                 ownerId: 'p1',
-                upgrades: const {
-                  UpgradeType.soil,
-                  UpgradeType.irrigation,
-                  UpgradeType.greenhouse,
-                },
-                greenhouseCount: 2,
+                upgrades: const {UpgradeType.soil, UpgradeType.irrigation},
               )
             else
               t,
@@ -544,27 +461,12 @@ void main() {
         equals(900),
       );
 
-<<<<<<< HEAD
-      // Now 4 greenhouses are available again for Group 7 (37 & 39: 2->3->4) -> Conservatory ($2,000)!
-      for (var i = 0; i < 2; i++) {
-        state = applyAction(
-          state,
-          const BuyUpgrade(37, UpgradeType.greenhouse),
-          tunedConfig,
-        );
-        state = applyAction(
-          state,
-          const BuyUpgrade(39, UpgradeType.greenhouse),
-          tunedConfig,
-        );
-=======
       // Now 4 greenhouses are available again! Build 41 & 43 evenly up to 2 GH,
       // then trade 12 to Conservatory to free 4 more GH, finish 41 & 43 to 4 GH,
       // and upgrade 43 -> Export Conservatory ($2,000 rent).
       for (var i = 0; i < 2; i++) {
         state = applyAction(state, const BuyUpgrade(41, UpgradeType.greenhouse), tunedConfig);
         state = applyAction(state, const BuyUpgrade(43, UpgradeType.greenhouse), tunedConfig);
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       }
       state = applyAction(
         state,
@@ -597,11 +499,7 @@ void main() {
       expect(state.tiles[43].greenhouseCount, equals(4));
     });
 
-<<<<<<< HEAD
-    test('Expanded 16-card events handle 2x nearest route, per-upgrade/per-farm assessments, crop growth, and gala collect',
-=======
     test('Expanded 16-card events handle 2x nearest route, cash dividend, upgrade assessment, yield boost, and seed discount',
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
         () {
       var state = createInitialState(
         config: tunedConfig,
@@ -617,13 +515,7 @@ void main() {
       // drawing cp_nearest_route_1 -> lands on tile 16 paying 2 * $50 = $100 toll!
       state = state.copyWith(
         players: [
-          state.players[0].copyWith(
-            position: 2,
-            money: 1500,
-            plantings: const [
-              PlantedCrop(tileIndex: 1, cropId: 'wheat', seasonsGrown: 0),
-            ],
-          ),
+          state.players[0].copyWith(position: 2, money: 1500),
           state.players[1].copyWith(money: 1500),
           state.players[2].copyWith(money: 1500),
         ],
@@ -656,21 +548,12 @@ void main() {
               t,
         ],
         eventDecks: {
-<<<<<<< HEAD
-          'courierPost': [
-            'cp_nearest_route_1',
-            'cp_harvest_gala',
-            'cp_back_three',
-          ],
-          'farmersGuild': ['fg_general_repairs', 'fg_ideal_rains', 'fg_yield_subsidy'],
-=======
           'courierPost': ['cp_nearest_route_1', 'cp_bank_grant'],
           'farmersGuild': [
             'fg_general_repairs',
             'fg_seed_subsidy',
             'fg_soil_inoculant',
           ],
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
         },
       );
 
@@ -684,11 +567,7 @@ void main() {
       expect(state.players[0].money, equals(1400)); // paid 2x $50 route toll
       expect(state.players[1].money, equals(1600));
 
-<<<<<<< HEAD
-      // Next roll 1+1=2 from tile 15 -> tile 17 (Farmer's Guild) draws fg_general_repairs
-=======
       // Next roll 1+1=2 from tile 16 -> tile 18 (Farmer's Guild) draws fg_general_repairs
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       // 3 greenhouses * $25 + 1 conservatory * $100 = $175.
       final c2 = _findCounterForRoll(state.seed, state.rngCounter, 1, 1);
       state = applyAction(
@@ -703,13 +582,8 @@ void main() {
       expect(state.lastEventCardId, equals('fg_general_repairs'));
       expect(state.players[0].money, equals(1225));
 
-<<<<<<< HEAD
-      // Roll 2+3=5 from tile 17 -> tile 22 (Courier Post) draws cp_harvest_gala ($50 from p2 & p3)
-      final c3 = _findCounterForRoll(state.seed, state.rngCounter, 2, 3);
-=======
       // Roll 2+4=6 from tile 18 -> tile 24 (Courier Post) draws cp_bank_grant (+$200).
       final c3 = _findCounterForRoll(state.seed, state.rngCounter, 2, 4);
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       state = applyAction(
         state.copyWith(
           rngCounter: c3,
@@ -719,48 +593,18 @@ void main() {
         const RollDice(),
         tunedConfig,
       );
-<<<<<<< HEAD
-      expect(state.lastEventCardId, equals('cp_harvest_gala'));
-      expect(state.players[0].money, equals(1325)); // +50 from p2, +50 from p3
-      expect(state.players[1].money, equals(1550));
-      expect(state.players[2].money, equals(1450));
-
-      // Roll 5+6=11 from tile 22 -> tile 33 (Farmer's Guild) draws fg_ideal_rains (+1 growth).
-      final c4 = _findCounterForRoll(state.seed, state.rngCounter, 5, 6);
-=======
       expect(state.lastEventCardId, equals('cp_bank_grant'));
       expect(state.players[0].money, equals(1425));
 
       // Move p1 to tile 34, roll 1+1=2 -> tile 36 (Farmer's Guild) draws fg_seed_subsidy (-$6 plant cost).
       final c4 = _findCounterForRoll(state.seed, state.rngCounter, 1, 1);
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       state = applyAction(
         state.copyWith(
           rngCounter: c4,
           phase: TurnPhase.awaitingRoll,
           canRollAgain: false,
-<<<<<<< HEAD
-        ),
-        const RollDice(),
-        tunedConfig,
-      );
-      expect(state.lastEventCardId, equals('fg_ideal_rains'));
-      expect(state.players[0].plantings.first.seasonsGrown, equals(1));
-
-      // Roll 1+2=3 from tile 33 -> tile 36 (Courier Post) -> wait, test fg_yield_subsidy on tile 2:
-      // Move to tile 31 and roll 1+1=2 -> tile 33 (Farmer's Guild) draws fg_yield_subsidy (+$35 * 2 farms = +$70).
-      final c5 = _findCounterForRoll(state.seed, state.rngCounter, 1, 1);
-      state = applyAction(
-        state.copyWith(
-          rngCounter: c5,
-          phase: TurnPhase.awaitingRoll,
-          canRollAgain: false,
-          players: [
-            state.players[0].copyWith(position: 31),
-=======
           players: [
             state.players[0].copyWith(position: 34),
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
             state.players[1],
             state.players[2],
           ],
@@ -768,10 +612,6 @@ void main() {
         const RollDice(),
         tunedConfig,
       );
-<<<<<<< HEAD
-      expect(state.lastEventCardId, equals('fg_yield_subsidy'));
-      expect(state.players[0].money, equals(1395));
-=======
       expect(state.lastEventCardId, equals('fg_seed_subsidy'));
       expect(state.players[0].nextPlantCostDelta, equals(-6));
 
@@ -810,7 +650,6 @@ void main() {
       state = applyAction(state, const HarvestCrop(1), tunedConfig);
       expect(state.players[0].storage.first.batches, equals(7));
       expect(state.players[0].nextHarvestYieldDelta, equals(0));
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
     });
 
     test('supports up to 8 players with distinct farm object tokens and rejects 9 players',

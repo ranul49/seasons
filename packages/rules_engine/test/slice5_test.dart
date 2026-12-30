@@ -190,18 +190,6 @@ void main() {
         ],
         seed: 302,
       );
-<<<<<<< HEAD
-      // Region 1 farms: 10, 12, 15. Give all to p1 plus two depots (13, 22 -> cap 8).
-      // To test unprotected vs greenhouse-mitigated under even-building, keep 10 at 2 GH
-      // and 12, 15 at 1 GH (max difference 1).
-      state = _ownTiles(
-        state,
-        'p1',
-        [10, 12, 15],
-        upgrades: {UpgradeType.soil, UpgradeType.irrigation},
-      );
-      state = _ownTiles(state, 'p1', [13, 22]);
-=======
       // Region 1 (Group 2) farms: 12, 14, 15. Give all to p1 plus two depots (13, 25 -> cap 8),
       // and unprotected farm 27 (also targeted by eastern_blight).
       state = _ownTiles(
@@ -211,7 +199,6 @@ void main() {
         upgrades: {UpgradeType.soil, UpgradeType.irrigation},
       );
       state = _ownTiles(state, 'p1', [13, 25, 27]);
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       state = state.copyWith(
         players: [
           state.players[0].copyWith(money: 1000),
@@ -220,61 +207,23 @@ void main() {
         ],
       );
 
-<<<<<<< HEAD
-      // Build evenly: 1 greenhouse each on 10, 12, 15, then a 2nd greenhouse on 10.
-      state = applyAction(
-        state,
-        const BuyUpgrade(10, UpgradeType.greenhouse),
-        config,
-      );
-      state = applyAction(
-        state,
-        const BuyUpgrade(12, UpgradeType.greenhouse),
-        config,
-      );
-      state = applyAction(
-        state,
-        const BuyUpgrade(15, UpgradeType.greenhouse),
-        config,
-      );
-      state = applyAction(
-        state,
-        const BuyUpgrade(10, UpgradeType.greenhouse),
-        config,
-      );
-      expect(state.tiles[10].greenhouseCount, 2);
-=======
       // Build 1 greenhouse evenly across 12, 14, 15, then a 2nd on farm 12.
       state = applyAction(state, const BuyUpgrade(12, UpgradeType.greenhouse), config);
       state = applyAction(state, const BuyUpgrade(14, UpgradeType.greenhouse), config);
       state = applyAction(state, const BuyUpgrade(15, UpgradeType.greenhouse), config);
       state = applyAction(state, const BuyUpgrade(12, UpgradeType.greenhouse), config);
       expect(state.tiles[12].greenhouseCount, 2);
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
 
-      // Region 0 farm 1 (unprotected) + farm 10 (2 GH) with flash_flood / eastern_blight:
-      // Use eastern_blight (targets region 1, destroyGrowingCrops, severity 3) on 10 (2 GH)
-      // and un-upgraded farm 24 (in southern tiles targeted by eastern_blight).
-      state = _ownTiles(state, 'p1', [24]);
       state = state.copyWith(
         currentPlayerId: 'p2',
         phase: TurnPhase.weatherTurn,
-<<<<<<< HEAD
-        disasterDeck: const ['eastern_blight'], // targets region 1 + tile 24, destroyGrowingCrops, severity 3
-=======
         disasterDeck: const ['eastern_blight'], // targets region 1 & tile 27, destroyGrowingCrops, severity 3
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
         disasterDiscard: const [],
         players: [
           state.players[0].copyWith(
             plantings: const [
-<<<<<<< HEAD
-              PlantedCrop(tileIndex: 10, cropId: 'coffee', seasonsGrown: 4),
-              PlantedCrop(tileIndex: 24, cropId: 'coffee', seasonsGrown: 4),
-=======
               PlantedCrop(tileIndex: 12, cropId: 'coffee', seasonsGrown: 4),
               PlantedCrop(tileIndex: 27, cropId: 'coffee', seasonsGrown: 4),
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
             ],
           ),
           state.players[1].copyWith(role: PlayerRole.weather),
@@ -283,13 +232,8 @@ void main() {
       );
 
       // eastern_blight (severity 3):
-<<<<<<< HEAD
-      // - farm 24 (unprotected): crop destroyed!
-      // - farm 10 (irrigation: 3-1=2; 2 greenhouses => 50% mitigation => severity 1, downgraded to reduceYield):
-=======
       // - farm 27 (unprotected): crop destroyed!
       // - farm 12 (irrigation: 3-1=2; 2 greenhouses => 50% mitigation => severity 1, downgraded to reduceYield):
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       //   crop survives with seasonsGrown 4 -> 3!
       state = applyAction(state, const TriggerWeatherDisaster(), config);
       expect(state.players[0].plantings.length, 1);

@@ -456,20 +456,12 @@ class GameController extends ChangeNotifier {
       EventEffectKind.addCrop => '+${card.amount ?? 1} ${card.cropId ?? 'Crop'}',
       EventEffectKind.removeCrop =>
         '-${card.amount ?? 1} ${card.cropId ?? 'Crop'}',
-<<<<<<< HEAD
-      EventEffectKind.advanceGrowingCrops =>
-        'Crops +${card.amount ?? 1} Season Growth',
-      EventEffectKind.perFarmMoney => (card.amount ?? 0) >= 0
-          ? '+\$${card.amount ?? 0}/Farm'
-          : '-\$${-(card.amount ?? 0)}/Farm',
-=======
       EventEffectKind.modifyNextHarvestYield => (card.amount ?? 0) >= 0
           ? 'Next Harvest +${card.amount ?? 0} Batch'
           : 'Next Harvest ${card.amount ?? 0} Batch',
       EventEffectKind.modifyNextPlantCost => (card.amount ?? 0) <= 0
           ? 'Next Seed -\$${-(card.amount ?? 0)}'
           : 'Next Seed +\$${card.amount ?? 0}',
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       EventEffectKind.sendToCustomsHold => 'Sent to Customs Hold',
       EventEffectKind.triggerDisaster => 'Triggers Weather Disaster',
     };

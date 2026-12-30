@@ -519,12 +519,30 @@ GameState _drawAndApplyEventCard(
       return nextState.copyWith(phase: TurnPhase.postRoll);
 
     case EventEffectKind.changeMoney:
-      return _applyCashDeltaOrDebt(
+      final delta = card.amount ?? 0;
+      if (delta >= 0) {
+        nextState = _replacePlayer(
+          nextState,
+          player.copyWith(money: player.money + delta),
+        );
+        return nextState.copyWith(phase: TurnPhase.postRoll);
+      }
+      final cost = -delta;
+      if (player.money < cost) {
+        return nextState.copyWith(
+          phase: TurnPhase.resolvingDebt,
+          pendingDebt: PendingDebt(
+            debtorId: playerId,
+            amount: cost,
+            reason: 'event:${card.id}',
+          ),
+        );
+      }
+      nextState = _replacePlayer(
         nextState,
-        playerId,
-        card.amount ?? 0,
-        reason: 'event:${card.id}',
+        player.copyWith(money: player.money - cost),
       );
+      return nextState.copyWith(phase: TurnPhase.postRoll);
 
     case EventEffectKind.moveToTile:
       final target = card.targetTileIndex!;
@@ -602,12 +620,21 @@ GameState _drawAndApplyEventCard(
       if (totalCost <= 0) {
         return nextState.copyWith(phase: TurnPhase.postRoll);
       }
-      return _applyCashDeltaOrDebt(
+      if (player.money < totalCost) {
+        return nextState.copyWith(
+          phase: TurnPhase.resolvingDebt,
+          pendingDebt: PendingDebt(
+            debtorId: playerId,
+            amount: totalCost,
+            reason: 'event:${card.id}',
+          ),
+        );
+      }
+      nextState = _replacePlayer(
         nextState,
-        playerId,
-        -totalCost,
-        reason: 'event:${card.id}',
+        player.copyWith(money: player.money - totalCost),
       );
+      return nextState.copyWith(phase: TurnPhase.postRoll);
 
     case EventEffectKind.collectFromEachPlayer:
       final perPlayer = card.amount ?? 0;
@@ -680,41 +707,6 @@ GameState _drawAndApplyEventCard(
       }
       return nextState.copyWith(phase: TurnPhase.postRoll);
 
-<<<<<<< HEAD
-    case EventEffectKind.advanceGrowingCrops:
-      final growth = card.amount ?? 1;
-      if (growth > 0 && player.plantings.isNotEmpty) {
-        final boosted = List<PlantedCrop>.unmodifiable([
-          for (final p in player.plantings)
-            p.copyWith(seasonsGrown: p.seasonsGrown + growth),
-        ]);
-        nextState = _replacePlayer(
-          nextState,
-          player.copyWith(plantings: boosted),
-        );
-      }
-      return nextState.copyWith(phase: TurnPhase.postRoll);
-
-    case EventEffectKind.perFarmMoney:
-      final perFarm = card.amount ?? 0;
-      var ownedFarms = 0;
-      for (var i = 0; i < config.tiles.length; i++) {
-        if (config.tiles[i].type == TileType.farm &&
-            nextState.tiles[i].ownerId == playerId) {
-          ownedFarms++;
-        }
-      }
-      final delta = ownedFarms * perFarm;
-      if (delta == 0) {
-        return nextState.copyWith(phase: TurnPhase.postRoll);
-      }
-      return _applyCashDeltaOrDebt(
-        nextState,
-        playerId,
-        delta,
-        reason: 'event:${card.id}',
-      );
-=======
     case EventEffectKind.modifyNextHarvestYield:
       final delta = card.amount ?? 0;
       nextState = _replacePlayer(
@@ -734,7 +726,6 @@ GameState _drawAndApplyEventCard(
         ),
       );
       return nextState.copyWith(phase: TurnPhase.postRoll);
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
 
     case EventEffectKind.sendToCustomsHold:
       return _sendToCustomsHold(
@@ -749,36 +740,6 @@ GameState _drawAndApplyEventCard(
         phase: TurnPhase.postRoll,
       );
   }
-}
-
-GameState _applyCashDeltaOrDebt(
-  GameState state,
-  String playerId,
-  int delta, {
-  required String reason,
-}) {
-  final player = _findPlayer(state, playerId);
-  if (delta >= 0) {
-    return _replacePlayer(
-      state,
-      player.copyWith(money: player.money + delta),
-    ).copyWith(phase: TurnPhase.postRoll);
-  }
-  final cost = -delta;
-  if (player.money < cost) {
-    return state.copyWith(
-      phase: TurnPhase.resolvingDebt,
-      pendingDebt: PendingDebt(
-        debtorId: playerId,
-        amount: cost,
-        reason: reason,
-      ),
-    );
-  }
-  return _replacePlayer(
-    state,
-    player.copyWith(money: player.money - cost),
-  ).copyWith(phase: TurnPhase.postRoll);
 }
 
 GameState _moveToNextMatchingTileAndLand(
@@ -1210,11 +1171,6 @@ GameState _handlePlantCrop(
   if (tileState.ownerId != player.id) {
     throw RuleViolationException('You do not own farm tile $tileIndex.');
   }
-  if (!canSellUpgradeEvenly(state, config, tileIndex)) {
-    throw const RuleViolationException(
-      'Upgrades must be sold evenly across the color group.',
-    );
-  }
   if (tileState.isMortgaged) {
     throw RuleViolationException('Farm tile $tileIndex is mortgaged.');
   }
@@ -1263,11 +1219,6 @@ GameState _handleHarvestCrop(
   }
   if (tileState.ownerId != player.id) {
     throw RuleViolationException('You do not own farm tile $tileIndex.');
-  }
-  if (!canSellUpgradeEvenly(state, config, tileIndex)) {
-    throw const RuleViolationException(
-      'Upgrades must be sold evenly across the color group.',
-    );
   }
   if (tileState.isMortgaged) {
     throw RuleViolationException('Farm tile $tileIndex is mortgaged.');
@@ -1461,11 +1412,6 @@ GameState _handleBuyUpgrade(
   }
   if (tileState.ownerId != player.id) {
     throw RuleViolationException('You do not own farm tile $tileIndex.');
-  }
-  if (!canSellUpgradeEvenly(state, config, tileIndex)) {
-    throw const RuleViolationException(
-      'Upgrades must be sold evenly across the color group.',
-    );
   }
   if (!_hasActiveRegionBonus(
       state, config, player.id, tileDef.effectiveColorGroup)) {
@@ -2821,16 +2767,10 @@ int _effectiveUpgradeLevel(TileState tile, GameConfig config) {
   return _effectiveGreenhouses(tile);
 }
 
-<<<<<<< HEAD
-/// Monotonic upgrade tier (0 = un-upgraded, 1 = soil, 2 = irrigation,
-/// 3..(2+maxGH) = greenhouses, 3+maxGH = conservatory).
-int farmUpgradeLevel(TileState tile, GameConfig config) {
-=======
 /// Normalized upgrade tier rank on a farm across all upgrade levels:
 /// 0 = none, 1 = soil, 2 = irrigation, 3..(2+maxGH) = greenhouses 1..maxGH,
 /// (3+maxGH) = conservatory.
 int upgradeTierRank(TileState tile, GameConfig config) {
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
   if (tile.upgrades.contains(UpgradeType.conservatory)) {
     return 3 + config.rules.maxGreenhousesPerFarm;
   }
@@ -2841,22 +2781,6 @@ int upgradeTierRank(TileState tile, GameConfig config) {
   return 0;
 }
 
-<<<<<<< HEAD
-/// Returns true when [tileIndex] is at the minimum upgrade level in its color
-/// group, so buying one upgrade keeps all farms within 1 level of each other.
-bool canBuildUpgradeEvenly(
-  GameState state,
-  GameConfig config,
-  int tileIndex,
-) {
-  final groupId = config.tiles[tileIndex].effectiveColorGroup;
-  if (groupId == null) return true;
-  final current = farmUpgradeLevel(state.tiles[tileIndex], config);
-  for (var i = 0; i < config.tiles.length; i++) {
-    final def = config.tiles[i];
-    if (def.type == TileType.farm && def.effectiveColorGroup == groupId) {
-      if (farmUpgradeLevel(state.tiles[i], config) < current) {
-=======
 /// Whether [tileIndex] is at the lowest upgrade tier rank in its color group,
 /// allowing the next upgrade step without violating the even-building rule.
 bool canBuildUpgradeEvenly(GameState state, GameConfig config, int tileIndex) {
@@ -2868,7 +2792,6 @@ bool canBuildUpgradeEvenly(GameState state, GameConfig config, int tileIndex) {
     final siblingDef = config.tiles[i];
     if (siblingDef.type == TileType.farm && siblingDef.effectiveColorGroup == gid) {
       if (upgradeTierRank(state.tiles[i], config) < myRank) {
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
         return false;
       }
     }
@@ -2876,22 +2799,6 @@ bool canBuildUpgradeEvenly(GameState state, GameConfig config, int tileIndex) {
   return true;
 }
 
-<<<<<<< HEAD
-/// Returns true when [tileIndex] is at the maximum upgrade level in its color
-/// group, so selling one upgrade keeps all farms within 1 level of each other.
-bool canSellUpgradeEvenly(
-  GameState state,
-  GameConfig config,
-  int tileIndex,
-) {
-  final groupId = config.tiles[tileIndex].effectiveColorGroup;
-  if (groupId == null) return true;
-  final current = farmUpgradeLevel(state.tiles[tileIndex], config);
-  for (var i = 0; i < config.tiles.length; i++) {
-    final def = config.tiles[i];
-    if (def.type == TileType.farm && def.effectiveColorGroup == groupId) {
-      if (farmUpgradeLevel(state.tiles[i], config) > current) {
-=======
 /// Whether [tileIndex] is at the highest upgrade tier rank in its color group,
 /// allowing an upgrade sell-back without violating the even-selling rule.
 bool canSellUpgradeEvenly(GameState state, GameConfig config, int tileIndex) {
@@ -2904,7 +2811,6 @@ bool canSellUpgradeEvenly(GameState state, GameConfig config, int tileIndex) {
     final siblingDef = config.tiles[i];
     if (siblingDef.type == TileType.farm && siblingDef.effectiveColorGroup == gid) {
       if (upgradeTierRank(state.tiles[i], config) > myRank) {
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
         return false;
       }
     }
@@ -2912,8 +2818,6 @@ bool canSellUpgradeEvenly(GameState state, GameConfig config, int tileIndex) {
   return true;
 }
 
-<<<<<<< HEAD
-=======
 /// Effective planting cost for [player] planting [crop], including any active
 /// planting-cost event modifier (clamped at 0).
 int effectivePlantCost(CropDef crop, Player player) {
@@ -2952,7 +2856,6 @@ int expectedHarvestYield(
   return total < 1 ? 1 : total;
 }
 
->>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
 void _validateTileIndex(int tileIndex, GameConfig config) {
   if (tileIndex < 0 || tileIndex >= config.tiles.length) {
     throw RuleViolationException('Invalid tile index $tileIndex.');
