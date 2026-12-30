@@ -98,7 +98,7 @@ void main() {
       seed: 102,
     );
 
-    // Partial Loam Brown ownership (only tile 1) with ripe wheat and 0 storage
+    // Partial Loam Brown ownership (only tile 1) with ripe wheat and full base storage (2/2)
     final partialState = base.copyWith(
       phase: TurnPhase.postRoll,
       tiles: [
@@ -109,6 +109,9 @@ void main() {
         base.players[0].copyWith(
           position: 1,
           startPassCount: 2,
+          storage: const [
+            CropLot(cropId: 'corn', batches: 2, ageInSeasons: 0),
+          ],
           plantings: const [
             PlantedCrop(tileIndex: 1, cropId: 'wheat', seasonsGrown: 2),
           ],

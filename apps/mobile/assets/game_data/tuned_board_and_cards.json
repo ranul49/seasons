@@ -7,7 +7,7 @@
     "customsHoldFee": 50,
     "levyPerFarm": 60,
     "levyPerUpgrade": 38,
-    "baseStorageCapacity": 0,
+    "baseStorageCapacity": 2,
     "depotCapacity": 4,
     "upgradeCosts": {
       "soil": 50,
