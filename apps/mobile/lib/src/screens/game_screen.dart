@@ -59,6 +59,7 @@ class _GameScreenState extends State<GameScreen> {
   int? _seenYear;
   String? _seasonBannerText;
   DrawnCardRecord? _pendingAutoReveal;
+  bool _coopPrepDismissed = false;
 
   @override
   void initState() {
@@ -524,11 +525,22 @@ class _GameScreenState extends State<GameScreen> {
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
             child: SupplyChainMiniPill(controller: ctrl),
           ),
-          if (state.mode == GameMode.coop)
+          if (state.mode == GameMode.coop) ...[
+            if (state.roundNumber == 1 &&
+                state.lastRoll == null &&
+                !_coopPrepDismissed)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+                child: CoopPrepCard(
+                  controller: ctrl,
+                  onDismiss: () => setState(() => _coopPrepDismissed = true),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
               child: CoopCommandPanel(controller: ctrl),
             ),
+          ],
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Center(

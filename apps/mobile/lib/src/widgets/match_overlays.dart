@@ -8,6 +8,160 @@ import 'cartoon_chrome.dart';
 import 'game_icons.dart';
 import 'mini_map.dart';
 
+/// Pre-Turn-1 Co-op briefing card displaying the next storm countdown and the
+/// team's cash gap to [RuleSettings.coopWealthTarget], both read from config.
+class CoopPrepCard extends StatelessWidget {
+  final GameController controller;
+  final VoidCallback? onDismiss;
+
+  const CoopPrepCard({
+    super.key,
+    required this.controller,
+    this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final state = controller.state;
+    final rules = controller.config.rules;
+    final combinedCash = state.players.fold<int>(0, (s, p) => s + p.money);
+    final target = rules.coopWealthTarget;
+    final cashGap = (target - combinedCash).clamp(0, target);
+
+    final String stormHeadline;
+    final String stormSub;
+    if (rules.coopAutoDisasterEveryNRounds > 0) {
+      final every = rules.coopAutoDisasterEveryNRounds;
+      final rem = every - ((state.roundNumber - 1) % every);
+      stormHeadline = 'Next Storm in $rem ${rem == 1 ? 'round' : 'rounds'}';
+      stormSub =
+          'Every $every rounds (+${rules.coopDisasterEscalationPerYear}/yr)';
+    } else if (rules.coopDisasterOnSeasonChange) {
+      final rem = rules.seasonsEveryNRounds;
+      stormHeadline =
+          'Next Storm in $rem ${rem == 1 ? 'round' : 'rounds'}';
+      stormSub = 'Triggers on season change';
+    } else {
+      stormHeadline = 'Event-driven storms';
+      stormSub = 'Triggered by Farmer\'s Guild cards';
+    }
+
+    return ParchmentGameCard(
+      padding: const EdgeInsets.all(12),
+      fillColor: const Color(0xFFFFF8EC),
+      borderColor: AppColors.harvestGold,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.flag_rounded,
+                  size: 18, color: AppColors.harvestGold),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Co-op Prep — Before Turn 1',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13.5,
+                    color: AppColors.soilDark,
+                  ),
+                ),
+              ),
+              if (onDismiss != null)
+                TextButton(
+                  onPressed: onDismiss,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: const Text(
+                    'Ready',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.terracotta.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppColors.terracotta.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        stormHeadline,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.terracotta,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        stormSub,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.mutedText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.leafGreen.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppColors.leafGreen.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Team Cash Gap: \$$cashGap',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.leafGreen,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '\$$combinedCash / \$$target target',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.mutedText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Dedicated Co-op HUD showing shared wealth target, collective depot stock,
 /// escalating Year storm hazard, and player solvency health.
 class CoopCommandPanel extends StatelessWidget {
