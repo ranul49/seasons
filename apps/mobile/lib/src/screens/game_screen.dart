@@ -14,6 +14,7 @@ import '../widgets/game_icons.dart';
 import '../widgets/match_overlays.dart';
 import '../widgets/mini_map.dart';
 import '../widgets/property_card.dart';
+import '../widgets/supply_chain_pill.dart';
 import '../widgets/turn_modals.dart';
 import '../widgets/tutorial_dialog.dart';
 import 'farm_screen.dart';
@@ -518,6 +519,10 @@ class _GameScreenState extends State<GameScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
             child: _PlayerStrip(controller: ctrl),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+            child: SupplyChainMiniPill(controller: ctrl),
           ),
           if (state.mode == GameMode.coop)
             Padding(

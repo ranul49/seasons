@@ -7,6 +7,7 @@ import '../widgets/art_assets.dart';
 import '../widgets/cartoon_chrome.dart';
 import '../widgets/game_icons.dart';
 import '../widgets/property_card.dart';
+import '../widgets/supply_chain_pill.dart';
 
 class FarmScreen extends StatelessWidget {
   final GameController controller;
@@ -32,6 +33,8 @@ class FarmScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        SupplyChainMiniPill(controller: controller),
+        const SizedBox(height: 10),
         ParchmentGameCard(
           padding: const EdgeInsets.all(14),
           fillColor: AppColors.parchment,

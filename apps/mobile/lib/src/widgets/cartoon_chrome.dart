@@ -452,6 +452,7 @@ class _TactileGameButtonState extends State<TactileGameButton> {
               ),
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (widget.customIcon != null) ...[
