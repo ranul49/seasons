@@ -292,7 +292,7 @@ void main() {
 
       // Starting cash $1500, Start payout $150, Royal Valley $400.
       expect(state.players[0].money, equals(1500));
-      expect(tunedConfig.rules.startPayout, equals(150));
+      expect(tunedConfig.rules.startPayout, equals(115));
       expect(tunedConfig.tiles[43].price, equals(400));
 
       // Per-group scaled costs: L1 Soil on Group 0 (tile 1) = $63, L3 GH1 on Group 7 (tile 43) = $375.
