@@ -26,27 +26,29 @@ This guide covers deploying `apps/server` so friends can join room codes (e.g. `
 
 ---
 
-## 3. Step-by-Step Deployment (Example: Fly.io)
+## 3. Step-by-Step Deployment (Fly.io)
 
-1. **Install Fly CLI (`flyctl`)** and sign in:
-   ```bash
+1. **Create accounts:** Sign up for a [Fly.io](https://fly.io) account (card verification required, no charge inside free allowance) and ensure you have this repo cloned locally.
+2. **Install Fly CLI (`flyctl`) on Windows (PowerShell):**
+   ```powershell
+   pwsh -Command "iwr https://fly.io/install.ps1 -useb | iex"
+   ```
+   Then sign in:
+   ```powershell
    fly auth login
    ```
-2. **Initialize from repo root** (using `apps/server/Dockerfile`):
-   ```bash
-   fly launch --dockerfile apps/server/Dockerfile --no-deploy
+3. **Create your app from the repo root** using the included [fly.toml](../apps/server/fly.toml) template (pick a unique app name when prompted, or edit `app = "..."` in `apps/server/fly.toml`):
+   ```powershell
+   fly launch --config apps/server/fly.toml --dockerfile apps/server/Dockerfile --no-deploy
    ```
-3. **Review generated `fly.toml`** (do not commit personal org/secrets):
-   - Ensure `internal_port = 8080`
-   - Ensure `force_https = true`
-   - Health check path `/health`
 4. **Deploy:**
-   ```bash
-   fly deploy --dockerfile apps/server/Dockerfile
+   ```powershell
+   fly deploy --config apps/server/fly.toml --dockerfile apps/server/Dockerfile
    ```
 5. **Verify:**
    - Open `https://<your-app>.fly.dev/health` -> should return `{"status":"ok","rooms":0}`.
-   - In the Seasons app (**Online Room**), set server URL to `wss://<your-app>.fly.dev`, create a room, and share the `FARM-101` code with friends.
+   - Check logs anytime with `fly logs --config apps/server/fly.toml`.
+   - In the Seasons app (**Online Room**), enter `wss://<your-app>.fly.dev`, create a room, and share the `FARM-101` code with friends.
 
 ---
 

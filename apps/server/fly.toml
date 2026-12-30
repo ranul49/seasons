@@ -1,0 +1,35 @@
+# Fly.io configuration template for Seasons authoritative WebSocket server.
+# Replace `app` with your own globally unique Fly app name (or run `fly launch --copy-config`).
+# No secrets are stored in this file.
+
+app = "seasons-farm-server"
+primary_region = "ams"
+
+[build]
+  dockerfile = "apps/server/Dockerfile"
+
+[env]
+  HOST = "0.0.0.0"
+  PORT = "8080"
+  MAX_ROOMS = "100"
+  TURN_TIMEOUT_MS = "45000"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "5s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1
