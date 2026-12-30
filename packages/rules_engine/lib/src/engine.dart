@@ -1237,7 +1237,6 @@ GameState _handleHarvestCrop(
     );
   }
 
-  final buildingLevel = _effectiveUpgradeLevel(tileState, config);
   final yieldBatches = expectedHarvestYield(state, config, tileIndex, player);
   final freeSpace = _freeStorageCapacity(state, config, player);
   if (freeSpace < yieldBatches) {
@@ -1254,10 +1253,8 @@ GameState _handleHarvestCrop(
     ...player.storage,
     CropLot(cropId: crop.id, batches: yieldBatches, ageInSeasons: 0),
   ];
-  final cashGain = buildingLevel * config.rules.greenhouseHarvestCashBonus;
 
   final updatedPlayer = player.copyWith(
-    money: player.money + cashGain,
     nextHarvestYieldDelta: 0,
     plantings: List<PlantedCrop>.unmodifiable(remainingPlantings),
     storage: List<CropLot>.unmodifiable(updatedStorage),
@@ -1488,7 +1485,11 @@ GameState _handleBuyUpgrade(
     }
   }
 
-  final cost = config.upgradeCostFor(tileIndex, upgrade);
+  final cost = config.upgradeCostFor(
+    tileIndex,
+    upgrade,
+    level: upgrade == UpgradeType.greenhouse ? 3 + currentGreenhouses : null,
+  );
   if (player.money < cost) {
     throw RuleViolationException(
       'Insufficient funds for ${upgrade.name} ($cost required, ${player.money} available).',
@@ -1587,7 +1588,12 @@ GameState _handleSellUpgrade(
     }
   }
 
-  final refund = config.upgradeCostFor(tileIndex, upgrade) ~/ 2;
+  final refund = config.upgradeCostFor(
+        tileIndex,
+        upgrade,
+        level: upgrade == UpgradeType.greenhouse ? 2 + currentGreenhouses : null,
+      ) ~/
+      2;
   final updatedPlayer = player.copyWith(money: player.money + refund);
   late final Set<UpgradeType> remainingUpgrades;
   late final int nextGreenhouses;
@@ -2166,7 +2172,12 @@ GameState _handleSellUpgradeForPlayer(
   final player = _findPlayer(state, playerId);
   final tileState = state.tiles[tileIndex];
   final currentGreenhouses = tileState.greenhouseCount;
-  final refund = config.upgradeCostFor(tileIndex, upgrade) ~/ 2;
+  final refund = config.upgradeCostFor(
+        tileIndex,
+        upgrade,
+        level: upgrade == UpgradeType.greenhouse ? 2 + currentGreenhouses : null,
+      ) ~/
+      2;
   final updatedPlayer = player.copyWith(money: player.money + refund);
   late final Set<UpgradeType> remainingUpgrades;
   late final int nextGreenhouses;
@@ -2566,24 +2577,10 @@ GameState _drawAndApplyDisasterCard(GameState state, GameConfig config) {
     final ownerId = tileState.ownerId;
     if (ownerId == null) continue; // unowned tiles are unaffected
 
-    var effectiveSeverity = baseSeverity;
-    if (tileState.upgrades.contains(UpgradeType.irrigation)) {
-      effectiveSeverity -= 1;
-    }
-    final buildingLevel = _effectiveUpgradeLevel(tileState, config);
-    if (effectiveSeverity > 0 && buildingLevel > 0) {
-      final rawPct = buildingLevel * config.rules.greenhouseMitigationPercent;
-      final cappedPct = rawPct > 100 ? 100 : rawPct;
-      effectiveSeverity =
-          (effectiveSeverity * (100 - cappedPct) + 99) ~/ 100;
-    }
+    final effectiveSeverity = baseSeverity;
     if (effectiveSeverity <= 0) continue;
 
-    final effectiveEffect =
-        (card.effectKind == DisasterEffectKind.destroyGrowingCrops &&
-                buildingLevel > 0)
-            ? DisasterEffectKind.reduceYield
-            : card.effectKind;
+    final effectiveEffect = card.effectKind;
 
     final owner = _findPlayer(nextState, ownerId);
     switch (effectiveEffect) {
@@ -2826,8 +2823,8 @@ int effectivePlantCost(CropDef crop, Player player) {
 }
 
 /// Expected harvest yield in batches for [player] harvesting [tileIndex],
-/// combining base (1), full color group (+1), soil (+1), greenhouse bonus,
-/// and any active next-harvest yield event modifier (clamped to at least 1).
+/// combining base (1), full color group (+1), and any active next-harvest
+/// yield event modifier (clamped to at least 1).
 int expectedHarvestYield(
   GameState state,
   GameConfig config,
@@ -2835,7 +2832,6 @@ int expectedHarvestYield(
   Player player,
 ) {
   final tileDef = config.tiles[tileIndex];
-  final tileState = state.tiles[tileIndex];
   final regionBonus = _hasActiveRegionBonus(
     state,
     config,
@@ -2844,15 +2840,7 @@ int expectedHarvestYield(
   )
       ? 1
       : 0;
-  final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
-  final buildingLevel = _effectiveUpgradeLevel(tileState, config);
-  final greenhouseBonus =
-      buildingLevel * config.rules.greenhouseHarvestBonusBatches;
-  final total = 1 +
-      regionBonus +
-      soilBonus +
-      greenhouseBonus +
-      player.nextHarvestYieldDelta;
+  final total = 1 + regionBonus + player.nextHarvestYieldDelta;
   return total < 1 ? 1 : total;
 }
 

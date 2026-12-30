@@ -217,7 +217,7 @@ void main() {
     expect(find.text('If 4 Routes Owned'), findsOneWidget);
     expect(find.text('\$200 toll'), findsOneWidget);
 
-    // Verify top-tier Monopoly Deed Card (Tile 43: Royal Valley, $400 price, $200 house cost, $1,195 GH4 / $1,415 Conservatory rent)
+    // Verify top-tier Monopoly Deed Card (Tile 43: Royal Valley, $400 price, G.0b scaled costs, $2,373 GH4 / $3,153 Conservatory rent)
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -231,10 +231,12 @@ void main() {
 
     expect(find.text('\$400'), findsOneWidget);
     expect(find.text('\$50'), findsOneWidget);
-    expect(find.textContaining('\$200 (sell +\$100)'), findsWidgets);
-    expect(find.textContaining('\$1195 rent'), findsOneWidget);
+    expect(find.textContaining('\$250 (sell +\$125)'), findsOneWidget);
+    expect(find.textContaining('\$375–\$563'), findsOneWidget);
+    expect(find.textContaining('\$625 (sell +\$312)'), findsOneWidget);
+    expect(find.textContaining('\$2373 rent'), findsOneWidget);
     expect(find.text('With Export Conservatory'), findsOneWidget);
-    expect(find.textContaining('\$1415 rent'), findsOneWidget);
+    expect(find.textContaining('\$3153 rent'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();

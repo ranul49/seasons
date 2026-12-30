@@ -295,9 +295,9 @@ void main() {
       expect(tunedConfig.rules.startPayout, equals(150));
       expect(tunedConfig.tiles[43].price, equals(400));
 
-      // Per-group house costs: $50 on Group 0 (tile 1), $200 on Group 7 (tile 43).
-      expect(tunedConfig.upgradeCostFor(1, UpgradeType.soil), equals(50));
-      expect(tunedConfig.upgradeCostFor(43, UpgradeType.greenhouse), equals(200));
+      // Per-group scaled costs: L1 Soil on Group 0 (tile 1) = $63, L3 GH1 on Group 7 (tile 43) = $375.
+      expect(tunedConfig.upgradeCostFor(1, UpgradeType.soil), equals(63));
+      expect(tunedConfig.upgradeCostFor(43, UpgradeType.greenhouse), equals(375));
 
       // Partial ownership of Group 7 (tile 43 only): base rent $50.
       state = state.copyWith(
@@ -323,7 +323,7 @@ void main() {
         equals(100),
       );
 
-      // With Soil, Irrigation, and 1..4 Greenhouses, rent climbs to $1700.
+      // With Soil, Irrigation, and 1..4 Greenhouses, rent climbs to $2373.
       state = state.copyWith(
         tiles: [
           for (final t in state.tiles)
@@ -343,7 +343,7 @@ void main() {
       );
       expect(
         calculateTileToll(state, tunedConfig, tunedConfig.tiles[43], 'p2'),
-        equals(1195),
+        equals(2373),
       );
 
       // Landing on tile 1 (baseRent $2) with p2 owning only tile 1 deducts $2.
@@ -406,7 +406,7 @@ void main() {
       // and full Group 7 (41, 43) with 8 tiles at 4 greenhouses each (= 32 total on board).
       final eightFarmsWithFour = {1, 3, 7, 9, 10, 12, 14, 15};
       state = state.copyWith(
-        players: [state.players[0].copyWith(money: 5000), state.players[1]],
+        players: [state.players[0].copyWith(money: 8000), state.players[1]],
         tiles: [
           for (final t in state.tiles)
             if (eightFarmsWithFour.contains(t.index))
@@ -458,12 +458,12 @@ void main() {
       expect(bankConservatoriesRemaining(state, tunedConfig), equals(11));
       expect(
         calculateTileToll(state, tunedConfig, tunedConfig.tiles[15], 'p1'),
-        equals(710),
+        equals(1185),
       );
 
       // Now 4 greenhouses are available again! Build 41 & 43 evenly up to 2 GH,
       // then trade 12 to Conservatory to free 4 more GH, finish 41 & 43 to 4 GH,
-      // and upgrade 43 -> Export Conservatory ($2,000 rent).
+      // and upgrade 43 -> Export Conservatory ($3,153 rent).
       for (var i = 0; i < 2; i++) {
         state = applyAction(state, const BuyUpgrade(41, UpgradeType.greenhouse), tunedConfig);
         state = applyAction(state, const BuyUpgrade(43, UpgradeType.greenhouse), tunedConfig);
@@ -484,17 +484,17 @@ void main() {
       );
       expect(
         calculateTileToll(state, tunedConfig, tunedConfig.tiles[43], 'p1'),
-        equals(1415),
+        equals(3153),
       );
 
-      // Selling Royal Valley conservatory refunds $100 and restores 4 greenhouses from bank.
+      // Selling Royal Valley conservatory (L7 cost $625) refunds $312 and restores 4 greenhouses from bank.
       final moneyBeforeSell = state.players[0].money;
       state = applyAction(
         state,
         const SellUpgrade(43, UpgradeType.conservatory),
         tunedConfig,
       );
-      expect(state.players[0].money, equals(moneyBeforeSell + 100));
+      expect(state.players[0].money, equals(moneyBeforeSell + 312));
       expect(state.tiles[43].upgrades.contains(UpgradeType.conservatory), isFalse);
       expect(state.tiles[43].greenhouseCount, equals(4));
     });
@@ -646,9 +646,9 @@ void main() {
       expect(state.lastEventCardId, equals('fg_soil_inoculant'));
       expect(state.players[0].nextHarvestYieldDelta, equals(1));
 
-      // Harvest tile 1: base 1 + group 1 + soil 1 + 3 GH + inoculant 1 = 7 batches, resetting delta to 0.
+      // Harvest tile 1: base 1 + group 1 + inoculant 1 = 3 batches, resetting delta to 0.
       state = applyAction(state, const HarvestCrop(1), tunedConfig);
-      expect(state.players[0].storage.first.batches, equals(7));
+      expect(state.players[0].storage.first.batches, equals(3));
       expect(state.players[0].nextHarvestYieldDelta, equals(0));
     });
 
@@ -753,6 +753,107 @@ void main() {
       );
       state = applyAction(state, const SellUpgrade(1, UpgradeType.conservatory), tunedConfig);
       expect(state.tiles[1].greenhouseCount, equals(4));
+    });
+
+    test('G.0, G.0b, and G.0c: rent-only upgrades, 1.25x + 25%/level costs, levy 38, and 7-level payback schedules',
+        () {
+      // G.0b rules & scaling checks
+      expect(tunedConfig.rules.upgradeCostScale, equals(1.25));
+      expect(tunedConfig.rules.upgradeLevelCostGrowth, equals(0.25));
+      expect(tunedConfig.rules.levyPerUpgrade, equals(38));
+      expect(tunedConfig.rules.greenhouseHarvestBonusBatches, equals(0));
+      expect(tunedConfig.rules.greenhouseHarvestCashBonus, equals(0));
+      expect(tunedConfig.rules.greenhouseMitigationPercent, equals(0));
+
+      // G.0b 7-level prices for Group 0 ($50 base) and Group 6 ($200 base)
+      expect(
+        [
+          tunedConfig.upgradeCostFor(1, UpgradeType.soil),
+          tunedConfig.upgradeCostFor(1, UpgradeType.irrigation),
+          for (var l = 3; l <= 6; l++)
+            tunedConfig.upgradeCostFor(1, UpgradeType.greenhouse, level: l),
+          tunedConfig.upgradeCostFor(1, UpgradeType.conservatory),
+        ],
+        equals([63, 78, 94, 109, 125, 141, 156]),
+      );
+      expect(
+        [
+          tunedConfig.upgradeCostFor(34, UpgradeType.soil),
+          tunedConfig.upgradeCostFor(34, UpgradeType.irrigation),
+          for (var l = 3; l <= 6; l++)
+            tunedConfig.upgradeCostFor(34, UpgradeType.greenhouse, level: l),
+          tunedConfig.upgradeCostFor(34, UpgradeType.conservatory),
+        ],
+        equals([250, 313, 375, 438, 500, 563, 625]),
+      );
+
+      // G.0c payback targets & traffic bonuses on colorGroups
+      final groupsById = {for (final g in tunedConfig.colorGroups) g.id: g};
+      expect(groupsById[4]!.l1PaybackRounds, equals(15));
+      expect(groupsById[4]!.l7PaybackRounds, equals(8));
+      expect(groupsById[4]!.trafficBonusPercent, equals(8));
+      expect(groupsById[3]!.trafficBonusPercent, equals(8));
+      expect(groupsById[0]!.l1PaybackRounds, equals(38));
+      expect(groupsById[0]!.l7PaybackRounds, equals(21));
+
+      // G.0c 7-level explicit farmRentSchedule check (Redclay Acre tile 23)
+      final redclaySchedule = tunedConfig.farmRentSchedule(23)!;
+      expect(redclaySchedule.soil, equals(204));
+      expect(redclaySchedule.irrigation, equals(423));
+      expect(redclaySchedule.greenhouses, equals([704, 1059, 1506, 2067]));
+      expect(redclaySchedule.conservatory, equals(2776));
+
+      // G.0 pure rent-only: buying and selling GH4 uses level-6 price ($234 for G2? $422 for G4)
+      // and harvesting gives only base 1 + group 1 = 2 batches with $0 cash bonus.
+      var state = createInitialState(
+        config: tunedConfig,
+        players: const [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+        seed: 909,
+      );
+      state = state.copyWith(
+        phase: TurnPhase.postRoll,
+        tiles: [
+          for (final t in state.tiles)
+            if (t.index == 1 || t.index == 3)
+              t.copyWith(
+                ownerId: 'p1',
+                upgrades: {
+                  UpgradeType.soil,
+                  UpgradeType.irrigation,
+                  UpgradeType.greenhouse,
+                },
+                greenhouseCount: 4,
+              )
+            else
+              t,
+        ],
+        players: [
+          state.players[0].copyWith(
+            money: 1500,
+            tempStorageCapacity: 4,
+            plantings: const [
+              PlantedCrop(tileIndex: 1, cropId: 'wheat', seasonsGrown: 2),
+            ],
+          ),
+          state.players[1],
+        ],
+      );
+      expect(
+        expectedHarvestYield(state, tunedConfig, 1, state.players[0]),
+        equals(2),
+      );
+      state = applyAction(state, const HarvestCrop(1), tunedConfig);
+      expect(state.players[0].money, equals(1500));
+      expect(state.players[0].storage.first.batches, equals(2));
+
+      // Selling GH4 on Group 0 refunds half of level-6 cost ($141 ~/ 2 = $70)
+      state = applyAction(
+        state,
+        const SellUpgrade(1, UpgradeType.greenhouse),
+        tunedConfig,
+      );
+      expect(state.players[0].money, equals(1570));
+      expect(state.tiles[1].greenhouseCount, equals(3));
     });
   });
 }

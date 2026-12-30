@@ -249,6 +249,8 @@ class RuleSettings {
   final int baseStorageCapacity;
   final int depotCapacity;
   final Map<UpgradeType, int> upgradeCosts;
+  final double upgradeCostScale;
+  final double upgradeLevelCostGrowth;
   final int marketSellBonus;
   final int marketRecoveryPerSeason;
   final int emergencySaleMultiplierNumerator;
@@ -288,6 +290,8 @@ class RuleSettings {
       UpgradeType.greenhouse: 90,
       UpgradeType.conservatory: 90,
     },
+    this.upgradeCostScale = 1.0,
+    this.upgradeLevelCostGrowth = 0.0,
     this.marketSellBonus = 2,
     this.marketRecoveryPerSeason = 1,
     this.emergencySaleMultiplierNumerator = 1,
@@ -358,6 +362,8 @@ class RuleSettings {
       baseStorageCapacity: _optInt(j, 'baseStorageCapacity') ?? 0,
       depotCapacity: _optInt(j, 'depotCapacity') ?? 4,
       upgradeCosts: Map.unmodifiable(upgradeCosts),
+      upgradeCostScale: _optDouble(j, 'upgradeCostScale') ?? 1.0,
+      upgradeLevelCostGrowth: _optDouble(j, 'upgradeLevelCostGrowth') ?? 0.0,
       marketSellBonus: _optInt(j, 'marketSellBonus') ?? 2,
       marketRecoveryPerSeason: _optInt(j, 'marketRecoveryPerSeason') ?? 1,
       emergencySaleMultiplierNumerator:
@@ -431,14 +437,26 @@ class GameConfig {
 
   /// Returns the build cost of [upgrade] on [tileIndex], preferring tile-level
   /// [TileDef.houseCost], then color-group [ColorGroupDef.houseCost], and
-  /// falling back to [RuleSettings.upgradeCosts].
-  int upgradeCostFor(int tileIndex, UpgradeType upgrade) {
+  /// falling back to [RuleSettings.upgradeCosts], then scaling by
+  /// [RuleSettings.upgradeCostScale] and [RuleSettings.upgradeLevelCostGrowth].
+  int upgradeCostFor(int tileIndex, UpgradeType upgrade, {int? level}) {
     final tile = tiles[tileIndex];
     final group = colorGroupById(tile.effectiveColorGroup);
-    final custom = tile.houseCost ?? group?.houseCost;
-    if (custom != null) return custom;
-    return rules.upgradeCosts[upgrade] ??
+    final base = tile.houseCost ??
+        group?.houseCost ??
+        rules.upgradeCosts[upgrade] ??
         rules.upgradeCosts[UpgradeType.greenhouse]!;
+    final effectiveLevel = level ??
+        switch (upgrade) {
+          UpgradeType.soil => 1,
+          UpgradeType.irrigation => 2,
+          UpgradeType.greenhouse => 3,
+          UpgradeType.conservatory => 3 + rules.maxGreenhousesPerFarm,
+        };
+    final scaled = base *
+        rules.upgradeCostScale *
+        (1.0 + rules.upgradeLevelCostGrowth * (effectiveLevel - 1));
+    return scaled.round();
   }
 
   /// Returns the landing rent schedule for a farm tile, or `null` when the tile
@@ -457,6 +475,21 @@ class GameConfig {
       return null;
     }
     final fullSet = base * 2;
+    if (tile.houseRents.length >= 7) {
+      return (
+        base: base,
+        fullSet: fullSet,
+        soil: tile.houseRents[0],
+        irrigation: tile.houseRents[1],
+        greenhouses: [
+          tile.houseRents[2],
+          tile.houseRents[3],
+          tile.houseRents[4],
+          tile.houseRents[5],
+        ],
+        conservatory: rules.conservatoryEnabled ? tile.houseRents[6] : null,
+      );
+    }
     final h1 = tile.houseRents.isNotEmpty ? tile.houseRents[0] : fullSet * 3;
     final h2 = tile.houseRents.length > 1 ? tile.houseRents[1] : h1 * 3;
     final h3 = tile.houseRents.length > 2 ? tile.houseRents[2] : h2 * 2;
@@ -728,6 +761,13 @@ int? _optInt(Map<String, dynamic> j, String key) {
     throw ConfigValidationException('Expected int for "$key".');
   }
   return v;
+}
+
+double? _optDouble(Map<String, dynamic> j, String key) {
+  final v = j[key];
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  throw ConfigValidationException('Expected number for "$key".');
 }
 
 List<dynamic> _reqList(Map<String, dynamic> j, String key) {

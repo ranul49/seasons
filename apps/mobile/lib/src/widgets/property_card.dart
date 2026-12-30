@@ -184,16 +184,16 @@ class PropertyDeedCard extends StatelessWidget {
                         'Upgrade & House Costs (Full $groupLabel Set)'),
                     const SizedBox(height: 6),
                     _cardRow(
-                      'Soil (+1 batch)',
+                      'Soil (Level 1)',
                       '\$${config.upgradeCostFor(def.index, UpgradeType.soil)} (sell +\$${config.upgradeCostFor(def.index, UpgradeType.soil) ~/ 2})',
                     ),
                     _cardRow(
-                      'Irrigation (-1 disaster)',
+                      'Irrigation (Level 2)',
                       '\$${config.upgradeCostFor(def.index, UpgradeType.irrigation)} (sell +\$${config.upgradeCostFor(def.index, UpgradeType.irrigation) ~/ 2})',
                     ),
                     _cardRow(
-                      'Greenhouse (max ${rules.maxGreenhousesPerFarm})',
-                      '\$${config.upgradeCostFor(def.index, UpgradeType.greenhouse)} (sell +\$${config.upgradeCostFor(def.index, UpgradeType.greenhouse) ~/ 2})',
+                      'Greenhouse (1..${rules.maxGreenhousesPerFarm})',
+                      '\$${config.upgradeCostFor(def.index, UpgradeType.greenhouse, level: 3)}–\$${config.upgradeCostFor(def.index, UpgradeType.greenhouse, level: 2 + rules.maxGreenhousesPerFarm)}',
                     ),
                     if (rules.conservatoryEnabled)
                       _cardRow(

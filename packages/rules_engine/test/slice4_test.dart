@@ -109,7 +109,7 @@ void main() {
         const BuyUpgrade(1, UpgradeType.irrigation),
         config,
       );
-      expect(state.players[0].money, 500 - 25 * 3);
+      expect(state.players[0].money, 500 - 31 - 31 - 39);
       expect(
         state.tiles[1].upgrades,
         equals({UpgradeType.soil, UpgradeType.irrigation}),
@@ -150,7 +150,7 @@ void main() {
         const SellUpgrade(1, UpgradeType.soil),
         config,
       );
-      expect(state.players[0].money, 425 + 12 + 12);
+      expect(state.players[0].money, 399 + 19 + 15);
 
       // Sell remaining soil on 3 so tile 1 can be mortgaged cleanly.
       state = applyAction(state, const SellUpgrade(3, UpgradeType.soil), config);
@@ -158,7 +158,7 @@ void main() {
       // Now mortgaging farm 1 succeeds (price 60 -> loan 30).
       state = applyAction(state, const MortgageTile(1), config);
       expect(state.tiles[1].isMortgaged, isTrue);
-      expect(state.players[0].money, 461 + 30);
+      expect(state.players[0].money, 433 + 15 + 30);
 
       // While farm 1 is mortgaged, color group bonus is paused so cannot upgrade farm 3.
       expect(
@@ -173,7 +173,7 @@ void main() {
       // Unmortgage farm 1: loan 30 + 10% = 33.
       state = applyAction(state, const UnmortgageTile(1), config);
       expect(state.tiles[1].isMortgaged, isFalse);
-      expect(state.players[0].money, 458);
+      expect(state.players[0].money, 478 - 33);
     });
   });
 
@@ -243,7 +243,7 @@ void main() {
         seed: 220,
       );
       // p1 owns 2 farms (1 with 2 upgrades, 3 with 0 upgrades). Levy tile is index 4.
-      // Levy = 2 * 25 + 2 * 15 = 80.
+      // Levy = 2 * 25 + 2 * 19 = 88.
       state = _ownTiles(
         state,
         'p1',
@@ -258,7 +258,7 @@ void main() {
       state = applyAction(state, const RollDice(), config);
 
       expect(state.players[0].position, 4);
-      expect(state.players[0].money, 500 - 80);
+      expect(state.players[0].money, 500 - 88);
     });
 
     test('event chains have no cap and keepable Get Out card cycles back on use',

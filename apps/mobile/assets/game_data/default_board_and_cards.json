@@ -6,7 +6,7 @@
     "lapsBeforeBuy": 2,
     "customsHoldFee": 50,
     "levyPerFarm": 25,
-    "levyPerUpgrade": 15,
+    "levyPerUpgrade": 19,
     "baseStorageCapacity": 0,
     "depotCapacity": 4,
     "upgradeCosts": {
@@ -15,6 +15,8 @@
       "greenhouse": 25,
       "conservatory": 25
     },
+    "upgradeCostScale": 1.25,
+    "upgradeLevelCostGrowth": 0.25,
     "marketSellBonus": 3,
     "emergencySaleMultiplierNumerator": 1,
     "emergencySaleMultiplierDenominator": 2,
@@ -26,8 +28,8 @@
     "coopAutoDisasterEveryNRounds": 0,
     "coopDisasterOnSeasonChange": true,
     "maxGreenhousesPerFarm": 4,
-    "greenhouseMitigationPercent": 25,
-    "greenhouseHarvestBonusBatches": 1,
+    "greenhouseMitigationPercent": 0,
+    "greenhouseHarvestBonusBatches": 0,
     "greenhouseHarvestCashBonus": 0,
     "maxEventChainDepth": 2,
     "exponentialRouteTolls": true,

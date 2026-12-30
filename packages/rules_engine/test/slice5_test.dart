@@ -97,19 +97,18 @@ void main() {
       expect(state.phase, TurnPhase.weatherTurn);
 
       // TriggerWeatherDisaster draws flash_flood (targets [1, 3], severity 1):
-      // - farm 1 (no irrigation) loses its planted crop.
-      // - farm 3 (irrigation: 1 - 1 = 0) keeps its planted crop!
+      // - Under G.0 pure rent-only upgrades, irrigation does not mitigate disasters,
+      //   so both farm 1 and farm 3 lose their planted crops.
       // - turn advances to p3 awaitingRoll.
       state = applyAction(state, const TriggerWeatherDisaster(), config);
       expect(state.lastDisasterCardId, 'flash_flood');
       expect(state.disasterDiscard, equals(['flash_flood']));
       expect(state.currentPlayerId, 'p3');
       expect(state.phase, TurnPhase.awaitingRoll);
-      expect(state.players[2].plantings.length, 1);
-      expect(state.players[2].plantings.first.tileIndex, 3);
+      expect(state.players[2].plantings.length, 0);
     });
 
-    test('reduceYield and damageStorage respect irrigation reduction and FIFO order',
+    test('reduceYield and damageStorage apply full severity without upgrade mitigation and FIFO order',
         () {
       var state = createInitialState(
         config: config,
@@ -151,8 +150,7 @@ void main() {
       );
 
       // northern_drought (regions [0], reduceYield, severity 2):
-      // - farm 1 drops 2 -> 0
-      // - farm 3 (irrigated) drops 2 -> 1!
+      // - Under G.0 pure rent-only upgrades, both farm 1 and farm 3 drop 2 -> 0.
       state = applyAction(state, const TriggerWeatherDisaster(), config);
       final p1AfterDrought = state.players[0];
       expect(
@@ -165,7 +163,7 @@ void main() {
         p1AfterDrought.plantings
             .firstWhere((p) => p.tileIndex == 3)
             .seasonsGrown,
-        1,
+        0,
       );
 
       // Now trigger storage_rot (regions [2, 3], damageStorage, severity 2):
@@ -231,14 +229,10 @@ void main() {
         ],
       );
 
-      // eastern_blight (severity 3):
-      // - farm 27 (unprotected): crop destroyed!
-      // - farm 12 (irrigation: 3-1=2; 2 greenhouses => 50% mitigation => severity 1, downgraded to reduceYield):
-      //   crop survives with seasonsGrown 4 -> 3!
+      // eastern_blight (destroyGrowingCrops):
+      // Under G.0 pure rent-only upgrades, both farm 27 and farm 12 lose crops.
       state = applyAction(state, const TriggerWeatherDisaster(), config);
-      expect(state.players[0].plantings.length, 1);
-      expect(state.players[0].plantings.first.tileIndex, 12);
-      expect(state.players[0].plantings.first.seasonsGrown, 3);
+      expect(state.players[0].plantings.length, 0);
 
       // Switch back to p1 to harvest farm 12:
       state = state.copyWith(
@@ -254,9 +248,9 @@ void main() {
           state.players[2],
         ],
       );
-      // Harvest farm 12: base 1 + region 1 + soil 1 + 2 greenhouses = 5 batches!
+      // Harvest farm 12: base 1 + region 1 = 2 batches (upgrades are rent-only).
       state = applyAction(state, const HarvestCrop(12), config);
-      expect(state.players[0].storage.first.batches, 5);
+      expect(state.players[0].storage.first.batches, 2);
 
       // Selling 1 greenhouse leaves 1 greenhouse remaining.
       state = applyAction(
@@ -398,8 +392,8 @@ void main() {
 
       expect(state.lastEventCardId, 'fg_storm_front_alert');
       expect(state.lastDisasterCardId, 'northern_drought');
-      // 3 - (2 + 1 escalation - 1 irrigation) = 1 season grown remaining!
-      expect(state.players[0].plantings.first.seasonsGrown, 1);
+      // 3 - (2 + 1 escalation) = 0 seasons grown remaining (upgrades are rent-only).
+      expect(state.players[0].plantings.first.seasonsGrown, 0);
     });
   });
 

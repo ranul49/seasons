@@ -587,19 +587,29 @@ class HeuristicBot {
                 canBuildUpgradeEvenly(state, config, t.index))
               t,
         ]..sort((a, b) {
-            final defA = config.tiles[a.index];
-            final defB = config.tiles[b.index];
             final roiA =
-                (defA.houseRents.length > 2 ? defA.houseRents[2] : 100) /
-                    config.upgradeCostFor(a.index, UpgradeType.greenhouse);
+                (config.farmRentSchedule(a.index)?.greenhouses[2] ?? 100) /
+                    config.upgradeCostFor(
+                      a.index,
+                      UpgradeType.greenhouse,
+                      level: 3 + a.greenhouseCount,
+                    );
             final roiB =
-                (defB.houseRents.length > 2 ? defB.houseRents[2] : 100) /
-                    config.upgradeCostFor(b.index, UpgradeType.greenhouse);
+                (config.farmRentSchedule(b.index)?.greenhouses[2] ?? 100) /
+                    config.upgradeCostFor(
+                      b.index,
+                      UpgradeType.greenhouse,
+                      level: 3 + b.greenhouseCount,
+                    );
             return roiB.compareTo(roiA);
           });
 
         for (final t in candidates) {
-          final cost = config.upgradeCostFor(t.index, UpgradeType.greenhouse);
+          final cost = config.upgradeCostFor(
+            t.index,
+            UpgradeType.greenhouse,
+            level: 3 + t.greenhouseCount,
+          );
           if (player.money >= cost + safetyReserve) {
             return BuyUpgrade(t.index, UpgradeType.greenhouse);
           }
@@ -612,7 +622,11 @@ class HeuristicBot {
             !t.upgrades.contains(UpgradeType.conservatory) &&
             t.greenhouseCount < config.rules.maxGreenhousesPerFarm &&
             canBuildUpgradeEvenly(state, config, t.index)) {
-          final cost = config.upgradeCostFor(t.index, UpgradeType.greenhouse);
+          final cost = config.upgradeCostFor(
+            t.index,
+            UpgradeType.greenhouse,
+            level: 3 + t.greenhouseCount,
+          );
           if (player.money >= cost + safetyReserve + 80) {
             return BuyUpgrade(t.index, UpgradeType.greenhouse);
           }

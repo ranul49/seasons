@@ -710,7 +710,9 @@ class _OwnedTileCard extends StatelessWidget {
                         !tileState.upgrades.contains(UpgradeType.conservatory) &&
                         canSellUpgradeEvenly(state, config, def.index),
                     cost: config.upgradeCostFor(
-                        def.index, UpgradeType.greenhouse),
+                        def.index,
+                        UpgradeType.greenhouse,
+                        level: 3 + greenhouses),
                     onBuy: () => controller.dispatch(
                         BuyUpgrade(def.index, UpgradeType.greenhouse)),
                     onSell: () => controller.dispatch(
