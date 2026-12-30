@@ -343,7 +343,7 @@ void main() {
       );
       expect(
         calculateTileToll(state, tunedConfig, tunedConfig.tiles[43], 'p2'),
-        equals(1700),
+        equals(1195),
       );
 
       // Landing on tile 1 (baseRent $2) with p2 owning only tile 1 deducts $2.
@@ -458,7 +458,7 @@ void main() {
       expect(bankConservatoriesRemaining(state, tunedConfig), equals(11));
       expect(
         calculateTileToll(state, tunedConfig, tunedConfig.tiles[15], 'p1'),
-        equals(900),
+        equals(710),
       );
 
       // Now 4 greenhouses are available again! Build 41 & 43 evenly up to 2 GH,
@@ -484,7 +484,7 @@ void main() {
       );
       expect(
         calculateTileToll(state, tunedConfig, tunedConfig.tiles[43], 'p1'),
-        equals(2000),
+        equals(1415),
       );
 
       // Selling Royal Valley conservatory refunds $100 and restores 4 greenhouses from bank.

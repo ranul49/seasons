@@ -69,12 +69,18 @@ class ColorGroupDef {
   final String name;
   final String colorHex;
   final int? houseCost;
+  final int? l1PaybackRounds;
+  final int? l7PaybackRounds;
+  final int? trafficBonusPercent;
 
   const ColorGroupDef({
     required this.id,
     required this.name,
     required this.colorHex,
     this.houseCost,
+    this.l1PaybackRounds,
+    this.l7PaybackRounds,
+    this.trafficBonusPercent,
   });
 
   factory ColorGroupDef.fromJson(Map<String, dynamic> j) {
@@ -83,6 +89,9 @@ class ColorGroupDef {
       name: _reqString(j, 'name'),
       colorHex: _reqString(j, 'colorHex'),
       houseCost: _optInt(j, 'houseCost'),
+      l1PaybackRounds: _optInt(j, 'l1PaybackRounds'),
+      l7PaybackRounds: _optInt(j, 'l7PaybackRounds'),
+      trafficBonusPercent: _optInt(j, 'trafficBonusPercent'),
     );
   }
 }
