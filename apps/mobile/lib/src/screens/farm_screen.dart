@@ -632,6 +632,11 @@ class _OwnedTileCard extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 8),
+              FarmStageBanner(
+                tileState: tileState,
+                maxGreenhouses: config.rules.maxGreenhousesPerFarm,
+              ),
+              const SizedBox(height: 8),
               if (!fullGroup)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),

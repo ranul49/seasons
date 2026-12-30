@@ -160,6 +160,13 @@ class PropertyDeedCard extends StatelessWidget {
                   const SizedBox(height: 12),
 
                   // Returns & Income Schedule (varies by tile type)
+                  if (def.type == TileType.farm) ...[
+                    FarmStageBanner(
+                      tileState: tileState,
+                      maxGreenhouses: rules.maxGreenhousesPerFarm,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   _sectionTitle('Return & Toll Schedule'),
                   const SizedBox(height: 6),
                   if (def.type == TileType.farm)

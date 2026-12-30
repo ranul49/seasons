@@ -350,72 +350,127 @@ class _UpgradeTierPainter extends CustomPainter {
     final stroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.9 * s
+      ..strokeWidth = 1.75 * s
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
     switch (tier) {
       case UpgradeType.soil:
-        // soil_tier: furrow waves + seedling
-        canvas.drawLine(Offset(3.5 * s, 16.5 * s), Offset(20.5 * s, 16.5 * s), stroke);
-        canvas.drawLine(Offset(5.5 * s, 19.5 * s), Offset(18.5 * s, 19.5 * s), stroke);
-        canvas.drawLine(Offset(12 * s, 16.5 * s), Offset(12 * s, 8.5 * s), stroke);
-        final leaf = Path()
+        // Rich tilled earth mound + bright twin-leaf sprout
+        final mound = Path()
+          ..moveTo(3 * s, 19.5 * s)
+          ..quadraticBezierTo(12 * s, 13.5 * s, 21 * s, 19.5 * s)
+          ..close();
+        canvas.drawPath(
+          mound,
+          Paint()..color = const Color(0xFF9C6644).withValues(alpha: 0.35),
+        );
+        canvas.drawPath(mound, stroke);
+        canvas.drawLine(
+          Offset(6 * s, 19.5 * s),
+          Offset(18 * s, 19.5 * s),
+          stroke,
+        );
+        canvas.drawLine(
+          Offset(12 * s, 16.5 * s),
+          Offset(12 * s, 8 * s),
+          stroke,
+        );
+        final rightLeaf = Path()
           ..moveTo(12 * s, 11 * s)
-          ..quadraticBezierTo(17 * s, 11 * s, 17.5 * s, 5.5 * s)
+          ..quadraticBezierTo(17.5 * s, 11 * s, 18 * s, 5.5 * s)
           ..quadraticBezierTo(12.5 * s, 5.5 * s, 12 * s, 11 * s);
-        canvas.drawPath(leaf, stroke);
+        final leftLeaf = Path()
+          ..moveTo(12 * s, 12.5 * s)
+          ..quadraticBezierTo(7.5 * s, 12.5 * s, 7 * s, 8 * s)
+          ..quadraticBezierTo(11.5 * s, 8 * s, 12 * s, 12.5 * s);
+        final leafFill = Paint()
+          ..color = const Color(0xFF4CAF50).withValues(alpha: 0.45);
+        canvas.drawPath(rightLeaf, leafFill);
+        canvas.drawPath(leftLeaf, leafFill);
+        canvas.drawPath(rightLeaf, stroke);
+        canvas.drawPath(leftLeaf, stroke);
         break;
 
       case UpgradeType.irrigation:
-        // irrigation_tier: water droplet
+        // Sky-blue water droplet + specular highlight + ripple
         final drop = Path()
-          ..moveTo(12 * s, 3.5 * s)
-          ..cubicTo(12 * s, 3.5 * s, 18.5 * s, 10.5 * s, 18.5 * s, 14.5 * s)
+          ..moveTo(12 * s, 3 * s)
+          ..cubicTo(12 * s, 3 * s, 18.2 * s, 10 * s, 18.2 * s, 14 * s)
           ..arcToPoint(
-            Offset(5.5 * s, 14.5 * s),
-            radius: Radius.circular(6.5 * s),
+            Offset(5.8 * s, 14 * s),
+            radius: Radius.circular(6.2 * s),
           )
-          ..cubicTo(5.5 * s, 10.5 * s, 12 * s, 3.5 * s, 12 * s, 3.5 * s)
+          ..cubicTo(5.8 * s, 10 * s, 12 * s, 3 * s, 12 * s, 3 * s)
           ..close();
+        canvas.drawPath(
+          drop,
+          Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.38),
+        );
         canvas.drawPath(drop, stroke);
         final shine = Path()
-          ..moveTo(9.5 * s, 14.5 * s)
+          ..moveTo(9.4 * s, 13.8 * s)
           ..arcToPoint(
-            Offset(12 * s, 17 * s),
-            radius: Radius.circular(2.5 * s),
+            Offset(12 * s, 16.4 * s),
+            radius: Radius.circular(2.6 * s),
             clockwise: false,
           );
         canvas.drawPath(shine, stroke);
+        canvas.drawArc(
+          Rect.fromCenter(
+            center: Offset(12 * s, 19.6 * s),
+            width: 13 * s,
+            height: 3.4 * s,
+          ),
+          0.15,
+          2.84,
+          false,
+          stroke,
+        );
         break;
 
       case UpgradeType.greenhouse:
-        // greenhouse_tier: glasshouse gable + mullions
+        // Pitched glasshouse with aqua glass fill, timber frame, and doorway
         final house = Path()
           ..moveTo(3.5 * s, 11 * s)
-          ..lineTo(12 * s, 4.5 * s)
+          ..lineTo(12 * s, 4.2 * s)
           ..lineTo(20.5 * s, 11 * s)
           ..lineTo(20.5 * s, 19.5 * s)
           ..lineTo(3.5 * s, 19.5 * s)
           ..close();
+        canvas.drawPath(
+          house,
+          Paint()..color = const Color(0xFF6EE7B7).withValues(alpha: 0.38),
+        );
         canvas.drawPath(house, stroke);
-        canvas.drawLine(Offset(12 * s, 4.5 * s), Offset(12 * s, 19.5 * s), stroke);
-        canvas.drawLine(Offset(3.5 * s, 13 * s), Offset(20.5 * s, 13 * s), stroke);
+        canvas.drawLine(Offset(12 * s, 4.2 * s), Offset(12 * s, 19.5 * s), stroke);
+        canvas.drawLine(Offset(3.5 * s, 12 * s), Offset(20.5 * s, 12 * s), stroke);
+        canvas.drawRect(
+          Rect.fromLTWH(9.6 * s, 14.5 * s, 4.8 * s, 5 * s),
+          Paint()..color = const Color(0xFFFEF3C7).withValues(alpha: 0.7),
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(9.6 * s, 14.5 * s, 4.8 * s, 5 * s),
+          stroke,
+        );
         break;
 
       case UpgradeType.conservatory:
-        // conservatory_tier: grand arched dome + twin wings + doorway
+        // Grand arched glass conservatory dome + twin wings + gold finial
         final wings = Path()
-          ..moveTo(3 * s, 12.5 * s)
+          ..moveTo(2.8 * s, 12.8 * s)
           ..lineTo(7 * s, 10 * s)
           ..lineTo(7 * s, 19.5 * s)
-          ..lineTo(3 * s, 19.5 * s)
+          ..lineTo(2.8 * s, 19.5 * s)
           ..close()
           ..moveTo(17 * s, 10 * s)
-          ..lineTo(21 * s, 12.5 * s)
-          ..lineTo(21 * s, 19.5 * s)
+          ..lineTo(21.2 * s, 12.8 * s)
+          ..lineTo(21.2 * s, 19.5 * s)
           ..lineTo(17 * s, 19.5 * s)
           ..close();
+        final glassFill = Paint()
+          ..color = const Color(0xFFFDE68A).withValues(alpha: 0.45);
+        canvas.drawPath(wings, glassFill);
         canvas.drawPath(wings, stroke);
         final dome = Path()
           ..moveTo(7 * s, 10 * s)
@@ -423,9 +478,22 @@ class _UpgradeTierPainter extends CustomPainter {
           ..lineTo(17 * s, 19.5 * s)
           ..lineTo(7 * s, 19.5 * s)
           ..close();
+        canvas.drawPath(
+          dome,
+          Paint()..color = const Color(0xFFF59E0B).withValues(alpha: 0.30),
+        );
         canvas.drawPath(dome, stroke);
-        canvas.drawLine(Offset(12 * s, 5 * s), Offset(12 * s, 3 * s), stroke);
-        canvas.drawRect(Rect.fromLTWH(10.2 * s, 14 * s, 3.6 * s, 5.5 * s), stroke);
+        canvas.drawLine(Offset(12 * s, 5 * s), Offset(12 * s, 19.5 * s), stroke);
+        canvas.drawLine(Offset(7 * s, 12.2 * s), Offset(17 * s, 12.2 * s), stroke);
+        canvas.drawCircle(
+          Offset(12 * s, 3.2 * s),
+          1.3 * s,
+          Paint()..color = const Color(0xFFF59E0B),
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(10 * s, 14.5 * s, 4 * s, 5 * s),
+          stroke,
+        );
         break;
     }
   }
@@ -433,6 +501,257 @@ class _UpgradeTierPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _UpgradeTierPainter oldDelegate) =>
       oldDelegate.tier != tier || oldDelegate.color != color;
+}
+
+/// Compact row of visual building badges for Track Cards and compact headers.
+class FarmBuildingBadges extends StatelessWidget {
+  final TileState tileState;
+
+  const FarmBuildingBadges({super.key, required this.tileState});
+
+  @override
+  Widget build(BuildContext context) {
+    final hasSoil = tileState.upgrades.contains(UpgradeType.soil);
+    final hasIrrig = tileState.upgrades.contains(UpgradeType.irrigation);
+    final hasConservatory =
+        tileState.upgrades.contains(UpgradeType.conservatory);
+    final gh = tileState.greenhouseCount > 0
+        ? tileState.greenhouseCount
+        : (tileState.upgrades.contains(UpgradeType.greenhouse) ? 1 : 0);
+
+    if (!hasSoil && !hasIrrig && !hasConservatory && gh == 0) {
+      return const SizedBox.shrink();
+    }
+
+    return Wrap(
+      spacing: 3,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (hasSoil)
+          _badgePill(
+            bg: const Color(0xFFF2E6D8),
+            border: const Color(0xFF8D5524),
+            child: const UpgradeTierIcon(
+              tier: UpgradeType.soil,
+              size: 11,
+              color: Color(0xFF5C3A21),
+            ),
+          ),
+        if (hasIrrig)
+          _badgePill(
+            bg: const Color(0xFFE0F2FE),
+            border: const Color(0xFF0284C7),
+            child: const UpgradeTierIcon(
+              tier: UpgradeType.irrigation,
+              size: 11,
+              color: Color(0xFF0369A1),
+            ),
+          ),
+        if (hasConservatory)
+          _badgePill(
+            bg: const Color(0xFFFEF3C7),
+            border: const Color(0xFFD97706),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                UpgradeTierIcon(
+                  tier: UpgradeType.conservatory,
+                  size: 11.5,
+                  color: Color(0xFF92400E),
+                ),
+                SizedBox(width: 2),
+                Text(
+                  'EC',
+                  style: TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (gh > 0)
+          _badgePill(
+            bg: const Color(0xFFD1FAE5),
+            border: const Color(0xFF059669),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < gh.clamp(0, 4); i++)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 1),
+                    child: UpgradeTierIcon(
+                      tier: UpgradeType.greenhouse,
+                      size: 10.5,
+                      color: Color(0xFF065F46),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _badgePill({
+    required Color bg,
+    required Color border,
+    required Widget child,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: border.withValues(alpha: 0.6), width: 0.9),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Visual farm development stage banner for FarmScreen and PropertyDeedCard.
+class FarmStageBanner extends StatelessWidget {
+  final TileState tileState;
+  final int maxGreenhouses;
+
+  const FarmStageBanner({
+    super.key,
+    required this.tileState,
+    this.maxGreenhouses = 4,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasSoil = tileState.upgrades.contains(UpgradeType.soil);
+    final hasIrrig = tileState.upgrades.contains(UpgradeType.irrigation);
+    final hasConservatory =
+        tileState.upgrades.contains(UpgradeType.conservatory);
+    final gh = tileState.greenhouseCount > 0
+        ? tileState.greenhouseCount
+        : (tileState.upgrades.contains(UpgradeType.greenhouse) ? 1 : 0);
+
+    final stage = hasConservatory
+        ? 3 + maxGreenhouses
+        : (gh > 0
+            ? 2 + gh
+            : (hasIrrig ? 2 : (hasSoil ? 1 : 0)));
+    final maxStage = 3 + maxGreenhouses;
+
+    final String stageTitle;
+    if (hasConservatory) {
+      stageTitle = 'Export Conservatory';
+    } else if (gh > 0) {
+      stageTitle = '$gh ${gh == 1 ? 'Greenhouse' : 'Greenhouses'}';
+    } else if (hasIrrig) {
+      stageTitle = 'Irrigated Plot';
+    } else if (hasSoil) {
+      stageTitle = 'Tilled Soil';
+    } else {
+      stageTitle = 'Open Pasture';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: hasConservatory
+              ? const [Color(0xFFFEF3C7), Color(0xFFFDE68A)]
+              : (gh > 0
+                  ? const [Color(0xFFECFDF5), Color(0xFFD1FAE5)]
+                  : const [Color(0xFFF8F4EC), Color(0xFFEFE7D6)]),
+        ),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: hasConservatory
+              ? const Color(0xFFD97706).withValues(alpha: 0.55)
+              : const Color(0xFF5C4033).withValues(alpha: 0.25),
+        ),
+      ),
+      child: Row(
+        children: [
+          if (hasConservatory)
+            const UpgradeTierIcon(
+              tier: UpgradeType.conservatory,
+              size: 22,
+              color: Color(0xFF92400E),
+            )
+          else if (gh > 0)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < gh.clamp(0, maxGreenhouses); i++)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 2),
+                    child: UpgradeTierIcon(
+                      tier: UpgradeType.greenhouse,
+                      size: 18,
+                      color: Color(0xFF065F46),
+                    ),
+                  ),
+              ],
+            )
+          else if (hasIrrig)
+            const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                UpgradeTierIcon(
+                  tier: UpgradeType.soil,
+                  size: 18,
+                  color: Color(0xFF5C3A21),
+                ),
+                SizedBox(width: 3),
+                UpgradeTierIcon(
+                  tier: UpgradeType.irrigation,
+                  size: 18,
+                  color: Color(0xFF0369A1),
+                ),
+              ],
+            )
+          else if (hasSoil)
+            const UpgradeTierIcon(
+              tier: UpgradeType.soil,
+              size: 18,
+              color: Color(0xFF5C3A21),
+            )
+          else
+            Icon(
+              Icons.grass_rounded,
+              size: 18,
+              color: const Color(0xFF5C4033).withValues(alpha: 0.55),
+            ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              stageTitle,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF3E2723),
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.78),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              'Stage $stage/$maxStage',
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF5C4033),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _DiceVectorPainter extends CustomPainter {

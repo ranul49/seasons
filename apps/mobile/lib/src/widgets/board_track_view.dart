@@ -367,25 +367,7 @@ class _TileTrackCard extends StatelessWidget {
                         tileState.upgrades.contains(UpgradeType.conservatory))
                       Padding(
                         padding: const EdgeInsets.only(top: 3),
-                        child: Text(
-                          [
-                            if (tileState.upgrades.contains(UpgradeType.soil))
-                              'Soil',
-                            if (tileState.upgrades
-                                .contains(UpgradeType.irrigation))
-                              'Irrig',
-                            if (tileState.upgrades
-                                .contains(UpgradeType.conservatory))
-                              'Conservatory'
-                            else if (tileState.greenhouseCount > 0)
-                              'GH×${tileState.greenhouseCount}',
-                          ].join(' • '),
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.leafGreen,
-                          ),
-                        ),
+                        child: FarmBuildingBadges(tileState: tileState),
                       ),
                     if (playersHere.isNotEmpty)
                       Padding(
