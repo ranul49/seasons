@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:rules_engine/rules_engine.dart';
 import 'package:simulator/simulator.dart';
@@ -10,6 +11,8 @@ class RoomSeat {
   final String name;
   final PlayerToken token;
   final bool isBot;
+  final bool isBotTakeover;
+  final bool isConnected;
   final BotCropPreference botPreference;
 
   const RoomSeat({
@@ -17,14 +20,33 @@ class RoomSeat {
     required this.name,
     required this.token,
     this.isBot = false,
+    this.isBotTakeover = false,
+    this.isConnected = true,
     this.botPreference = BotCropPreference.balanced,
   });
+
+  RoomSeat copyWith({
+    bool? isBotTakeover,
+    bool? isConnected,
+  }) {
+    return RoomSeat(
+      id: id,
+      name: name,
+      token: token,
+      isBot: isBot,
+      isBotTakeover: isBotTakeover ?? this.isBotTakeover,
+      isConnected: isConnected ?? this.isConnected,
+      botPreference: botPreference,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'token': token.name,
     'isBot': isBot,
+    'isBotTakeover': isBotTakeover,
+    'isConnected': isConnected,
     'botPreference': botPreference.name,
   };
 }
@@ -35,12 +57,19 @@ class _GameRoom {
   final GameMode mode;
   final int seed;
   final GameConfig config;
+  final int turnTimeoutMs;
   String hostId;
   final List<RoomSeat> seats = [];
   final Map<String, HeuristicBot> botsById = {};
+  final Map<String, String> seatTokens = {};
+  final Set<String> disconnectedTakeoverIds = {};
   final Map<WebSocket, String> connections = {};
+  final List<GameAction> actionLog = [];
   GameState? state;
   Timer? botTimer;
+  Timer? turnTimer;
+  Timer? emptyRoomTimer;
+  int? turnDeadlineEpochMs;
   int _nextSeatNum = 1;
 
   _GameRoom({
@@ -50,6 +79,7 @@ class _GameRoom {
     required this.seed,
     required this.config,
     required this.hostId,
+    this.turnTimeoutMs = 45000,
   });
 
   String nextSeatId() => 'p${_nextSeatNum++}';
@@ -62,19 +92,28 @@ class _GameRoom {
     }
     return PlayerToken.values[seats.length % PlayerToken.values.length];
   }
+
+  bool isSeatConnected(String seatId) => connections.values.contains(seatId);
 }
 
 /// Authoritative WebSocket room server sharing [rules_engine] and [simulator].
 class SeasonsGameServer {
   final Map<String, GameConfig> configsByPreset;
   final Duration botStepDelay;
+  final int defaultTurnTimeoutMs;
+  final Duration emptyRoomTtl;
+  final int maxRooms;
   final Map<String, _GameRoom> _rooms = {};
+  final Random _tokenRng = Random.secure();
   HttpServer? _httpServer;
   int _roomSeq = 100;
 
   SeasonsGameServer({
     required this.configsByPreset,
     this.botStepDelay = const Duration(milliseconds: 220),
+    this.defaultTurnTimeoutMs = 45000,
+    this.emptyRoomTtl = const Duration(minutes: 5),
+    this.maxRooms = 100,
   });
 
   int? get port => _httpServer?.port;
@@ -121,6 +160,8 @@ class SeasonsGameServer {
   Future<void> close() async {
     for (final room in _rooms.values) {
       room.botTimer?.cancel();
+      room.turnTimer?.cancel();
+      room.emptyRoomTimer?.cancel();
       for (final ws in room.connections.keys.toList()) {
         await ws.close();
       }
@@ -162,9 +203,17 @@ class SeasonsGameServer {
           _sendError(ws, 'Unsupported binary frame.');
           return;
         }
+        if (raw.length > 65536) {
+          _sendError(ws, 'Message exceeds maximum allowed size.');
+          return;
+        }
         try {
-          final msg = jsonDecode(raw) as Map<String, dynamic>;
-          _handleMessage(ws, msg);
+          final decoded = jsonDecode(raw);
+          if (decoded is! Map<String, dynamic>) {
+            _sendError(ws, 'Message must be a JSON object.');
+            return;
+          }
+          _handleMessage(ws, decoded);
         } catch (e) {
           _sendError(ws, 'Invalid message: $e');
         }
@@ -174,14 +223,52 @@ class SeasonsGameServer {
     );
   }
 
+  String _generateSeatToken() {
+    final bytes = List<int>.generate(16, (_) => _tokenRng.nextInt(256));
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+
   void _handleDisconnect(WebSocket ws) {
     for (final room in _rooms.values.toList()) {
-      if (room.connections.remove(ws) != null) {
-        if (room.connections.isEmpty) {
+      final seatId = room.connections.remove(ws);
+      if (seatId == null) continue;
+
+      final seatIdx = room.seats.indexWhere((s) => s.id == seatId);
+      final isStarted = room.state != null;
+
+      if (isStarted && seatIdx != -1) {
+        final seat = room.seats[seatIdx];
+        if (!seat.isBot) {
+          room.disconnectedTakeoverIds.add(seatId);
+          room.botsById[seatId] = HeuristicBot(
+            cropPreference: seat.botPreference,
+          );
+          room.seats[seatIdx] = seat.copyWith(
+            isBotTakeover: true,
+            isConnected: false,
+          );
+        }
+      } else if (!isStarted && seatIdx != -1) {
+        room.seats[seatIdx] = room.seats[seatIdx].copyWith(isConnected: false);
+      }
+
+      if (room.connections.isEmpty && !isStarted) {
+        room.botTimer?.cancel();
+        room.turnTimer?.cancel();
+        room.emptyRoomTimer?.cancel();
+        _rooms.remove(room.code);
+      } else if (room.connections.isEmpty && isStarted) {
+        room.emptyRoomTimer?.cancel();
+        room.emptyRoomTimer = Timer(emptyRoomTtl, () {
           room.botTimer?.cancel();
+          room.turnTimer?.cancel();
           _rooms.remove(room.code);
-        } else {
-          _broadcastRoomUpdated(room);
+        });
+        _scheduleNextStep(room);
+      } else {
+        _broadcastRoomUpdated(room);
+        if (isStarted) {
+          _scheduleNextStep(room);
         }
       }
     }
@@ -194,12 +281,16 @@ class SeasonsGameServer {
         _onCreateRoom(ws, msg);
       case 'join_room':
         _onJoinRoom(ws, msg);
+      case 'reconnect_seat':
+        _onReconnectSeat(ws, msg);
       case 'add_bot':
         _onAddBot(ws, msg);
       case 'start_match':
         _onStartMatch(ws, msg);
       case 'dispatch_action':
         _onDispatchAction(ws, msg);
+      case 'get_replay':
+        _onGetReplay(ws, msg);
       case 'ping':
         _send(ws, {'type': 'pong'});
       default:
@@ -207,15 +298,41 @@ class SeasonsGameServer {
     }
   }
 
+  int _parseTurnTimeoutMs(Map<String, dynamic> msg) {
+    final rawMs = msg['turnTimeoutMs'];
+    if (rawMs is int) {
+      if (rawMs <= 0) return 0;
+      return rawMs.clamp(20, 600000);
+    }
+    final rawSec = msg['turnTimeoutSeconds'];
+    if (rawSec is int) {
+      if (rawSec <= 0) return 0;
+      return (rawSec * 1000).clamp(1000, 600000);
+    }
+    return defaultTurnTimeoutMs;
+  }
+
   void _onCreateRoom(WebSocket ws, Map<String, dynamic> msg) {
+    if (_rooms.length >= maxRooms) {
+      _sendError(ws, 'Server room limit reached ($maxRooms).');
+      return;
+    }
     final presetId = (msg['preset'] as String?) ?? 'tuned';
     final config = configsByPreset[presetId] ?? configsByPreset.values.first;
     final modeStr = (msg['mode'] as String?) ?? GameMode.competitive.name;
-    final mode = GameMode.values.byName(modeStr);
-    final seed = (msg['seed'] as int?) ?? 42;
+    final GameMode mode;
+    try {
+      mode = GameMode.values.byName(modeStr);
+    } catch (_) {
+      _sendError(ws, 'Invalid game mode: $modeStr');
+      return;
+    }
+    final seed = (msg['seed'] is int) ? msg['seed'] as int : 42;
     final hostName = ((msg['playerName'] as String?) ?? 'Farmer 1').trim();
     final requestedToken = _parseToken(msg['token'] as String?);
-    final botCount = ((msg['botCount'] as int?) ?? 0).clamp(0, 7);
+    final botCount =
+        ((msg['botCount'] is int) ? msg['botCount'] as int : 0).clamp(0, 7);
+    final turnTimeoutMs = _parseTurnTimeoutMs(msg);
 
     final code = 'FARM-${++_roomSeq}';
     final room = _GameRoom(
@@ -225,14 +342,18 @@ class SeasonsGameServer {
       seed: seed,
       config: config,
       hostId: 'p1',
+      turnTimeoutMs: turnTimeoutMs,
     );
     final hostSeat = RoomSeat(
       id: room.nextSeatId(),
       name: hostName.isEmpty ? 'Farmer 1' : hostName,
       token: room.nextAvailableToken(requestedToken),
       isBot: false,
+      isConnected: true,
     );
+    final hostToken = _generateSeatToken();
     room.seats.add(hostSeat);
+    room.seatTokens[hostSeat.id] = hostToken;
     room.connections[ws] = hostSeat.id;
 
     for (var i = 0; i < botCount; i++) {
@@ -243,6 +364,7 @@ class SeasonsGameServer {
         name: 'Bot ${i + 1}',
         token: room.nextAvailableToken(),
         isBot: true,
+        isConnected: true,
         botPreference:
             BotCropPreference.values[i % BotCropPreference.values.length],
       );
@@ -251,7 +373,7 @@ class SeasonsGameServer {
     }
 
     _rooms[code] = room;
-    _sendJoined(ws, room, hostSeat.id);
+    _sendJoined(ws, room, hostSeat.id, seatToken: hostToken);
     _broadcastRoomUpdated(room);
   }
 
@@ -278,12 +400,62 @@ class SeasonsGameServer {
       name: name.isEmpty ? 'Farmer ${room.seats.length + 1}' : name,
       token: room.nextAvailableToken(token),
       isBot: false,
+      isConnected: true,
     );
+    final seatToken = _generateSeatToken();
     room.seats.add(seat);
+    room.seatTokens[seat.id] = seatToken;
     room.connections[ws] = seat.id;
 
-    _sendJoined(ws, room, seat.id);
+    _sendJoined(ws, room, seat.id, seatToken: seatToken);
     _broadcastRoomUpdated(room);
+  }
+
+  void _onReconnectSeat(WebSocket ws, Map<String, dynamic> msg) {
+    final code = (msg['roomCode'] as String? ?? '').trim().toUpperCase();
+    final room = _rooms[code];
+    if (room == null) {
+      _sendError(ws, 'Room $code not found.');
+      return;
+    }
+    final playerId = (msg['playerId'] as String? ?? '').trim();
+    final providedToken = (msg['seatToken'] as String? ?? '').trim();
+    final seatIdx = room.seats.indexWhere((s) => s.id == playerId);
+    if (seatIdx == -1 || room.seats[seatIdx].isBot) {
+      _sendError(ws, 'Seat $playerId does not exist or is a bot.');
+      return;
+    }
+    final expectedToken = room.seatTokens[playerId];
+    if (expectedToken == null ||
+        providedToken.isEmpty ||
+        providedToken != expectedToken) {
+      _sendError(ws, 'Invalid seat token for $playerId.');
+      return;
+    }
+    if (room.isSeatConnected(playerId)) {
+      _sendError(ws, 'Seat $playerId is already connected by another client.');
+      return;
+    }
+
+    room.emptyRoomTimer?.cancel();
+    room.connections[ws] = playerId;
+    room.disconnectedTakeoverIds.remove(playerId);
+    room.botsById.remove(playerId);
+    room.seats[seatIdx] = room.seats[seatIdx].copyWith(
+      isBotTakeover: false,
+      isConnected: true,
+    );
+
+    _sendJoined(ws, room, playerId, seatToken: expectedToken);
+    _broadcastRoomUpdated(room);
+    if (room.state != null) {
+      _sendStateTo(
+        ws,
+        room,
+        actorName: room.seats[seatIdx].name,
+      );
+      _scheduleNextStep(room);
+    }
   }
 
   void _onAddBot(WebSocket ws, Map<String, dynamic> msg) {
@@ -312,6 +484,7 @@ class SeasonsGameServer {
       name: ((msg['name'] as String?) ?? 'Bot ${room.seats.length + 1}').trim(),
       token: room.nextAvailableToken(_parseToken(msg['token'] as String?)),
       isBot: true,
+      isConnected: true,
       botPreference: pref,
     );
     room.seats.add(seat);
@@ -342,9 +515,9 @@ class SeasonsGameServer {
       seed: room.seed,
       mode: room.mode,
     );
+    _scheduleNextStep(room);
     _broadcastRoomUpdated(room);
     _broadcastState(room, actorName: room.seats.first.name);
-    _scheduleBotStep(room);
   }
 
   void _onDispatchAction(WebSocket ws, Map<String, dynamic> msg) {
@@ -365,12 +538,18 @@ class SeasonsGameServer {
       return;
     }
 
-    final rawAction = msg['action'] as Map<String, dynamic>?;
-    if (rawAction == null) {
-      _sendError(ws, 'Missing action payload.');
+    final rawAction = msg['action'];
+    if (rawAction is! Map<String, dynamic>) {
+      _sendError(ws, 'Missing or invalid action payload.');
       return;
     }
-    final action = actionFromJson(rawAction);
+    final GameAction action;
+    try {
+      action = actionFromJson(rawAction);
+    } catch (e) {
+      _sendError(ws, 'Invalid action: $e');
+      return;
+    }
 
     // Enforce seat identity inside player-scoped actions.
     if (action is PlaceBid && action.playerId != senderId) {
@@ -392,15 +571,113 @@ class SeasonsGameServer {
 
     try {
       room.state = applyAction(state, action, room.config);
+      room.actionLog.add(action);
       final actorName = room.seats
           .firstWhere((s) => s.id == senderId)
           .name;
+      _scheduleNextStep(room);
       _broadcastState(room, actorName: actorName, lastAction: action);
-      _scheduleBotStep(room);
     } on RuleViolationException catch (e) {
       _sendError(ws, e.message);
     } catch (e) {
       _sendError(ws, 'Invalid action: $e');
+    }
+  }
+
+  void _onGetReplay(WebSocket ws, Map<String, dynamic> msg) {
+    final room = _roomForSender(ws, msg['roomCode'] as String?);
+    if (room == null) return;
+    if (room.state == null) {
+      _sendError(ws, 'Match has not started yet.');
+      return;
+    }
+    final record = MatchReplayRecord(
+      presetId: room.presetId,
+      mode: room.mode,
+      seed: room.seed,
+      seats: [
+        for (final s in room.seats)
+          (id: s.id, name: s.name, token: s.token, isBot: s.isBot),
+      ],
+      actions: room.actionLog,
+    );
+    _send(ws, {
+      'type': 'replay_record',
+      'roomCode': room.code,
+      'replay': record.toJson(),
+    });
+  }
+
+  void _scheduleNextStep(_GameRoom room) {
+    room.botTimer?.cancel();
+    room.turnTimer?.cancel();
+    room.turnDeadlineEpochMs = null;
+
+    final state = room.state;
+    if (state == null || state.phase == TurnPhase.gameOver) return;
+    final actorId = _actingPlayerId(state);
+    final bot = room.botsById[actorId];
+    if (bot != null) {
+      _scheduleBotStep(room);
+      return;
+    }
+
+    if (room.turnTimeoutMs > 0) {
+      room.turnDeadlineEpochMs =
+          DateTime.now().millisecondsSinceEpoch + room.turnTimeoutMs;
+      room.turnTimer = Timer(
+        Duration(milliseconds: room.turnTimeoutMs),
+        () => _onTurnTimerExpired(room, actorId),
+      );
+    }
+  }
+
+  void _onTurnTimerExpired(_GameRoom room, String timedOutActorId) {
+    final latest = room.state;
+    if (latest == null || latest.phase == TurnPhase.gameOver) return;
+    final currentActor = _actingPlayerId(latest);
+    if (currentActor != timedOutActorId) return;
+    if (room.botsById.containsKey(currentActor)) return;
+
+    final fallback = _chooseAutoFallbackAction(latest, currentActor);
+    if (fallback == null) return;
+
+    try {
+      room.state = applyAction(latest, fallback, room.config);
+      room.actionLog.add(fallback);
+      final actorName = room.seats
+          .firstWhere((s) => s.id == currentActor)
+          .name;
+      _scheduleNextStep(room);
+      _broadcastState(
+        room,
+        actorName: '$actorName (auto)',
+        lastAction: fallback,
+        timedOut: true,
+      );
+    } on RuleViolationException {
+      // Fallback safely to EndTurn if phase allows, otherwise ignore.
+    }
+  }
+
+  GameAction? _chooseAutoFallbackAction(GameState state, String actorId) {
+    switch (state.phase) {
+      case TurnPhase.weatherTurn:
+        return const TriggerWeatherDisaster();
+      case TurnPhase.awaitingRoll:
+        return const RollDice();
+      case TurnPhase.awaitingBuyDecision:
+        return const DeclineBuy();
+      case TurnPhase.auction:
+        return PassAuction(actorId);
+      case TurnPhase.resolvingDebt:
+        return const AutoResolveDebt();
+      case TurnPhase.awaitingTradeResponse:
+        return RejectTrade(actorId);
+      case TurnPhase.postRoll:
+        return const EndTurn();
+      case TurnPhase.gameOver:
+        return null;
     }
   }
 
@@ -421,11 +698,12 @@ class SeasonsGameServer {
 
       final action = activeBot.chooseAction(latest, room.config);
       room.state = applyAction(latest, action, room.config);
-      final actorName = room.seats
-          .firstWhere((s) => s.id == latestActor)
-          .name;
+      room.actionLog.add(action);
+      final seat = room.seats.firstWhere((s) => s.id == latestActor);
+      final actorName =
+          seat.isBotTakeover ? '${seat.name} (bot)' : seat.name;
+      _scheduleNextStep(room);
       _broadcastState(room, actorName: actorName, lastAction: action);
-      _scheduleBotStep(room);
     });
   }
 
@@ -465,15 +743,24 @@ class SeasonsGameServer {
     return null;
   }
 
-  void _sendJoined(WebSocket ws, _GameRoom room, String playerId) {
+  void _sendJoined(
+    WebSocket ws,
+    _GameRoom room,
+    String playerId, {
+    required String seatToken,
+  }) {
     _send(ws, {
       'type': 'room_joined',
       'roomCode': room.code,
       'playerId': playerId,
+      'seatToken': seatToken,
       'hostId': room.hostId,
       'preset': room.presetId,
       'mode': room.mode.name,
       'seed': room.seed,
+      'turnTimeoutMs': room.turnTimeoutMs,
+      if (room.turnDeadlineEpochMs != null)
+        'turnDeadlineEpochMs': room.turnDeadlineEpochMs,
       'seats': [for (final s in room.seats) s.toJson()],
       'started': room.state != null,
     });
@@ -487,6 +774,9 @@ class SeasonsGameServer {
       'preset': room.presetId,
       'mode': room.mode.name,
       'seed': room.seed,
+      'turnTimeoutMs': room.turnTimeoutMs,
+      if (room.turnDeadlineEpochMs != null)
+        'turnDeadlineEpochMs': room.turnDeadlineEpochMs,
       'seats': [for (final s in room.seats) s.toJson()],
       'started': room.state != null,
     };
@@ -495,22 +785,57 @@ class SeasonsGameServer {
     }
   }
 
-  void _broadcastState(
+  Map<String, dynamic> _buildStatePayload(
+    _GameRoom room, {
+    required String actorName,
+    GameAction? lastAction,
+    bool timedOut = false,
+  }) {
+    return {
+      'type': 'state_snapshot',
+      'roomCode': room.code,
+      'preset': room.presetId,
+      'turnTimeoutMs': room.turnTimeoutMs,
+      if (room.turnDeadlineEpochMs != null)
+        'turnDeadlineEpochMs': room.turnDeadlineEpochMs,
+      'seats': [for (final s in room.seats) s.toJson()],
+      'state': stateToJson(room.state!),
+      'lastActorName': actorName,
+      if (lastAction != null) 'lastAction': actionToJson(lastAction),
+      if (timedOut) 'timedOut': true,
+    };
+  }
+
+  void _sendStateTo(
+    WebSocket ws,
     _GameRoom room, {
     required String actorName,
     GameAction? lastAction,
   }) {
-    final state = room.state;
-    if (state == null) return;
-    final payload = {
-      'type': 'state_snapshot',
-      'roomCode': room.code,
-      'preset': room.presetId,
-      'seats': [for (final s in room.seats) s.toJson()],
-      'state': stateToJson(state),
-      'lastActorName': actorName,
-      if (lastAction != null) 'lastAction': actionToJson(lastAction),
-    };
+    if (room.state == null) return;
+    _send(
+      ws,
+      _buildStatePayload(
+        room,
+        actorName: actorName,
+        lastAction: lastAction,
+      ),
+    );
+  }
+
+  void _broadcastState(
+    _GameRoom room, {
+    required String actorName,
+    GameAction? lastAction,
+    bool timedOut = false,
+  }) {
+    if (room.state == null) return;
+    final payload = _buildStatePayload(
+      room,
+      actorName: actorName,
+      lastAction: lastAction,
+      timedOut: timedOut,
+    );
     for (final client in room.connections.keys.toList()) {
       _send(client, payload);
     }

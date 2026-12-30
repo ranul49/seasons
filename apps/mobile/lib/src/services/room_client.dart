@@ -10,21 +10,27 @@ import '../game_controller.dart';
 class RemoteRoomInfo {
   final String roomCode;
   final String localPlayerId;
+  final String? seatToken;
   final String hostId;
   final ConfigPreset preset;
   final GameMode mode;
   final int seed;
   final bool started;
+  final int turnTimeoutMs;
+  final int? turnDeadlineEpochMs;
   final List<SeatSetup> seats;
 
   const RemoteRoomInfo({
     required this.roomCode,
     required this.localPlayerId,
+    this.seatToken,
     required this.hostId,
     required this.preset,
     required this.mode,
     required this.seed,
     required this.started,
+    this.turnTimeoutMs = 45000,
+    this.turnDeadlineEpochMs,
     required this.seats,
   });
 
@@ -105,6 +111,19 @@ class RemoteRoomClient {
     });
   }
 
+  void reconnectSeat({
+    required String roomCode,
+    required String playerId,
+    required String seatToken,
+  }) {
+    _send({
+      'type': 'reconnect_seat',
+      'roomCode': roomCode.trim().toUpperCase(),
+      'playerId': playerId,
+      'seatToken': seatToken,
+    });
+  }
+
   void addBot({
     required String roomCode,
     required String name,
@@ -134,11 +153,19 @@ class RemoteRoomClient {
     final type = msg['type'] as String?;
     switch (type) {
       case 'room_joined':
-        _room = _parseRoomInfo(msg, localPlayerId: msg['playerId'] as String);
+        _room = _parseRoomInfo(
+          msg,
+          localPlayerId: msg['playerId'] as String,
+          seatToken: msg['seatToken'] as String?,
+        );
         onRoomUpdated?.call(_room!);
       case 'room_updated':
         final localId = _room?.localPlayerId ?? '';
-        _room = _parseRoomInfo(msg, localPlayerId: localId);
+        _room = _parseRoomInfo(
+          msg,
+          localPlayerId: localId,
+          seatToken: _room?.seatToken,
+        );
         onRoomUpdated?.call(_room!);
       case 'state_snapshot':
         final preset = ((msg['preset'] as String?) ?? 'tuned') == 'tuned'
@@ -158,10 +185,12 @@ class RemoteRoomClient {
   RemoteRoomInfo _parseRoomInfo(
     Map<String, dynamic> msg, {
     required String localPlayerId,
+    String? seatToken,
   }) {
     return RemoteRoomInfo(
       roomCode: msg['roomCode'] as String,
       localPlayerId: localPlayerId,
+      seatToken: seatToken,
       hostId: msg['hostId'] as String,
       preset: ((msg['preset'] as String?) ?? 'tuned') == 'tuned'
           ? ConfigPreset.tuned
@@ -169,6 +198,8 @@ class RemoteRoomClient {
       mode: GameMode.values.byName(msg['mode'] as String),
       seed: msg['seed'] as int,
       started: (msg['started'] as bool?) ?? false,
+      turnTimeoutMs: (msg['turnTimeoutMs'] as int?) ?? 45000,
+      turnDeadlineEpochMs: msg['turnDeadlineEpochMs'] as int?,
       seats: _parseSeats(msg['seats'] as List),
     );
   }
