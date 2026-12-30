@@ -362,14 +362,17 @@ void main() {
         isFalse,
       );
 
-      // Also verify illegal action type from active seat p1 is rejected
-      msgs1Re.clear();
-      ws1Reconnect.add(jsonEncode({
+      // Verify illegal action type from the currently active seat is rejected
+      final activeActorId = (reSnap['state'] as Map<String, dynamic>)['currentPlayerId'] as String;
+      final activeWs = activeActorId == 'p1' ? ws1Reconnect : ws2;
+      final activeMsgs = activeActorId == 'p1' ? msgs1Re : msgs2;
+      activeMsgs.clear();
+      activeWs.add(jsonEncode({
         'type': 'dispatch_action',
         'roomCode': roomCode,
         'action': {'type': 'unknownAction'},
       }));
-      final badActErr = await _waitFor(msgs1Re, (m) => m['type'] == 'error');
+      final badActErr = await _waitFor(activeMsgs, (m) => m['type'] == 'error');
       expect(badActErr['message'], contains('Invalid action'));
       expect(p2Token, isNotEmpty);
 
@@ -393,6 +396,44 @@ void main() {
       }
       final liveState = stateFromJson(reSnap['state'] as Map<String, dynamic>);
       expect(stateToJson(replayed), equals(stateToJson(liveState)));
+    });
+
+    test('H.12 enforces maxRooms and per-socket rate limiting', () async {
+      final server = SeasonsGameServer(
+        configsByPreset: SeasonsGameServer.loadConfigsFromDisk(),
+        botStepDelay: Duration.zero,
+        maxRooms: 1,
+        maxMessagesPerSecond: 3,
+      );
+      await server.start(host: '127.0.0.1', port: 0);
+      addTearDown(server.close);
+
+      final url = 'ws://127.0.0.1:${server.port}';
+      final ws1 = await WebSocket.connect(url);
+      final ws2 = await WebSocket.connect(url);
+      addTearDown(() async {
+        await ws1.close();
+        await ws2.close();
+      });
+
+      final msgs1 = await _collectMessages(ws1.asBroadcastStream());
+      final msgs2 = await _collectMessages(ws2.asBroadcastStream());
+
+      ws1.add(jsonEncode({'type': 'create_room', 'playerName': 'Ada'}));
+      await _waitFor(msgs1, (m) => m['type'] == 'room_joined');
+
+      // Second room exceeds maxRooms=1
+      ws2.add(jsonEncode({'type': 'create_room', 'playerName': 'Tunde'}));
+      final roomErr = await _waitFor(msgs2, (m) => m['type'] == 'error');
+      expect(roomErr['message'], contains('room limit'));
+
+      // Exceeding maxMessagesPerSecond=3 triggers rate limit error
+      msgs1.clear();
+      for (var i = 0; i < 5; i++) {
+        ws1.add(jsonEncode({'type': 'ping'}));
+      }
+      final rateErr = await _waitFor(msgs1, (m) => m['type'] == 'error');
+      expect(rateErr['message'], contains('Rate limit'));
     });
   });
 }

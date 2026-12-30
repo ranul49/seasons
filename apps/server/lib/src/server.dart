@@ -103,7 +103,10 @@ class SeasonsGameServer {
   final int defaultTurnTimeoutMs;
   final Duration emptyRoomTtl;
   final int maxRooms;
+  final int maxMessagesPerSecond;
+  final void Function(String message)? onLog;
   final Map<String, _GameRoom> _rooms = {};
+  final Map<WebSocket, List<int>> _msgTimestamps = {};
   final Random _tokenRng = Random.secure();
   HttpServer? _httpServer;
   int _roomSeq = 100;
@@ -114,7 +117,14 @@ class SeasonsGameServer {
     this.defaultTurnTimeoutMs = 45000,
     this.emptyRoomTtl = const Duration(minutes: 5),
     this.maxRooms = 100,
+    this.maxMessagesPerSecond = 25,
+    this.onLog,
   });
+
+  void _log(String msg) {
+    final line = '[${DateTime.now().toUtc().toIso8601String()}] $msg';
+    (onLog ?? stdout.writeln)(line);
+  }
 
   int? get port => _httpServer?.port;
   int get activeRoomCount => _rooms.length;
@@ -196,9 +206,24 @@ class SeasonsGameServer {
     await request.response.close();
   }
 
+  bool _allowMessage(WebSocket ws) {
+    if (maxMessagesPerSecond <= 0) return true;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final list = _msgTimestamps.putIfAbsent(ws, () => []);
+    list.removeWhere((t) => now - t > 1000);
+    if (list.length >= maxMessagesPerSecond) return false;
+    list.add(now);
+    return true;
+  }
+
   void _attachClient(WebSocket ws) {
     ws.listen(
       (raw) {
+        if (!_allowMessage(ws)) {
+          _log('Rate limit exceeded for client socket');
+          _sendError(ws, 'Rate limit exceeded. Slow down.');
+          return;
+        }
         if (raw is! String) {
           _sendError(ws, 'Unsupported binary frame.');
           return;
@@ -218,8 +243,14 @@ class SeasonsGameServer {
           _sendError(ws, 'Invalid message: $e');
         }
       },
-      onDone: () => _handleDisconnect(ws),
-      onError: (_) => _handleDisconnect(ws),
+      onDone: () {
+        _msgTimestamps.remove(ws);
+        _handleDisconnect(ws);
+      },
+      onError: (_) {
+        _msgTimestamps.remove(ws);
+        _handleDisconnect(ws);
+      },
     );
   }
 
