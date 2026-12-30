@@ -7,9 +7,9 @@
       "type": "staple",
       "growSeasons": 2,
       "shelfLifeSeasons": 8,
-      "basePrice": 40,
+      "basePrice": 46,
       "volatility": 2,
-      "sellImpact": 3,
+      "sellImpact": 2,
       "plantCost": 6
     },
     {
@@ -29,9 +29,9 @@
       "type": "staple",
       "growSeasons": 3,
       "shelfLifeSeasons": 10,
-      "basePrice": 54,
+      "basePrice": 58,
       "volatility": 2,
-      "sellImpact": 3,
+      "sellImpact": 2,
       "plantCost": 9
     },
     {
@@ -40,9 +40,9 @@
       "type": "staple",
       "growSeasons": 2,
       "shelfLifeSeasons": 6,
-      "basePrice": 50,
+      "basePrice": 52,
       "volatility": 4,
-      "sellImpact": 3,
+      "sellImpact": 2,
       "plantCost": 9
     },
     {
@@ -83,7 +83,7 @@
       "name": "Tomatoes",
       "type": "perishable",
       "growSeasons": 1,
-      "shelfLifeSeasons": 3,
+      "shelfLifeSeasons": 4,
       "basePrice": 66,
       "volatility": 6,
       "sellImpact": 6,
@@ -94,7 +94,7 @@
       "name": "Potatoes",
       "type": "perishable",
       "growSeasons": 2,
-      "shelfLifeSeasons": 5,
+      "shelfLifeSeasons": 6,
       "basePrice": 50,
       "volatility": 2,
       "sellImpact": 3,
