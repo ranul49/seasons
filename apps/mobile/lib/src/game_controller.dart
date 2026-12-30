@@ -167,7 +167,10 @@ class GameController extends ChangeNotifier {
     _attachRemoteCallbacks();
   }
 
-  static Future<GameConfig> loadConfigForPreset(ConfigPreset preset) async {
+  static Future<GameConfig> loadConfigForPreset(
+    ConfigPreset preset, {
+    int? lapsBeforeBuyOverride,
+  }) async {
     final cropsPath = preset == ConfigPreset.tuned
         ? 'assets/game_data/tuned_crops.json'
         : 'assets/game_data/crops.json';
@@ -177,10 +180,17 @@ class GameController extends ChangeNotifier {
 
     final cropsRaw = await rootBundle.loadString(cropsPath, cache: false);
     final boardRaw = await rootBundle.loadString(boardPath, cache: false);
+    final boardJson = jsonDecode(boardRaw) as Map<String, dynamic>;
+    if (lapsBeforeBuyOverride != null) {
+      final rules =
+          Map<String, dynamic>.from(boardJson['rules'] as Map? ?? const {});
+      rules['lapsBeforeBuy'] = lapsBeforeBuyOverride;
+      boardJson['rules'] = rules;
+    }
 
     return GameConfig.fromJson(
       cropsJson: jsonDecode(cropsRaw) as Map<String, dynamic>,
-      boardAndCardsJson: jsonDecode(boardRaw) as Map<String, dynamic>,
+      boardAndCardsJson: boardJson,
     );
   }
 
@@ -190,8 +200,12 @@ class GameController extends ChangeNotifier {
     required int seed,
     required GameMode mode,
     bool passAndPlayHandoff = false,
+    int? lapsBeforeBuyOverride,
   }) async {
-    final config = await loadConfigForPreset(preset);
+    final config = await loadConfigForPreset(
+      preset,
+      lapsBeforeBuyOverride: lapsBeforeBuyOverride,
+    );
     return GameController(
       config: config,
       seats: seats,

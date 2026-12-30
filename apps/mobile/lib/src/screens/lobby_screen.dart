@@ -21,6 +21,7 @@ class LobbyScreen extends StatefulWidget {
 
 class _LobbyScreenState extends State<LobbyScreen> {
   ConfigPreset _preset = ConfigPreset.tuned;
+  int _lapsBeforeBuy = 1;
   final TextEditingController _seedController =
       TextEditingController(text: '42');
   bool _quickStarting = false;
@@ -64,6 +65,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         seats: _seats,
         seed: seed,
         mode: GameMode.competitive,
+        lapsBeforeBuyOverride: _lapsBeforeBuy,
       );
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -82,6 +84,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         builder: (_) => _MatchSetupScreen(
           initialMode: initialMode,
           initialPreset: _preset,
+          initialLapsBeforeBuy: _lapsBeforeBuy,
           seedController: _seedController,
           seats: _seats,
           onPresetChanged: (p) => setState(() => _preset = p),
@@ -148,7 +151,32 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   },
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              const Text(
+                'Buy Lock (Start Passes)',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                  color: AppColors.soilDark,
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 1, label: Text('1 Pass', maxLines: 1)),
+                    ButtonSegment(
+                        value: 2, label: Text('2 Passes', maxLines: 1)),
+                  ],
+                  selected: {_lapsBeforeBuy},
+                  onSelectionChanged: (sel) {
+                    setState(() => _lapsBeforeBuy = sel.first);
+                    setModalState(() {});
+                  },
+                ),
+              ),
+              const SizedBox(height: 10),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
@@ -770,6 +798,7 @@ class _GuideStep extends StatelessWidget {
 class _MatchSetupScreen extends StatefulWidget {
   final GameMode initialMode;
   final ConfigPreset initialPreset;
+  final int initialLapsBeforeBuy;
   final TextEditingController seedController;
   final List<SeatSetup> seats;
   final ValueChanged<ConfigPreset> onPresetChanged;
@@ -778,6 +807,7 @@ class _MatchSetupScreen extends StatefulWidget {
   const _MatchSetupScreen({
     required this.initialMode,
     required this.initialPreset,
+    required this.initialLapsBeforeBuy,
     required this.seedController,
     required this.seats,
     required this.onPresetChanged,
@@ -805,6 +835,7 @@ class _MatchSetupScreenState extends State<_MatchSetupScreen> {
         seed: seed,
         mode: _mode,
         passAndPlayHandoff: _passAndPlayHandoff,
+        lapsBeforeBuyOverride: widget.initialLapsBeforeBuy,
       );
       if (!mounted) return;
       await Navigator.of(context).push(

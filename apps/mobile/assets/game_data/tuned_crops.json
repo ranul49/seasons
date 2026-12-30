@@ -7,7 +7,7 @@
       "type": "staple",
       "growSeasons": 2,
       "shelfLifeSeasons": 8,
-      "basePrice": 46,
+      "basePrice": 33,
       "volatility": 2,
       "sellImpact": 2,
       "plantCost": 6
@@ -18,7 +18,7 @@
       "type": "staple",
       "growSeasons": 1,
       "shelfLifeSeasons": 5,
-      "basePrice": 43,
+      "basePrice": 31,
       "volatility": 2,
       "sellImpact": 3,
       "plantCost": 6
@@ -29,7 +29,7 @@
       "type": "staple",
       "growSeasons": 3,
       "shelfLifeSeasons": 10,
-      "basePrice": 58,
+      "basePrice": 42,
       "volatility": 2,
       "sellImpact": 2,
       "plantCost": 9
@@ -40,7 +40,7 @@
       "type": "staple",
       "growSeasons": 2,
       "shelfLifeSeasons": 6,
-      "basePrice": 52,
+      "basePrice": 37,
       "volatility": 4,
       "sellImpact": 2,
       "plantCost": 9
@@ -51,7 +51,7 @@
       "type": "cashCrop",
       "growSeasons": 3,
       "shelfLifeSeasons": 8,
-      "basePrice": 69,
+      "basePrice": 50,
       "volatility": 4,
       "sellImpact": 6,
       "plantCost": 15
@@ -62,7 +62,7 @@
       "type": "cashCrop",
       "growSeasons": 3,
       "shelfLifeSeasons": 6,
-      "basePrice": 89,
+      "basePrice": 64,
       "volatility": 4,
       "sellImpact": 6,
       "plantCost": 18
@@ -73,7 +73,7 @@
       "type": "cashCrop",
       "growSeasons": 4,
       "shelfLifeSeasons": 8,
-      "basePrice": 99,
+      "basePrice": 71,
       "volatility": 6,
       "sellImpact": 9,
       "plantCost": 27
@@ -84,7 +84,7 @@
       "type": "perishable",
       "growSeasons": 1,
       "shelfLifeSeasons": 4,
-      "basePrice": 66,
+      "basePrice": 48,
       "volatility": 6,
       "sellImpact": 6,
       "plantCost": 9
@@ -95,7 +95,7 @@
       "type": "perishable",
       "growSeasons": 2,
       "shelfLifeSeasons": 6,
-      "basePrice": 50,
+      "basePrice": 36,
       "volatility": 2,
       "sellImpact": 3,
       "plantCost": 6

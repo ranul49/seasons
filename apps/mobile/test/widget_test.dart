@@ -510,7 +510,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Buy locked (0/2 Start passes)'), findsOneWidget);
+    expect(find.textContaining('Buy locked (0/1 Start passes)'), findsOneWidget);
     expect(find.textContaining('Harvest blocked: Depot space'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.help_outline_rounded));

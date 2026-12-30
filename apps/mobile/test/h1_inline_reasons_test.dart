@@ -43,7 +43,7 @@ void main() {
       phase: TurnPhase.postRoll,
       lastRoll: const DiceRoll(1, 2),
       players: [
-        base.players[0].copyWith(position: 1, startPassCount: 1),
+        base.players[0].copyWith(position: 1, startPassCount: 0),
         base.players[1],
       ],
     );

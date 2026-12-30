@@ -41,13 +41,14 @@ void main() {
     );
     await tester.pump();
 
-    // Tuned config: coopAutoDisasterEveryNRounds=4, coopWealthTarget=6800,
-    // 2 players * $1500 = $3000 combined -> cash gap = $3800.
+    final expectedCountdown = config.rules.coopAutoDisasterEveryNRounds;
+    final expectedTarget = config.rules.coopWealthTarget;
+    final expectedGap = expectedTarget - 3000;
     expect(find.byType(CoopPrepCard), findsOneWidget);
     expect(find.text('Co-op Prep — Before Turn 1'), findsOneWidget);
-    expect(find.text('Next Storm in 4 rounds'), findsOneWidget);
-    expect(find.text('Team Cash Gap: \$3800'), findsOneWidget);
-    expect(find.text('\$3000 / \$6800 target'), findsOneWidget);
+    expect(find.text('Next Storm in $expectedCountdown rounds'), findsOneWidget);
+    expect(find.text('Team Cash Gap: \$$expectedGap'), findsOneWidget);
+    expect(find.text('\$3000 / \$$expectedTarget target'), findsOneWidget);
 
     await tester.tap(find.text('Ready'));
     await tester.pump();

@@ -278,7 +278,7 @@ class RuleSettings {
   const RuleSettings({
     this.startingMoney = 500,
     this.startPayout = 100,
-    this.lapsBeforeBuy = 2,
+    this.lapsBeforeBuy = 1,
     this.customsHoldFee = 50,
     this.levyPerFarm = 25,
     this.levyPerUpgrade = 15,
@@ -355,7 +355,7 @@ class RuleSettings {
     return RuleSettings(
       startingMoney: _optInt(j, 'startingMoney') ?? 500,
       startPayout: _optInt(j, 'startPayout') ?? 100,
-      lapsBeforeBuy: _optInt(j, 'lapsBeforeBuy') ?? 2,
+      lapsBeforeBuy: _optInt(j, 'lapsBeforeBuy') ?? 1,
       customsHoldFee: _optInt(j, 'customsHoldFee') ?? 50,
       levyPerFarm: _optInt(j, 'levyPerFarm') ?? 25,
       levyPerUpgrade: _optInt(j, 'levyPerUpgrade') ?? 15,
