@@ -473,11 +473,29 @@ class _DebtResolutionPanelState extends State<DebtResolutionPanel> {
               spacing: 8,
               runSpacing: 6,
               children: [
-                FilledButton(
-                  onPressed: canPay
-                      ? () => controller.dispatch(const PayDebt())
-                      : null,
-                  child: Text('Pay \$${debt.amount}'),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FilledButton(
+                      onPressed: canPay
+                          ? () => controller.dispatch(const PayDebt())
+                          : null,
+                      child: Text('Pay \$${debt.amount}'),
+                    ),
+                    if (!canPay)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          'Need \$${debt.amount - debtor.money} more to pay',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.terracotta,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 for (final lot in debtor.storage)
                   OutlinedButton(
@@ -530,18 +548,40 @@ class _DebtResolutionPanelState extends State<DebtResolutionPanel> {
                     ),
                   ),
                 if (!canPay)
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.dangerRed,
-                    ),
-                    onPressed: canAvoidBankrupt
-                        ? null
-                        : () => _openBankruptcyConfirm(context),
-                    child: Text(
-                      controller.state.mode == GameMode.coop
-                          ? 'Fail Debt (Co-op Loss)'
-                          : 'Declare Bankruptcy...',
-                    ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.dangerRed,
+                        ),
+                        onPressed: canAvoidBankrupt
+                            ? null
+                            : () => _openBankruptcyConfirm(context),
+                        child: Text(
+                          controller.state.mode == GameMode.coop
+                              ? 'Fail Debt (Co-op Loss)'
+                              : 'Declare Bankruptcy...',
+                        ),
+                      ),
+                      if (canAvoidBankrupt)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            canPayViaPropertySale
+                                ? 'Can stay solvent by selling a property (Case 3)'
+                                : 'Can raise cash from crops, upgrades, or mortgages',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.terracotta,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
               ],
             ),

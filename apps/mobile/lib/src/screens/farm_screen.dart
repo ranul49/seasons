@@ -604,7 +604,9 @@ class _OwnedTileCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      'Why can\'t I harvest? Need ${controller.expectedHarvestBatches(def.index, player.id)} free Depot space (currently ${(controller.totalCapacity(player) - controller.usedStorage(player)).clamp(0, 999)} free). Buy or land on a Depot, or sell stored crops.',
+                      'Need depot space (${(controller.totalCapacity(player) - controller.usedStorage(player)).clamp(0, 999)}/${controller.expectedHarvestBatches(def.index, player.id)})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -660,12 +662,30 @@ class _OwnedTileCard extends StatelessWidget {
                     canBuy: canAct &&
                         fullGroup &&
                         !tileState.upgrades.contains(UpgradeType.soil) &&
+                        player.money >=
+                            config.upgradeCostFor(def.index, UpgradeType.soil) &&
                         canBuildUpgradeEvenly(state, config, def.index),
                     canSell: canAct &&
                         tileState.upgrades.contains(UpgradeType.soil) &&
                         !tileState.upgrades.contains(UpgradeType.irrigation) &&
                         canSellUpgradeEvenly(state, config, def.index),
                     cost: config.upgradeCostFor(def.index, UpgradeType.soil),
+                    disabledReason: !tileState.upgrades.contains(UpgradeType.soil)
+                        ? _upgradeBlockedReason(
+                            state: state,
+                            config: config,
+                            player: player,
+                            tileIndex: def.index,
+                            groupLabel: groupLabel,
+                            fullGroup: fullGroup,
+                            canAct: canAct,
+                            hasPrevTier: true,
+                            prevTierLabel: '',
+                            outOfBankStock: false,
+                            cost: config.upgradeCostFor(
+                                def.index, UpgradeType.soil),
+                          )
+                        : null,
                     onBuy: () => controller
                         .dispatch(BuyUpgrade(def.index, UpgradeType.soil)),
                     onSell: () => controller
@@ -679,6 +699,9 @@ class _OwnedTileCard extends StatelessWidget {
                         fullGroup &&
                         tileState.upgrades.contains(UpgradeType.soil) &&
                         !tileState.upgrades.contains(UpgradeType.irrigation) &&
+                        player.money >=
+                            config.upgradeCostFor(
+                                def.index, UpgradeType.irrigation) &&
                         canBuildUpgradeEvenly(state, config, def.index),
                     canSell: canAct &&
                         tileState.upgrades.contains(UpgradeType.irrigation) &&
@@ -687,6 +710,24 @@ class _OwnedTileCard extends StatelessWidget {
                         canSellUpgradeEvenly(state, config, def.index),
                     cost: config.upgradeCostFor(
                         def.index, UpgradeType.irrigation),
+                    disabledReason:
+                        !tileState.upgrades.contains(UpgradeType.irrigation)
+                            ? _upgradeBlockedReason(
+                                state: state,
+                                config: config,
+                                player: player,
+                                tileIndex: def.index,
+                                groupLabel: groupLabel,
+                                fullGroup: fullGroup,
+                                canAct: canAct,
+                                hasPrevTier: tileState.upgrades
+                                    .contains(UpgradeType.soil),
+                                prevTierLabel: 'Soil',
+                                outOfBankStock: false,
+                                cost: config.upgradeCostFor(
+                                    def.index, UpgradeType.irrigation),
+                              )
+                            : null,
                     onBuy: () => controller.dispatch(
                         BuyUpgrade(def.index, UpgradeType.irrigation)),
                     onSell: () => controller.dispatch(
@@ -704,6 +745,11 @@ class _OwnedTileCard extends StatelessWidget {
                         !tileState.upgrades.contains(UpgradeType.conservatory) &&
                         greenhouses < config.rules.maxGreenhousesPerFarm &&
                         bankGreenhousesRemaining(state, config) > 0 &&
+                        player.money >=
+                            config.upgradeCostFor(
+                                def.index,
+                                UpgradeType.greenhouse,
+                                level: 3 + greenhouses) &&
                         canBuildUpgradeEvenly(state, config, def.index),
                     canSell: canAct &&
                         greenhouses > 0 &&
@@ -713,6 +759,28 @@ class _OwnedTileCard extends StatelessWidget {
                         def.index,
                         UpgradeType.greenhouse,
                         level: 3 + greenhouses),
+                    disabledReason: (!tileState.upgrades
+                                .contains(UpgradeType.conservatory) &&
+                            greenhouses < config.rules.maxGreenhousesPerFarm)
+                        ? _upgradeBlockedReason(
+                            state: state,
+                            config: config,
+                            player: player,
+                            tileIndex: def.index,
+                            groupLabel: groupLabel,
+                            fullGroup: fullGroup,
+                            canAct: canAct,
+                            hasPrevTier: tileState.upgrades
+                                .contains(UpgradeType.irrigation),
+                            prevTierLabel: 'Irrigation',
+                            outOfBankStock:
+                                bankGreenhousesRemaining(state, config) <= 0,
+                            cost: config.upgradeCostFor(
+                                def.index,
+                                UpgradeType.greenhouse,
+                                level: 3 + greenhouses),
+                          )
+                        : null,
                     onBuy: () => controller.dispatch(
                         BuyUpgrade(def.index, UpgradeType.greenhouse)),
                     onSell: () => controller.dispatch(
@@ -730,6 +798,9 @@ class _OwnedTileCard extends StatelessWidget {
                           !tileState.upgrades
                               .contains(UpgradeType.conservatory) &&
                           bankConservatoriesRemaining(state, config) > 0 &&
+                          player.money >=
+                              config.upgradeCostFor(
+                                  def.index, UpgradeType.conservatory) &&
                           canBuildUpgradeEvenly(state, config, def.index),
                       canSell: canAct &&
                           tileState.upgrades
@@ -737,6 +808,27 @@ class _OwnedTileCard extends StatelessWidget {
                           canSellUpgradeEvenly(state, config, def.index),
                       cost: config.upgradeCostFor(
                           def.index, UpgradeType.conservatory),
+                      disabledReason: !tileState.upgrades
+                              .contains(UpgradeType.conservatory)
+                          ? _upgradeBlockedReason(
+                              state: state,
+                              config: config,
+                              player: player,
+                              tileIndex: def.index,
+                              groupLabel: groupLabel,
+                              fullGroup: fullGroup,
+                              canAct: canAct,
+                              hasPrevTier: greenhouses >=
+                                  config.rules.maxGreenhousesPerFarm,
+                              prevTierLabel:
+                                  '${config.rules.maxGreenhousesPerFarm} Greenhouses',
+                              outOfBankStock: bankConservatoriesRemaining(
+                                      state, config) <=
+                                  0,
+                              cost: config.upgradeCostFor(
+                                  def.index, UpgradeType.conservatory),
+                            )
+                          : null,
                       onBuy: () => controller.dispatch(
                           BuyUpgrade(def.index, UpgradeType.conservatory)),
                       onSell: () => controller.dispatch(
@@ -749,25 +841,79 @@ class _OwnedTileCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                if (!tileState.isMortgaged &&
-                    canAct &&
-                    tileState.upgrades.isEmpty)
-                  OutlinedButton(
-                    onPressed: () =>
-                        controller.dispatch(MortgageTile(def.index)),
-                    child: Text('Mortgage (+\$$loan)'),
+                if (!tileState.isMortgaged && canAct)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        onPressed: tileState.upgrades.isEmpty
+                            ? () =>
+                                controller.dispatch(MortgageTile(def.index))
+                            : null,
+                        child: Text('Mortgage (+\$$loan)'),
+                      ),
+                      if (tileState.upgrades.isNotEmpty)
+                        const Text(
+                          'Sell upgrades before mortgaging',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.mutedText,
+                          ),
+                        ),
+                    ],
                   )
                 else if (tileState.isMortgaged && canAct)
-                  OutlinedButton(
-                    onPressed: () =>
-                        controller.dispatch(UnmortgageTile(def.index)),
-                    child: Text('Unmortgage (-\$$unmortgageCost)'),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        onPressed: player.money >= unmortgageCost
+                            ? () =>
+                                controller.dispatch(UnmortgageTile(def.index))
+                            : null,
+                        child: Text('Unmortgage (-\$$unmortgageCost)'),
+                      ),
+                      if (player.money < unmortgageCost)
+                        Text(
+                          'Need \$${unmortgageCost - player.money} more to unmortgage',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.terracotta,
+                          ),
+                        ),
+                    ],
                   ),
               ],
             ),
         ],
       ),
     );
+  }
+
+  String _upgradeBlockedReason({
+    required GameState state,
+    required GameConfig config,
+    required Player player,
+    required int tileIndex,
+    required String groupLabel,
+    required bool fullGroup,
+    required bool canAct,
+    required bool hasPrevTier,
+    required String prevTierLabel,
+    required bool outOfBankStock,
+    required int cost,
+  }) {
+    if (!canAct) return 'Wait for your turn';
+    if (!fullGroup) return 'Need the full $groupLabel set';
+    if (!hasPrevTier) return 'Build $prevTierLabel first';
+    if (!canBuildUpgradeEvenly(state, config, tileIndex)) {
+      return 'Upgrade $groupLabel farms evenly first';
+    }
+    if (outOfBankStock) return 'Bank out of stock';
+    if (player.money < cost) return 'Need \$${cost - player.money} more (\$$cost)';
+    return '';
   }
 
   Widget _upgradeChip({
@@ -777,6 +923,7 @@ class _OwnedTileCard extends StatelessWidget {
     required bool canBuy,
     required bool canSell,
     required int cost,
+    String? disabledReason,
     required VoidCallback onBuy,
     required VoidCallback onSell,
   }) {
@@ -791,51 +938,71 @@ class _OwnedTileCard extends StatelessWidget {
           color: built ? AppColors.leafGreen : Colors.grey.shade300,
         ),
       ),
-      child: Row(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          UpgradeTierIcon(
-            tier: tier,
-            size: 14,
-            color: built ? AppColors.leafGreen : AppColors.soilDark,
-          ),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: built ? AppColors.leafGreen : AppColors.soilDark,
-            ),
-          ),
-          if (canBuy) ...[
-            const SizedBox(width: 6),
-            InkWell(
-              onTap: onBuy,
-              child: Text(
-                '+\$$cost',
-                style: const TextStyle(
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              UpgradeTierIcon(
+                tier: tier,
+                size: 14,
+                color: built ? AppColors.leafGreen : AppColors.soilDark,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.skyBlue,
-                ),
-              ),
-            ),
-          ],
-          if (canSell) ...[
-            const SizedBox(width: 6),
-            InkWell(
-              onTap: onSell,
-              child: Text(
-                'Sell +\$${cost ~/ 2}',
-                style: const TextStyle(
-                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.terracotta,
+                  color: built ? AppColors.leafGreen : AppColors.soilDark,
+                ),
+              ),
+              if (canBuy) ...[
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: onBuy,
+                  child: Text(
+                    '+\$$cost',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.skyBlue,
+                    ),
+                  ),
+                ),
+              ],
+              if (canSell) ...[
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: onSell,
+                  child: Text(
+                    'Sell +\$${cost ~/ 2}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.terracotta,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (!canBuy && disabledReason != null && disabledReason.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                disabledReason,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.mutedText,
                 ),
               ),
             ),
-          ],
         ],
       ),
     );

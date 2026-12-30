@@ -1399,7 +1399,7 @@ class _ActionDock extends StatelessWidget {
                 ),
               ],
             )
-          else if (state.phase == TurnPhase.awaitingBuyDecision)
+          else if (state.phase == TurnPhase.awaitingBuyDecision) ...[
             TactileGameButton(
               label: 'Buy ${landedDef.name} (\$${landedDef.price ?? 0})',
               icon: Icons.shopping_bag_rounded,
@@ -1407,8 +1407,51 @@ class _ActionDock extends StatelessWidget {
               onPressed: player.money >= (landedDef.price ?? 0)
                   ? () => controller.dispatch(BuyTile(player.position))
                   : null,
-            )
-          else if (state.phase == TurnPhase.postRoll)
+            ),
+            if (player.money < (landedDef.price ?? 0))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Need \$${(landedDef.price ?? 0) - player.money} more (\$${player.money}/\$${landedDef.price ?? 0})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.terracotta,
+                  ),
+                ),
+              ),
+          ] else if (state.phase == TurnPhase.postRoll) ...[
+            if (landedDef.isOwnable &&
+                state.tiles[player.position].ownerId == null &&
+                player.startPassCount < config.rules.lapsBeforeBuy) ...[
+              TactileGameButton(
+                label: 'Buy ${landedDef.name} (\$${landedDef.price ?? 0})',
+                icon: Icons.lock_outline_rounded,
+                minHeight: 42,
+                onPressed: null,
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 6),
+                child: Text(
+                  () {
+                    final rem =
+                        config.rules.lapsBeforeBuy - player.startPassCount;
+                    return 'Pass Start $rem more ${rem == 1 ? 'time' : 'times'}';
+                  }(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.terracotta,
+                  ),
+                ),
+              ),
+            ],
             Row(
               children: [
                 Expanded(
@@ -1467,6 +1510,7 @@ class _ActionDock extends StatelessWidget {
                 ),
               ],
             ),
+          ],
           if (state.lastRoll != null &&
               (state.phase == TurnPhase.awaitingBuyDecision ||
                   state.phase == TurnPhase.postRoll)) ...[
