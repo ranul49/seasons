@@ -123,5 +123,63 @@ void main() {
       expect(parsed1.players.first.position, parsed2.players.first.position);
       expect(parsed1.players.first.position, greaterThan(0));
     });
+
+    test('validates and rejects out-of-phase SellPropertyToBank and AutoResolveDebt actions cleanly',
+        () async {
+      final server = SeasonsGameServer(
+        configsByPreset: SeasonsGameServer.loadConfigsFromDisk(),
+        botStepDelay: Duration.zero,
+      );
+      await server.start(host: '127.0.0.1', port: 0);
+      addTearDown(server.close);
+
+      final url = 'ws://127.0.0.1:${server.port}';
+      final ws1 = await WebSocket.connect(url);
+      final ws2 = await WebSocket.connect(url);
+      addTearDown(() async {
+        await ws1.close();
+        await ws2.close();
+      });
+
+      final msgs1 = await _collectMessages(ws1.asBroadcastStream());
+      final msgs2 = await _collectMessages(ws2.asBroadcastStream());
+
+      ws1.add(jsonEncode({
+        'type': 'create_room',
+        'playerName': 'Ada',
+        'preset': 'tuned',
+        'seed': 99,
+      }));
+      final joined1 =
+          await _waitFor(msgs1, (m) => m['type'] == 'room_joined');
+      final roomCode = joined1['roomCode'] as String;
+
+      ws2.add(jsonEncode({
+        'type': 'join_room',
+        'roomCode': roomCode,
+        'playerName': 'Tunde',
+      }));
+      await _waitFor(msgs2, (m) => m['type'] == 'room_joined');
+      ws1.add(jsonEncode({'type': 'start_match', 'roomCode': roomCode}));
+      await _waitFor(msgs1, (m) => m['type'] == 'state_snapshot');
+
+      msgs1.clear();
+      ws1.add(jsonEncode({
+        'type': 'dispatch_action',
+        'roomCode': roomCode,
+        'action': actionToJson(const SellPropertyToBank(1)),
+      }));
+      final sellErr = await _waitFor(msgs1, (m) => m['type'] == 'error');
+      expect(sellErr['message'], contains('resolving a debt'));
+
+      msgs1.clear();
+      ws1.add(jsonEncode({
+        'type': 'dispatch_action',
+        'roomCode': roomCode,
+        'action': actionToJson(const AutoResolveDebt()),
+      }));
+      final autoErr = await _waitFor(msgs1, (m) => m['type'] == 'error');
+      expect(autoErr['message'], contains('resolving a debt'));
+    });
   });
 }

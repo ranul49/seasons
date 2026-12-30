@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:rules_engine/rules_engine.dart';
 
@@ -248,19 +250,105 @@ class _AuctionPanelState extends State<AuctionPanel> {
   }
 }
 
-class DebtResolutionPanel extends StatelessWidget {
+class DebtResolutionPanel extends StatefulWidget {
   final GameController controller;
+  final int timeoutSeconds;
 
-  const DebtResolutionPanel({super.key, required this.controller});
+  const DebtResolutionPanel({
+    super.key,
+    required this.controller,
+    this.timeoutSeconds = 45,
+  });
+
+  @override
+  State<DebtResolutionPanel> createState() => _DebtResolutionPanelState();
+}
+
+class _DebtResolutionPanelState extends State<DebtResolutionPanel> {
+  Timer? _countdownTimer;
+  late int _secondsRemaining;
+  String? _trackedDebtKey;
+  bool _dialogOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _resetTimerIfNeeded(initial: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant DebtResolutionPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _resetTimerIfNeeded(initial: false);
+  }
+
+  void _resetTimerIfNeeded({required bool initial}) {
+    final debt = widget.controller.state.pendingDebt;
+    final key = debt == null
+        ? null
+        : '${debt.debtorId}:${debt.amount}:${debt.reason}:${widget.controller.actionHistory.length}';
+    if (key != _trackedDebtKey || initial) {
+      _trackedDebtKey = key;
+      _secondsRemaining = widget.timeoutSeconds;
+      _startTimer();
+    }
+  }
+
+  void _startTimer() {
+    _countdownTimer?.cancel();
+    if (widget.timeoutSeconds <= 0) return;
+    if (widget.controller.isCurrentActorBot ||
+        widget.controller.isWaitingForRemotePlayer) {
+      return;
+    }
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_dialogOpen) return;
+      if (_secondsRemaining <= 1) {
+        timer.cancel();
+        setState(() => _secondsRemaining = 0);
+        widget.controller.dispatch(const AutoResolveDebt());
+      } else {
+        setState(() => _secondsRemaining--);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _openCase3Selector(BuildContext context) async {
+    _dialogOpen = true;
+    await showCase3PropertySaleDialog(context, widget.controller);
+    _dialogOpen = false;
+  }
+
+  Future<void> _openBankruptcyConfirm(BuildContext context) async {
+    _dialogOpen = true;
+    await showBankruptcyConfirmationDialog(context, widget.controller);
+    _dialogOpen = false;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final debt = controller.state.pendingDebt!;
+    final controller = widget.controller;
+    final debt = controller.state.pendingDebt;
+    if (debt == null) return const SizedBox.shrink();
     final debtor = controller.playerById(debt.debtorId);
     final creditorName = debt.creditorId != null
         ? controller.playerById(debt.creditorId!).name
         : 'Bank';
     final canPay = debtor.money >= debt.amount;
+    final canPayViaPropertySale =
+        controller.canResolveByPropertySales(debtor.id, debt.amount);
+    final canAvoidBankrupt =
+        controller.canAvoidBankruptcy(debtor.id, debt.amount);
 
     final mortgagedCandidates = [
       for (var i = 0; i < controller.config.tiles.length; i++)
@@ -277,6 +365,13 @@ class DebtResolutionPanel extends StatelessWidget {
             canSellUpgradeEvenly(controller.state, controller.config, i))
           (controller.config.tiles[i], controller.state.tiles[i]),
     ];
+
+    final bankSellableCount = [
+      for (var i = 0; i < controller.config.tiles.length; i++)
+        if (controller.state.tiles[i].ownerId == debtor.id &&
+            controller.tileBankSaleProceedsFor(i) > 0)
+          i,
+    ].length;
 
     return ParchmentGameCard(
       padding: const EdgeInsets.all(12),
@@ -299,6 +394,29 @@ class DebtResolutionPanel extends StatelessWidget {
                   ),
                 ),
               ),
+              if (!controller.isCurrentActorBot &&
+                  !controller.isWaitingForRemotePlayer &&
+                  widget.timeoutSeconds > 0)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: _secondsRemaining <= 10
+                        ? AppColors.dangerRed
+                        : AppColors.soilDark.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Auto in ${_secondsRemaining}s',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color: _secondsRemaining <= 10
+                          ? Colors.white
+                          : AppColors.soilDark,
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 6),
@@ -311,7 +429,7 @@ class DebtResolutionPanel extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                'Cash on hand: \$${debtor.money}',
+                'Cash on hand: \$${debtor.money} • Need: \$${debt.amount}',
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.soilDark,
@@ -319,6 +437,28 @@ class DebtResolutionPanel extends StatelessWidget {
               ),
             ],
           ),
+          if (!canPay && canAvoidBankrupt) ...[
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF8E1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.harvestGold),
+              ),
+              child: Text(
+                canPayViaPropertySale
+                    ? 'You can stay solvent! Raise cash or choose properties to sell to the bank (50% price) to cover \$${debt.amount}.'
+                    : 'Your crops, upgrades, and properties still cover this debt. Liquidate Step 1 assets or sell properties to avoid bankruptcy.',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.soilDark,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           if (controller.isCurrentActorBot)
             const Text(
@@ -339,55 +479,430 @@ class DebtResolutionPanel extends StatelessWidget {
                       : null,
                   child: Text('Pay \$${debt.amount}'),
                 ),
-                  for (final lot in debtor.storage)
-                    OutlinedButton(
-                      onPressed: () => controller.dispatch(
-                        EmergencySellCrop(lot.cropId, 1),
-                      ),
-                      child: Text(
-                        'Distress Sell 1 ${controller.config.cropsById[lot.cropId]!.name}',
-                      ),
+                for (final lot in debtor.storage)
+                  OutlinedButton(
+                    onPressed: () => controller.dispatch(
+                      EmergencySellCrop(lot.cropId, 1),
                     ),
-                  for (final (def, tileState) in upgradeCandidates)
-                    OutlinedButton(
-                      onPressed: () {
-                        final upgrade = tileState.upgrades
-                                .contains(UpgradeType.conservatory)
-                            ? UpgradeType.conservatory
-                            : (tileState.upgrades
-                                    .contains(UpgradeType.greenhouse)
-                                ? UpgradeType.greenhouse
+                    child: Text(
+                      'Distress Sell 1 ${controller.config.cropsById[lot.cropId]!.name}',
+                    ),
+                  ),
+                for (final (def, tileState) in upgradeCandidates)
+                  OutlinedButton(
+                    onPressed: canSellUpgradeEvenly(
+                      controller.state,
+                      controller.config,
+                      def.index,
+                    )
+                        ? () {
+                            final upgrade = tileState.upgrades
+                                    .contains(UpgradeType.conservatory)
+                                ? UpgradeType.conservatory
                                 : (tileState.upgrades
-                                        .contains(UpgradeType.irrigation)
-                                    ? UpgradeType.irrigation
-                                    : UpgradeType.soil));
-                        controller.dispatch(SellUpgrade(def.index, upgrade));
-                      },
-                      child: Text('Sell upgrade on ${def.name}'),
+                                        .contains(UpgradeType.greenhouse)
+                                    ? UpgradeType.greenhouse
+                                    : (tileState.upgrades
+                                            .contains(UpgradeType.irrigation)
+                                        ? UpgradeType.irrigation
+                                        : UpgradeType.soil));
+                            controller.dispatch(SellUpgrade(def.index, upgrade));
+                          }
+                        : null,
+                    child: Text('Sell upgrade on ${def.name}'),
+                  ),
+                for (final (def, _) in mortgagedCandidates)
+                  OutlinedButton(
+                    onPressed: () =>
+                        controller.dispatch(MortgageTile(def.index)),
+                    child: Text(
+                      'Mortgage ${def.name} (+\$${(def.price ?? 0) ~/ 2})',
                     ),
-                  for (final (def, _) in mortgagedCandidates)
-                    OutlinedButton(
-                      onPressed: () =>
-                          controller.dispatch(MortgageTile(def.index)),
-                      child: Text(
-                        'Mortgage ${def.name} (+\$${(def.price ?? 0) ~/ 2})',
-                      ),
+                  ),
+                if (!canPay && bankSellableCount > 0)
+                  FilledButton.tonalIcon(
+                    onPressed: () => _openCase3Selector(context),
+                    icon: const Icon(Icons.storefront_rounded, size: 17),
+                    label: Text(
+                      canPayViaPropertySale
+                          ? 'Choose Properties to Sell ($bankSellableCount)'
+                          : 'Sell Properties to Bank ($bankSellableCount)',
                     ),
-                  if (!canPay)
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.dangerRed,
-                      ),
-                      onPressed: () =>
-                          controller.dispatch(const DeclareBankruptcy()),
-                      child: const Text('Declare Bankruptcy'),
+                  ),
+                if (!canPay)
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.dangerRed,
                     ),
-                ],
-              ),
+                    onPressed: canAvoidBankrupt
+                        ? null
+                        : () => _openBankruptcyConfirm(context),
+                    child: Text(
+                      controller.state.mode == GameMode.coop
+                          ? 'Fail Debt (Co-op Loss)'
+                          : 'Declare Bankruptcy...',
+                    ),
+                  ),
+              ],
+            ),
         ],
       ),
     );
   }
+}
+
+/// Interactive Case 3 modal letting the debtor choose which properties to sell
+/// to the bank (only as many as needed to cover the debt).
+Future<void> showCase3PropertySaleDialog(
+  BuildContext context,
+  GameController controller,
+) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => _Case3PropertySaleDialog(controller: controller),
+  );
+}
+
+class _Case3PropertySaleDialog extends StatefulWidget {
+  final GameController controller;
+
+  const _Case3PropertySaleDialog({required this.controller});
+
+  @override
+  State<_Case3PropertySaleDialog> createState() =>
+      _Case3PropertySaleDialogState();
+}
+
+class _Case3PropertySaleDialogState extends State<_Case3PropertySaleDialog> {
+  final Set<int> _selected = <int>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final ctrl = widget.controller;
+    final debt = ctrl.state.pendingDebt!;
+    final debtor = ctrl.playerById(debt.debtorId);
+
+    final owned = [
+      for (var i = 0; i < ctrl.config.tiles.length; i++)
+        if (ctrl.state.tiles[i].ownerId == debtor.id)
+          (
+            def: ctrl.config.tiles[i],
+            tile: ctrl.state.tiles[i],
+            proceeds: ctrl.tileBankSaleProceedsFor(i),
+          ),
+    ]..sort((a, b) {
+        final byVal = a.proceeds.compareTo(b.proceeds);
+        return byVal != 0 ? byVal : a.def.index.compareTo(b.def.index);
+      });
+
+    var selectedCash = 0;
+    for (final idx in _selected) {
+      selectedCash += ctrl.tileBankSaleProceedsFor(idx);
+    }
+    final projectedCash = debtor.money + selectedCash;
+    final coversDebt = projectedCash >= debt.amount;
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: ParchmentGameCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.account_balance_rounded,
+                      color: AppColors.woodMedium),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Sell Properties to Bank (Case 3)',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                        color: AppColors.soilDark,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              Text(
+                'Cash: \$${debtor.money} • Selected sales: +\$$selectedCash '
+                '• Projected: \$$projectedCash / \$${debt.amount} owed',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                  color: coversDebt ? AppColors.leafGreen : AppColors.dangerRed,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Select only as many properties as needed. Upgrades and planted crops on sold tiles are cleared and tiles return unowned.',
+                style: TextStyle(fontSize: 11.5, color: AppColors.mutedText),
+              ),
+              const SizedBox(height: 10),
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 280),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: owned.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 6),
+                      itemBuilder: (_, idx) {
+                        final item = owned[idx];
+                        final isSelected = _selected.contains(item.def.index);
+                        final canPickMore = !coversDebt || isSelected;
+                        final disabled = item.proceeds <= 0 || !canPickMore;
+                        return CheckboxListTile(
+                          dense: true,
+                          value: isSelected,
+                          onChanged: disabled
+                              ? null
+                              : (checked) {
+                                  setState(() {
+                                    if (checked == true) {
+                                      _selected.add(item.def.index);
+                                    } else {
+                                      _selected.remove(item.def.index);
+                                    }
+                                  });
+                                },
+                          title: Text(
+                            '${item.def.name} (+\$${item.proceeds})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                          subtitle: Text(
+                            item.proceeds <= 0
+                                ? 'Mortgaged (\$0 net bank value)'
+                                : (item.tile.upgrades.isNotEmpty
+                                    ? 'Has upgrades — will be cleared on sale'
+                                    : 'Bank price = 50% of \$${item.def.price ?? 0}'),
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.end,
+                children: [
+                  OutlinedButton(
+                    onPressed: () {
+                      final autoPick = autoSelectPropertiesForDebt(
+                        ctrl.state,
+                        ctrl.config,
+                        debtor.id,
+                        debt.amount,
+                      );
+                      setState(() {
+                        _selected
+                          ..clear()
+                          ..addAll(autoPick);
+                      });
+                    },
+                    child: const Text('Auto-Pick Lowest'),
+                  ),
+                  FilledButton(
+                    onPressed: _selected.isEmpty
+                        ? null
+                        : () {
+                            final ordered = _selected.toList()
+                              ..sort((a, b) => ctrl
+                                  .tileBankSaleProceedsFor(a)
+                                  .compareTo(ctrl.tileBankSaleProceedsFor(b)));
+                            for (final tileIdx in ordered) {
+                              if (ctrl.playerById(debtor.id).money >=
+                                  debt.amount) {
+                                break;
+                              }
+                              ctrl.dispatch(SellPropertyToBank(tileIdx));
+                            }
+                            if (ctrl.state.phase == TurnPhase.resolvingDebt &&
+                                ctrl.playerById(debtor.id).money >=
+                                    debt.amount) {
+                              ctrl.dispatch(const PayDebt());
+                            }
+                            Navigator.of(context).pop();
+                          },
+                    child: Text(
+                      coversDebt ? 'Sell & Pay \$${debt.amount}' : 'Sell Selected',
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Confirmation dialog before bankruptcy (Cases 4 & 5) listing every exact asset lost.
+Future<void> showBankruptcyConfirmationDialog(
+  BuildContext context,
+  GameController controller,
+) {
+  final state = controller.state;
+  final debt = state.pendingDebt!;
+  final debtor = controller.playerById(debt.debtorId);
+  final creditorName = debt.creditorId != null
+      ? controller.playerById(debt.creditorId!).name
+      : null;
+  final isCoop = state.mode == GameMode.coop;
+
+  final ownedTiles = [
+    for (var i = 0; i < controller.config.tiles.length; i++)
+      if (state.tiles[i].ownerId == debtor.id)
+        (def: controller.config.tiles[i], tile: state.tiles[i]),
+  ];
+
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: ParchmentGameCard(
+          padding: const EdgeInsets.all(16),
+          fillColor: const Color(0xFFFFF2F0),
+          borderColor: AppColors.dangerRed,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.gavel_rounded, color: AppColors.dangerRed),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isCoop
+                          ? 'Confirm Co-op Debt Defeat'
+                          : (creditorName != null
+                              ? 'Confirm Bankruptcy to $creditorName (Case 4)'
+                              : 'Confirm Bankruptcy to Bank (Case 5)'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15.5,
+                        color: AppColors.dangerRed,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                isCoop
+                    ? 'Failing to pay \$${debt.amount} loses the Co-op match for everyone.'
+                    : (creditorName != null
+                        ? '$creditorName takes all of your properties, upgrades, mortgages, cash, and Clearance Passes. Your crops return to the Bank and you become Weather.'
+                        : 'All properties return to the Bank unowned (upgrades and mortgages cleared), your crops return to the Bank, and you become Weather.'),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.soilDark,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 240),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '• Cash lost: \$${debtor.money}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        Text(
+                          '• Clearance Passes lost: ${debtor.getOutCards}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '• Properties (${ownedTiles.length}):',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (ownedTiles.isEmpty)
+                          const Text('  None', style: TextStyle(fontSize: 11.5))
+                        else
+                          for (final item in ownedTiles)
+                            Text(
+                              '  - ${item.def.name}'
+                              '${item.tile.isMortgaged ? ' [Mortgaged]' : ''}'
+                              '${item.tile.upgrades.isNotEmpty ? ' [Upgrades: ${item.tile.upgrades.map((u) => u.name).join(', ')}]' : ''}',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '• Stored crops to Bank (${debtor.storage.length} lots): '
+                          '${debtor.storage.isEmpty ? 'None' : debtor.storage.map((l) => '${l.batches}x ${controller.config.cropsById[l.cropId]?.name ?? l.cropId}').join(', ')}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        Text(
+                          '• Growing planted crops lost (${debtor.plantings.length}): '
+                          '${debtor.plantings.isEmpty ? 'None' : debtor.plantings.map((p) => '${controller.config.cropsById[p.cropId]?.name ?? p.cropId} @ ${controller.config.tiles[p.tileIndex].name}').join(', ')}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.end,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Go Back'),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.dangerRed,
+                    ),
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      controller.dispatch(const DeclareBankruptcy());
+                    },
+                    child: Text(
+                      isCoop ? 'Confirm Co-op Loss' : 'Confirm Bankruptcy',
+                    ),
+                  ),
+                ],
+              ),
+              ],
+            ),
+          ),
+        ),
+      ),
+  );
 }
 
 class TradeOfferPanel extends StatelessWidget {

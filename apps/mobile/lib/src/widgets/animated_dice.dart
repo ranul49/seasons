@@ -98,37 +98,59 @@ class _AnimatedDicePairState extends State<AnimatedDicePair>
                     child: Container(
                       width: widget.dieSize,
                       height: widget.dieSize,
-                      alignment: Alignment.center,
+                      padding: const EdgeInsets.only(bottom: 2.5),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Colors.white, Color(0xFFF3EAD6)],
-                        ),
+                        color: !rolling && isDoubles
+                            ? const Color(0xFFD97706)
+                            : const Color(0xFFCBBBA0),
                         borderRadius:
-                            BorderRadius.circular(widget.dieSize * 0.24),
+                            BorderRadius.circular(widget.dieSize * 0.25),
                         border: Border.all(
                           color: !rolling && isDoubles
-                              ? AppColors.harvestGold
+                              ? AppColors.brassGold
                               : AppColors.soilDark,
-                          width: !rolling && isDoubles ? 2.2 : 1.6,
+                          width: !rolling && isDoubles ? 2.2 : 1.7,
                         ),
                         boxShadow: [
+                          if (!rolling && isDoubles)
+                            BoxShadow(
+                              color: AppColors.brassGold.withValues(alpha: 0.58),
+                              blurRadius: 10,
+                              spreadRadius: 1.5,
+                            ),
                           BoxShadow(
-                            color: AppColors.soilDark.withValues(alpha: 0.24),
-                            offset: const Offset(0, 2.5),
-                            blurRadius: 0,
+                            color: AppColors.soilDark.withValues(alpha: 0.26),
+                            offset: const Offset(0, 3),
+                            blurRadius: 2,
                           ),
                         ],
                       ),
-                      child: Opacity(
-                        opacity: hasRolled || rolling ? 1.0 : 0.45,
-                        child: DiceVectorIcon(
-                          value: value,
-                          size: widget.dieSize * 0.86,
-                          color: !rolling && isDoubles
-                              ? const Color(0xFF8C5608)
-                              : AppColors.soilDark,
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Colors.white, Color(0xFFF6EFE0)],
+                          ),
+                          borderRadius:
+                              BorderRadius.circular(widget.dieSize * 0.21),
+                          border: Border(
+                            top: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              width: 1.2,
+                            ),
+                          ),
+                        ),
+                        child: Opacity(
+                          opacity: hasRolled || rolling ? 1.0 : 0.45,
+                          child: DiceVectorIcon(
+                            value: value,
+                            size: widget.dieSize * 0.82,
+                            color: !rolling && isDoubles
+                                ? const Color(0xFF9A5006)
+                                : AppColors.soilDark,
+                          ),
                         ),
                       ),
                     ),
@@ -143,7 +165,7 @@ class _AnimatedDicePairState extends State<AnimatedDicePair>
                     width: widget.dieSize * 0.72,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: AppColors.soilDark.withValues(alpha: 0.18),
+                      color: AppColors.soilDark.withValues(alpha: 0.22),
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),

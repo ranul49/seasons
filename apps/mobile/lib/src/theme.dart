@@ -46,10 +46,14 @@ class AppColors {
   ];
 
   static const List<Color> playerColors = [
-    Color(0xFF2E7D32),
-    Color(0xFFD84315),
-    Color(0xFF1565C0),
-    Color(0xFF8E24AA),
+    Color(0xFF2E7D32), // Tractor Green
+    Color(0xFFD84315), // Terracotta Orange
+    Color(0xFF1565C0), // River Blue
+    Color(0xFF8E24AA), // Plum Purple
+    Color(0xFF00838F), // Meadow Teal
+    Color(0xFFC62828), // Barn Crimson
+    Color(0xFFCA8A04), // Harvest Gold
+    Color(0xFF3949AB), // Indigo Sky
   ];
 
   static Color regionColor(int regionId) =>

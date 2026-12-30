@@ -334,6 +334,21 @@ class GameController extends ChangeNotifier {
     return free < 0 ? 0 : free;
   }
 
+  bool isPlayerNearInsolvency(String playerId) =>
+      isNearInsolvency(_state, config, playerId);
+
+  int maxLandingThreatFor(String playerId) =>
+      maxOpponentLandingThreat(_state, config, playerId);
+
+  int tileBankSaleProceedsFor(int tileIndex) =>
+      tileBankSaleValue(_state, config, tileIndex);
+
+  bool canResolveByPropertySales(String playerId, int amount) =>
+      canAvoidBankruptcyBySellingProperties(_state, config, playerId, amount);
+
+  bool canAvoidBankruptcy(String playerId, int amount) =>
+      canEverPayDebt(_state, config, playerId, amount);
+
   bool ownsFullColorGroup(String playerId, int? groupId) {
     if (groupId == null) return false;
     var count = 0;
@@ -397,18 +412,8 @@ class GameController extends ChangeNotifier {
   }
 
   int expectedHarvestBatches(int tileIndex, String playerId) {
-    final def = config.tiles[tileIndex];
-    final tileState = _state.tiles[tileIndex];
-    final groupBonus =
-        ownsFullColorGroup(playerId, def.effectiveColorGroup) ? 1 : 0;
-    final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
-    final greenhouses = tileState.greenhouseCount > 0
-        ? tileState.greenhouseCount
-        : (tileState.upgrades.contains(UpgradeType.greenhouse) ? 1 : 0);
-    return 1 +
-        groupBonus +
-        soilBonus +
-        greenhouses * config.rules.greenhouseHarvestBonusBatches;
+    final player = playerById(playerId);
+    return expectedHarvestYield(_state, config, tileIndex, player);
   }
 
   void clearError() {
@@ -451,11 +456,20 @@ class GameController extends ChangeNotifier {
       EventEffectKind.addCrop => '+${card.amount ?? 1} ${card.cropId ?? 'Crop'}',
       EventEffectKind.removeCrop =>
         '-${card.amount ?? 1} ${card.cropId ?? 'Crop'}',
+<<<<<<< HEAD
       EventEffectKind.advanceGrowingCrops =>
         'Crops +${card.amount ?? 1} Season Growth',
       EventEffectKind.perFarmMoney => (card.amount ?? 0) >= 0
           ? '+\$${card.amount ?? 0}/Farm'
           : '-\$${-(card.amount ?? 0)}/Farm',
+=======
+      EventEffectKind.modifyNextHarvestYield => (card.amount ?? 0) >= 0
+          ? 'Next Harvest +${card.amount ?? 0} Batch'
+          : 'Next Harvest ${card.amount ?? 0} Batch',
+      EventEffectKind.modifyNextPlantCost => (card.amount ?? 0) <= 0
+          ? 'Next Seed -\$${-(card.amount ?? 0)}'
+          : 'Next Seed +\$${card.amount ?? 0}',
+>>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
       EventEffectKind.sendToCustomsHold => 'Sent to Customs Hold',
       EventEffectKind.triggerDisaster => 'Triggers Weather Disaster',
     };
@@ -603,6 +617,7 @@ class GameController extends ChangeNotifier {
       case PlantCrop():
         GameFeedback.purchase();
       case DeclareBankruptcy():
+      case AutoResolveDebt():
         GameFeedback.alert();
       default:
         GameFeedback.buttonTap();
@@ -645,7 +660,8 @@ class GameController extends ChangeNotifier {
         _state.eventDiscards.values.fold<int>(0, (s, l) => s + l.length);
 
     if (_state.lastEventCardId != null &&
-        (_state.lastEventCardId != prevEvent ||
+        (_state.eventDrawSeq != prevState.eventDrawSeq ||
+            _state.lastEventCardId != prevEvent ||
             nextEventDiscardLen != prevEventDiscardLen ||
             nextDeckCount != prevDeckCount) &&
         action is! UseGetOutCard) {
@@ -845,6 +861,9 @@ class GameController extends ChangeNotifier {
         '$actorName unmortgaged ${config.tiles[tileIndex].name}',
       PayDebt() => '$actorName paid debt',
       DeclareBankruptcy() => '$actorName declared bankruptcy!',
+      SellPropertyToBank(:final tileIndex) =>
+        '$actorName sold ${config.tiles[tileIndex].name} to the bank',
+      AutoResolveDebt() => '$actorName auto-resolved debt (bank rule)',
       OfferTrade(:final toPlayerId) =>
         '$actorName offered trade to ${playerById(toPlayerId).name}',
       AcceptTrade() => '$actorName accepted trade',

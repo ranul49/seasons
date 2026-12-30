@@ -60,6 +60,11 @@ Map<String, dynamic> actionToJson(GameAction action) {
     },
     PayDebt() => {'type': 'payDebt'},
     DeclareBankruptcy() => {'type': 'declareBankruptcy'},
+    SellPropertyToBank(:final tileIndex) => {
+      'type': 'sellPropertyToBank',
+      'tileIndex': tileIndex,
+    },
+    AutoResolveDebt() => {'type': 'autoResolveDebt'},
     OfferTrade(
       :final toPlayerId,
       :final offerTileIndices,
@@ -131,6 +136,8 @@ GameAction actionFromJson(Map<String, dynamic> json) {
     'unmortgageTile' => UnmortgageTile(json['tileIndex'] as int),
     'payDebt' => const PayDebt(),
     'declareBankruptcy' => const DeclareBankruptcy(),
+    'sellPropertyToBank' => SellPropertyToBank(json['tileIndex'] as int),
+    'autoResolveDebt' => const AutoResolveDebt(),
     'offerTrade' => OfferTrade(
       toPlayerId: json['toPlayerId'] as String,
       offerTileIndices: (json['offerTileIndices'] as List? ?? const [])
@@ -185,6 +192,8 @@ Map<String, dynamic> stateToJson(GameState state) {
           'customsHoldTries': p.customsHoldTries,
           'getOutCards': p.getOutCards,
           'tempStorageCapacity': p.tempStorageCapacity,
+          'nextHarvestYieldDelta': p.nextHarvestYieldDelta,
+          'nextPlantCostDelta': p.nextPlantCostDelta,
           'plantings': [
             for (final pl in p.plantings)
               {
@@ -254,6 +263,7 @@ Map<String, dynamic> stateToJson(GameState state) {
           },
     'lastDisasterCardId': state.lastDisasterCardId,
     'lastEventCardId': state.lastEventCardId,
+    'eventDrawSeq': state.eventDrawSeq,
     'tradeAttemptedThisTurn': state.tradeAttemptedThisTurn,
     'outcome': state.outcome == null
         ? null
@@ -304,6 +314,8 @@ GameState stateFromJson(Map<String, dynamic> json) {
           customsHoldTries: pRaw['customsHoldTries'] as int,
           getOutCards: pRaw['getOutCards'] as int,
           tempStorageCapacity: pRaw['tempStorageCapacity'] as int,
+          nextHarvestYieldDelta: (pRaw['nextHarvestYieldDelta'] as int?) ?? 0,
+          nextPlantCostDelta: (pRaw['nextPlantCostDelta'] as int?) ?? 0,
           plantings: [
             for (final pl
                 in (pRaw['plantings'] as List).cast<Map<String, dynamic>>())
@@ -396,6 +408,7 @@ GameState stateFromJson(Map<String, dynamic> json) {
           ),
     lastDisasterCardId: json['lastDisasterCardId'] as String?,
     lastEventCardId: json['lastEventCardId'] as String?,
+    eventDrawSeq: (json['eventDrawSeq'] as int?) ?? 0,
     tradeAttemptedThisTurn: json['tradeAttemptedThisTurn'] as bool,
     outcome: outcomeRaw == null
         ? null
@@ -424,7 +437,7 @@ class MatchReplayRecord {
   });
 
   Map<String, dynamic> toJson() => {
-    'version': 1,
+    'version': 2,
     'presetId': presetId,
     'mode': mode.name,
     'seed': seed,
@@ -443,6 +456,10 @@ class MatchReplayRecord {
   String toJsonString() => const JsonEncoder.withIndent('  ').convert(toJson());
 
   factory MatchReplayRecord.fromJson(Map<String, dynamic> json) {
+    final version = (json['version'] as int?) ?? 1;
+    if (version < 1 || version > 2) {
+      throw FormatException('Unsupported replay format version: $version');
+    }
     return MatchReplayRecord(
       presetId: (json['presetId'] as String?) ?? 'tuned',
       mode: GameMode.values.byName(json['mode'] as String),

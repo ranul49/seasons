@@ -84,7 +84,30 @@ class HeuristicBot {
         if (debtor.storage.isNotEmpty) {
           return EmergencySellCrop(debtor.storage.first.cropId, 1);
         }
+        final sellableFarms = [
+          for (final t in state.tiles)
+            if (t.ownerId == debtor.id &&
+                t.upgrades.isNotEmpty &&
+                canSellUpgradeEvenly(state, config, t.index))
+              t,
+        ]..sort((a, b) => upgradeTierRank(b, config)
+            .compareTo(upgradeTierRank(a, config)));
+        if (sellableFarms.isNotEmpty) {
+          final t = sellableFarms.first;
+          if (t.upgrades.contains(UpgradeType.conservatory)) {
+            return SellUpgrade(t.index, UpgradeType.conservatory);
+          }
+          if (t.upgrades.contains(UpgradeType.greenhouse)) {
+            return SellUpgrade(t.index, UpgradeType.greenhouse);
+          }
+          if (t.upgrades.contains(UpgradeType.irrigation)) {
+            return SellUpgrade(t.index, UpgradeType.irrigation);
+          }
+          return SellUpgrade(t.index, UpgradeType.soil);
+        }
+        final ownedInGroup = <int, int>{};
         for (final t in state.tiles) {
+<<<<<<< HEAD
           if (t.ownerId == debtor.id &&
               t.upgrades.isNotEmpty &&
               canSellUpgradeEvenly(state, config, t.index)) {
@@ -98,8 +121,47 @@ class HeuristicBot {
               return SellUpgrade(t.index, UpgradeType.irrigation);
             }
             return SellUpgrade(t.index, UpgradeType.soil);
+=======
+          final def = config.tiles[t.index];
+          final gid = def.effectiveColorGroup;
+          if (t.ownerId == debtor.id &&
+              def.type == TileType.farm &&
+              gid != null) {
+            ownedInGroup[gid] = (ownedInGroup[gid] ?? 0) + 1;
+>>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
           }
         }
+        // Step 1: mortgage strategic tiles (multi-farm sets, routes, depots, stalls) first.
+        final strategicMortgage = [
+          for (final t in state.tiles)
+            if (t.ownerId == debtor.id &&
+                !t.isMortgaged &&
+                t.upgrades.isEmpty &&
+                (config.tiles[t.index].type != TileType.farm ||
+                    (ownedInGroup[config.tiles[t.index].effectiveColorGroup] ??
+                            0) >=
+                        2))
+              t,
+        ]..sort(
+            (a, b) => (config.tiles[a.index].price ?? 0)
+                .compareTo(config.tiles[b.index].price ?? 0),
+          );
+        if (strategicMortgage.isNotEmpty) {
+          return MortgageTile(strategicMortgage.first.index);
+        }
+
+        // Case 3: sell remaining unmortgaged / bank-sellable tiles to bank (lowest bank price first).
+        final bankSaleCandidates = autoSelectPropertiesForDebt(
+          state,
+          config,
+          debtor.id,
+          debt.amount,
+        );
+        if (bankSaleCandidates.isNotEmpty) {
+          return SellPropertyToBank(bankSaleCandidates.first);
+        }
+
+        // Fallback: mortgage any leftover unmortgaged tile if any remains.
         for (final t in state.tiles) {
           if (t.ownerId == debtor.id && !t.isMortgaged && t.upgrades.isEmpty) {
             return MortgageTile(t.index);
@@ -412,20 +474,7 @@ class HeuristicBot {
       final crop = config.cropsById[planted.cropId]!;
       if (planted.seasonsGrown < crop.growSeasons) continue;
 
-      final def = config.tiles[planted.tileIndex];
-      final regionBonus =
-          _hasRegionBonus(state, config, player.id, def.effectiveColorGroup)
-              ? 1
-              : 0;
-      final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
-      final buildingLevel = tileState.upgrades.contains(UpgradeType.conservatory)
-          ? config.rules.maxGreenhousesPerFarm + 1
-          : (tileState.greenhouseCount > 0
-              ? tileState.greenhouseCount
-              : (tileState.upgrades.contains(UpgradeType.greenhouse) ? 1 : 0));
-      final greenhouseBonus =
-          buildingLevel * config.rules.greenhouseHarvestBonusBatches;
-      final needed = 1 + regionBonus + soilBonus + greenhouseBonus;
+      final needed = expectedHarvestYield(state, config, planted.tileIndex, player);
       if (freeSpace >= needed) {
         return HarvestCrop(planted.tileIndex);
       }
@@ -446,7 +495,8 @@ class HeuristicBot {
           !t.isMortgaged &&
           !player.plantings.any((p) => p.tileIndex == t.index)) {
         final crop = _pickCrop(state, config, player);
-        if (crop != null && player.money >= crop.plantCost + 20) {
+        if (crop != null &&
+            player.money >= effectivePlantCost(crop, player) + 20) {
           return PlantCrop(t.index, crop.id);
         }
       }
@@ -456,7 +506,7 @@ class HeuristicBot {
 
   CropDef? _pickCrop(GameState state, GameConfig config, Player player) {
     final affordable = config.cropsById.values
-        .where((c) => player.money >= c.plantCost + 20)
+        .where((c) => player.money >= effectivePlantCost(c, player) + 20)
         .toList();
     if (affordable.isEmpty) return null;
 
@@ -476,7 +526,8 @@ class HeuristicBot {
     candidates.sort((a, b) {
       double score(CropDef c) {
         final price = state.market.prices[c.id] ?? c.basePrice;
-        final margin = (price - c.plantCost).toDouble();
+        final cost = effectivePlantCost(c, player);
+        final margin = (price - cost).toDouble();
         // Fast-turnaround crops free plots sooner; shelf life protects value.
         final cycleFactor = 1.0 + (4 - c.growSeasons).clamp(0, 3) * 0.14;
         var total = margin * cycleFactor;
@@ -516,15 +567,29 @@ class HeuristicBot {
     ];
     if (eligibleFarms.isEmpty) return null;
 
+<<<<<<< HEAD
     // Step 1: Soil & Irrigation first on any owned monopoly set (evenly).
     for (final t in eligibleFarms) {
       if (!canBuildUpgradeEvenly(state, config, t.index)) continue;
       if (!t.upgrades.contains(UpgradeType.soil)) {
+=======
+    // Step 1a: Soil evenly across completed color sets.
+    for (final t in eligibleFarms) {
+      if (!t.upgrades.contains(UpgradeType.soil) &&
+          canBuildUpgradeEvenly(state, config, t.index)) {
+>>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
         final cost = config.upgradeCostFor(t.index, UpgradeType.soil);
         if (player.money >= cost + safetyReserve) {
           return BuyUpgrade(t.index, UpgradeType.soil);
         }
-      } else if (!t.upgrades.contains(UpgradeType.irrigation)) {
+      }
+    }
+
+    // Step 1b: Irrigation evenly once every farm in the group has Soil.
+    for (final t in eligibleFarms) {
+      if (t.upgrades.contains(UpgradeType.soil) &&
+          !t.upgrades.contains(UpgradeType.irrigation) &&
+          canBuildUpgradeEvenly(state, config, t.index)) {
         final cost = config.upgradeCostFor(t.index, UpgradeType.irrigation);
         if (player.money >= cost + safetyReserve) {
           return BuyUpgrade(t.index, UpgradeType.irrigation);
@@ -564,7 +629,7 @@ class HeuristicBot {
         }
       }
 
-      // Step 3: Push to 4 Greenhouses (triggers Housing Shortage Lock when low).
+      // Step 3: Push evenly to 4 Greenhouses (triggers Housing Shortage Lock when low).
       for (final t in eligibleFarms) {
         if (t.upgrades.contains(UpgradeType.irrigation) &&
             !t.upgrades.contains(UpgradeType.conservatory) &&
@@ -578,8 +643,8 @@ class HeuristicBot {
       }
     }
 
-    // Step 4: Trade 4 Greenhouses -> Export Conservatory only when we hold ample
-    // cash AND aren't intentionally locking a tight greenhouse shortage on cheap groups.
+    // Step 4: Trade 4 Greenhouses -> Export Conservatory evenly when holding ample
+    // cash AND not intentionally locking a tight greenhouse shortage on cheap groups.
     if (config.rules.conservatoryEnabled && bankCon > 0) {
       for (final t in eligibleFarms) {
         if (t.greenhouseCount >= config.rules.maxGreenhousesPerFarm &&

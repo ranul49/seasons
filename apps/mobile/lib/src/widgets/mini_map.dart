@@ -6,12 +6,14 @@ import 'package:rules_engine/rules_engine.dart';
 import '../game_controller.dart';
 import '../theme.dart';
 import 'animated_dice.dart';
+import 'art_assets.dart';
 import 'game_icons.dart';
 
 /// Full tabletop Farm-to-Market board displaying true Monopoly-proportioned
-/// corners and property edges, 8 color groups exclusively on farm tiles,
-/// mini greenhouse/conservatory pips, farm object player tokens, illustrated
-/// countryside supply-chain centerpiece, animated 2d6 dice, and two card stacks.
+/// corners and inward-facing property edges, 8 color groups exclusively on
+/// farm tiles, horizontal side tiles for crisp legibility, smooth gliding &
+/// hopping farm-object tokens with seat colors, lush countryside centerpiece,
+/// walnut dice arena, and tactile illustrated card stacks.
 class BoardMiniMap extends StatelessWidget {
   final GameController controller;
   final int? selectedTileIndex;
@@ -42,46 +44,52 @@ class BoardMiniMap extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.woodLip,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.soilDark, width: 2),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.soilDark, width: 2.2),
         boxShadow: [
           BoxShadow(
-            color: AppColors.soilDark.withValues(alpha: 0.24),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: AppColors.soilDark.withValues(alpha: 0.28),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 5),
       child: Container(
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppColors.woodLight, AppColors.boardFrame],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppColors.woodLight,
+              AppColors.woodMedium,
+              AppColors.boardFrame,
+            ],
           ),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
         ),
-        padding: const EdgeInsets.all(5),
+        padding: const EdgeInsets.all(5.5),
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFFCEDEC4),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.soilDark, width: 1.5),
+            color: const Color(0xFFBBD3AD),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: AppColors.soilDark, width: 1.6),
           ),
           padding: const EdgeInsets.all(3),
           child: AspectRatio(
             aspectRatio: geom.boardW / geom.boardH,
             child: InteractiveViewer(
               minScale: 1.0,
-              maxScale: 3.2,
+              maxScale: 3.4,
               child: FittedBox(
                 fit: BoxFit.contain,
                 child: SizedBox(
                   width: geom.boardW,
                   height: geom.boardH,
                   child: Stack(
+                    clipBehavior: Clip.none,
                     children: [
+                      // Inner countryside meadow centerpiece
                       Positioned(
                         left: geom.corner + 3,
                         top: geom.corner + 3,
@@ -92,6 +100,7 @@ class BoardMiniMap extends StatelessWidget {
                           onDeckTap: onDeckTap,
                         ),
                       ),
+                      // 44 perimeter board cells with inward Monopoly orientation
                       for (var i = 0; i < tiles.length; i++)
                         _buildCell(
                           i,
@@ -103,6 +112,8 @@ class BoardMiniMap extends StatelessWidget {
                           state,
                           config,
                         ),
+                      // Floating animated player tokens that hop & glide tile-by-tile
+                      ..._buildGlidingTokens(geom, state),
                     ],
                   ),
                 ),
@@ -112,6 +123,127 @@ class BoardMiniMap extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildGlidingTokens(_BoardGeometry geom, GameState state) {
+    final byTile = <int, List<(int seatIndex, Player player)>>{};
+    for (var i = 0; i < state.players.length; i++) {
+      final p = state.players[i];
+      if (p.role != PlayerRole.active) continue;
+      final pos = displayPositions?[p.id] ?? p.position;
+      byTile.putIfAbsent(pos, () => []).add((i, p));
+    }
+
+    final widgets = <Widget>[];
+    for (var i = 0; i < state.players.length; i++) {
+      final p = state.players[i];
+      if (p.role != PlayerRole.active) continue;
+      final pos = displayPositions?[p.id] ?? p.position;
+      final group = byTile[pos] ?? const [];
+      final slotIdx = group.indexWhere((e) => e.$2.id == p.id);
+      final count = group.length;
+      final rect = geom.tileRect(pos);
+      final isCurrent = p.id == state.currentPlayerId;
+      final side = geom.sideFor(pos);
+      final tokenSize = isCurrent ? 30.0 : 24.0;
+
+      final offset = _tokenSlotOffset(
+        slotIdx < 0 ? 0 : slotIdx,
+        count,
+        side,
+        rect,
+      );
+      final cx = rect.center.dx + offset.dx;
+      final cy = rect.center.dy + offset.dy;
+      final seatColor = AppColors.playerColor(i);
+
+      widgets.add(
+        AnimatedPositioned(
+          key: ValueKey('board_token_${p.id}'),
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOutCubic,
+          left: cx - tokenSize / 2,
+          top: cy - tokenSize / 2,
+          width: tokenSize,
+          height: tokenSize,
+          child: IgnorePointer(
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey('hop_${p.id}_$pos'),
+              tween: Tween<double>(begin: 0.0, end: 1.0),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              builder: (context, v, child) {
+                final arc = math.sin(v * math.pi);
+                final liftY = -arc * 12.0;
+                final scale = 1.0 + arc * 0.22;
+                return Transform.translate(
+                  offset: Offset(0, liftY),
+                  child: Transform.scale(
+                    scale: scale,
+                    child: child,
+                  ),
+                );
+              },
+              child: Container(
+                padding: EdgeInsets.all(isCurrent ? 2.5 : 2.0),
+                decoration: BoxDecoration(
+                  color: isCurrent ? const Color(0xFFFFFCE6) : Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: seatColor,
+                    width: isCurrent ? 2.8 : 2.0,
+                  ),
+                  boxShadow: [
+                    if (isCurrent)
+                      BoxShadow(
+                        color: AppColors.brassGold.withValues(alpha: 0.85),
+                        blurRadius: 8,
+                        spreadRadius: 1.5,
+                      ),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.34),
+                      offset: const Offset(0, 2.5),
+                      blurRadius: 3,
+                    ),
+                  ],
+                ),
+                child: PlayerTokenArt(
+                  token: p.token,
+                  size: tokenSize - 6,
+                  color: seatColor,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return widgets;
+  }
+
+  Offset _tokenSlotOffset(
+    int slotIdx,
+    int count,
+    _BoardSide side,
+    Rect rect,
+  ) {
+    final inwardShift = switch (side) {
+      _BoardSide.top => const Offset(0, 12),
+      _BoardSide.bottom => const Offset(0, -12),
+      _BoardSide.left => const Offset(10, 0),
+      _BoardSide.right => const Offset(-10, 0),
+      _BoardSide.corner => const Offset(0, 14),
+    };
+    if (count <= 1) return inwardShift;
+
+    final cols = count <= 2 ? 2 : (count <= 4 ? 2 : 3);
+    final row = slotIdx ~/ cols;
+    final col = slotIdx % cols;
+    final rows = (count + cols - 1) ~/ cols;
+    final step = count <= 2 ? 22.0 : 16.0;
+    final dx = (col - (cols - 1) / 2.0) * step;
+    final dy = (row - (rows - 1) / 2.0) * step;
+    return inwardShift + Offset(dx, dy);
   }
 
   Widget _buildCell(
@@ -125,19 +257,16 @@ class BoardMiniMap extends StatelessWidget {
     GameConfig config,
   ) {
     final rect = geom.tileRect(index);
+    final side = geom.sideFor(index);
     final accent = tileAccentColor(def, config);
     final isFarm = def.type == TileType.farm;
-    final isCorner = geom.isCorner(index);
-    final owner = tileState.ownerId != null
-        ? controller.playerById(tileState.ownerId!)
-        : null;
-
-    final playersHere = [
-      for (final p in state.players)
-        if (p.role == PlayerRole.active &&
-            (displayPositions?[p.id] ?? p.position) == index)
-          p,
-    ];
+    final isCorner = side == _BoardSide.corner;
+    final ownerIndex = tileState.ownerId != null
+        ? state.players.indexWhere((p) => p.id == tileState.ownerId)
+        : -1;
+    final owner = ownerIndex >= 0 ? state.players[ownerIndex] : null;
+    final ownerColor =
+        ownerIndex >= 0 ? AppColors.playerColor(ownerIndex) : null;
 
     final Color bgColor;
     if (tileState.isMortgaged) {
@@ -145,26 +274,69 @@ class BoardMiniMap extends StatelessWidget {
     } else if (isCorner) {
       bgColor = switch (def.type) {
         TileType.start => const Color(0xFFFFF3CC),
-        TileType.customsHold => const Color(0xFFFCE7E1),
-        TileType.fallow => const Color(0xFFE6F4E2),
-        TileType.goToCustomsHold => const Color(0xFFFEF0D8),
+        TileType.customsHold => const Color(0xFFFDE8E2),
+        TileType.fallow => const Color(0xFFE4F4DF),
+        TileType.goToCustomsHold => const Color(0xFFFEF0D4),
         _ => AppColors.uncoloredBg,
       };
+    } else if (ownerColor != null) {
+      bgColor = Color.alphaBlend(
+        ownerColor.withValues(alpha: 0.11),
+        Colors.white,
+      );
     } else {
       bgColor = def.isOwnable ? Colors.white : AppColors.uncoloredBg;
     }
 
     final borderColor = isCurrent
-        ? AppColors.harvestGold
+        ? AppColors.brassGold
         : (isSelected
             ? AppColors.soilDark
-            : (accent ?? AppColors.soilDark.withValues(alpha: 0.42)));
+            : (accent ?? AppColors.soilDark.withValues(alpha: 0.45)));
 
     final hasConservatory =
         tileState.upgrades.contains(UpgradeType.conservatory);
     final houses = tileState.greenhouseCount > 0
         ? tileState.greenhouseCount
         : (tileState.upgrades.contains(UpgradeType.greenhouse) ? 1 : 0);
+
+    final planted = owner?.plantings
+        .where((p) => p.tileIndex == index)
+        .firstOrNull;
+
+    final band = accent != null
+        ? _buildColorBand(
+            accent: accent,
+            isFarm: isFarm,
+            vertical: side == _BoardSide.left || side == _BoardSide.right,
+            hasConservatory: hasConservatory,
+            houses: houses,
+            tileState: tileState,
+            owner: owner,
+            ownerColor: ownerColor,
+          )
+        : null;
+
+    Widget buildBody() {
+      if (isCorner) {
+        return _buildCornerBody(def, hasConservatory, config);
+      }
+      if (side == _BoardSide.left || side == _BoardSide.right) {
+        return _buildHorizontalSideBody(
+          def: def,
+          tileState: tileState,
+          planted: planted,
+          hasConservatory: hasConservatory,
+          flipArtRight: side == _BoardSide.left,
+        );
+      }
+      return _buildVerticalSideBody(
+        def: def,
+        tileState: tileState,
+        planted: planted,
+        hasConservatory: hasConservatory,
+      );
+    }
 
     return Positioned(
       left: rect.left + 1.0,
@@ -176,255 +348,399 @@ class BoardMiniMap extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             color: bgColor,
-            borderRadius: BorderRadius.circular(isCorner ? 9 : 5),
+            borderRadius: BorderRadius.circular(isCorner ? 10 : 6),
             border: Border.all(
               color: borderColor,
-              width: isCurrent ? 3.2 : (isSelected ? 2.4 : 1.25),
+              width: isCurrent ? 3.4 : (isSelected ? 2.5 : 1.35),
             ),
             boxShadow: isCurrent
                 ? [
                     BoxShadow(
-                      color: AppColors.harvestGold.withValues(alpha: 0.55),
-                      blurRadius: 8,
+                      color: AppColors.brassGold.withValues(alpha: 0.7),
+                      blurRadius: 10,
+                      spreadRadius: 1,
                     ),
                   ]
-                : null,
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      offset: const Offset(0, 1),
+                      blurRadius: 1,
+                    ),
+                  ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (accent != null)
+          child: switch (side) {
+            _BoardSide.top => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: buildBody()),
+                  ?band,
+                ],
+              ),
+            _BoardSide.bottom => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ?band,
+                  Expanded(child: buildBody()),
+                ],
+              ),
+            _BoardSide.left => Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: buildBody()),
+                  ?band,
+                ],
+              ),
+            _BoardSide.right => Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ?band,
+                  Expanded(child: buildBody()),
+                ],
+              ),
+            _BoardSide.corner => buildBody(),
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildColorBand({
+    required Color accent,
+    required bool isFarm,
+    required bool vertical,
+    required bool hasConservatory,
+    required int houses,
+    required TileState tileState,
+    required Player? owner,
+    required Color? ownerColor,
+  }) {
+    final children = <Widget>[
+      if (hasConservatory)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+          decoration: BoxDecoration(
+            color: AppColors.brassGold,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: AppColors.soilDark, width: 0.8),
+          ),
+          child: const Text(
+            '★',
+            style: TextStyle(
+              fontSize: 8.5,
+              height: 1.0,
+              fontWeight: FontWeight.w900,
+              color: AppColors.soilDark,
+            ),
+          ),
+        )
+      else if (houses > 0)
+        Wrap(
+          spacing: 1.5,
+          runSpacing: 1.5,
+          children: [
+            for (var h = 0; h < houses.clamp(0, 4); h++)
+              Container(
+                width: 6.5,
+                height: 6.5,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF86EFAC),
+                  borderRadius: BorderRadius.circular(1.5),
+                  border: Border.all(color: AppColors.soilDark, width: 0.7),
+                ),
+              ),
+          ],
+        )
+      else if (tileState.upgrades.contains(UpgradeType.soil) ||
+          tileState.upgrades.contains(UpgradeType.irrigation))
+        Text(
+          [
+            if (tileState.upgrades.contains(UpgradeType.soil)) 'S',
+            if (tileState.upgrades.contains(UpgradeType.irrigation)) 'I',
+          ].join(''),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 8,
+            fontWeight: FontWeight.w900,
+          ),
+        )
+      else
+        const SizedBox.shrink(),
+      if (owner != null)
+        Container(
+          width: 13,
+          height: 13,
+          padding: const EdgeInsets.all(1.5),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: ownerColor ?? AppColors.soilDark,
+              width: 1.4,
+            ),
+          ),
+          child: PlayerTokenArt(
+            token: owner.token,
+            size: 9,
+            color: ownerColor ?? AppColors.soilDark,
+          ),
+        ),
+    ];
+
+    if (vertical) {
+      return Container(
+        width: isFarm ? 16 : 13,
+        color: accent,
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: children,
+        ),
+      );
+    }
+    return Container(
+      height: isFarm ? 16 : 13,
+      color: accent,
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: children,
+      ),
+    );
+  }
+
+  Widget _buildCornerBody(
+    TileDef def,
+    bool hasConservatory,
+    GameConfig config,
+  ) {
+    final badgeColor = switch (def.type) {
+      TileType.start => AppColors.leafGreen,
+      TileType.customsHold => AppColors.terracotta,
+      TileType.fallow => AppColors.leafGreen,
+      TileType.goToCustomsHold => AppColors.harvestGold,
+      _ => AppColors.soilDark,
+    };
+
+    return Padding(
+      padding: const EdgeInsets.all(5),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: 96,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
                 Container(
-                  height: isFarm ? 16 : 12,
-                  color: accent,
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      if (hasConservatory)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 3, vertical: 0.5),
-                          decoration: BoxDecoration(
-                            color: AppColors.brassGold,
-                            borderRadius: BorderRadius.circular(4),
-                            border:
-                                Border.all(color: AppColors.soilDark, width: 0.7),
-                          ),
-                          child: const Text(
-                            '★',
-                            style: TextStyle(
-                              fontSize: 8.5,
-                              height: 1.0,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.soilDark,
-                            ),
-                          ),
-                        )
-                      else if (houses > 0)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (var h = 0; h < houses.clamp(0, 4); h++)
-                              Container(
-                                width: 6.5,
-                                height: 6.5,
-                                margin: const EdgeInsets.only(right: 1.5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFA7F3D0),
-                                  borderRadius: BorderRadius.circular(1.5),
-                                  border: Border.all(
-                                    color: AppColors.soilDark,
-                                    width: 0.7,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        )
-                      else if (tileState.upgrades.contains(UpgradeType.soil) ||
-                          tileState.upgrades.contains(UpgradeType.irrigation))
-                        Text(
-                          [
-                            if (tileState.upgrades.contains(UpgradeType.soil))
-                              'S',
-                            if (tileState.upgrades
-                                .contains(UpgradeType.irrigation))
-                              'I',
-                          ].join(''),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 8,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        )
-                      else
-                        const SizedBox.shrink(),
-                      if (owner != null)
-                        Container(
-                          width: 12,
-                          height: 12,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.soilDark,
-                              width: 0.7,
-                            ),
-                          ),
-                          child: PlayerTokenIcon(
-                            token: owner.token,
-                            size: 9,
-                            color: AppColors.soilDark,
-                          ),
-                        ),
+                  width: 40,
+                  height: 40,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: badgeColor, width: 2.0),
+                    boxShadow: [
+                      BoxShadow(
+                        color: badgeColor.withValues(alpha: 0.2),
+                        blurRadius: 5,
+                      ),
                     ],
                   ),
-                ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isCorner ? 5 : 3,
-                    vertical: isCorner ? 4 : 2,
+                  child: TileArtIcon(
+                    type: def.type,
+                    deckId: def.deckId,
+                    size: 28,
+                    fallbackColor: badgeColor,
+                    hasConservatory: hasConservatory,
                   ),
-                  child: Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: SizedBox(
-                        width: rect.width - (isCorner ? 14 : 8),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (!isFarm || isCorner)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 1.5),
-                                child: GameTileIcon(
-                                  type: def.type,
-                                  deckId: def.deckId,
-                                  size: isCorner ? 22 : 14,
-                                  color: AppColors.soilDark,
-                                ),
-                              ),
-                            Text(
-                              def.name,
-                              textAlign: TextAlign.center,
-                              maxLines: isCorner ? 2 : 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: isCorner ? 11.2 : 9.4,
-                                fontWeight: FontWeight.w900,
-                                height: 1.05,
-                                color: AppColors.soilDark,
-                              ),
-                            ),
-                            if (def.type == TileType.start)
-                              Container(
-                                margin: const EdgeInsets.only(top: 2),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 5, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: AppColors.leafGreen,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  '+\$${config.rules.startPayout}',
-                                  style: const TextStyle(
-                                    fontSize: 8.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              )
-                            else if (def.price != null)
-                              Text(
-                                '\$${def.price}',
-                                style: TextStyle(
-                                  fontSize: 9.0,
-                                  fontWeight: FontWeight.w900,
-                                  color: tileState.isMortgaged
-                                      ? AppColors.dangerRed
-                                      : AppColors.mutedText,
-                                ),
-                              )
-                            else if (def.type == TileType.event)
-                              const Text(
-                                'Draw Card',
-                                style: TextStyle(
-                                  fontSize: 7.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.mutedText,
-                                ),
-                              )
-                            else if (def.type == TileType.levy)
-                              const Text(
-                                'Farm Levy',
-                                style: TextStyle(
-                                  fontSize: 7.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.dangerRed,
-                                ),
-                              ),
-                          ],
-                        ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  def.name,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.0,
+                    fontWeight: FontWeight.w900,
+                    height: 1.06,
+                    color: AppColors.soilDark,
+                  ),
+                ),
+                if (def.type == TileType.start) ...[
+                  const SizedBox(height: 3),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: AppColors.leafGreen,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '+\$${config.rules.startPayout}',
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
                       ),
                     ),
                   ),
-                ),
-              ),
-              if (playersHere.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(2, 0, 2, 2.5),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 2,
-                      runSpacing: 2,
-                      children: [
-                        for (final p in playersHere)
-                          Container(
-                            width: isCorner ? 17 : 15,
-                            height: isCorner ? 17 : 15,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: p.id == state.currentPlayerId
-                                  ? const Color(0xFFFFF8D6)
-                                  : Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: p.id == state.currentPlayerId
-                                    ? AppColors.leafGreen
-                                    : AppColors.soilDark,
-                                width: p.id == state.currentPlayerId ? 1.8 : 1.1,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color:
-                                      AppColors.soilDark.withValues(alpha: 0.2),
-                                  offset: const Offset(0, 1),
-                                  blurRadius: 0,
-                                ),
-                              ],
-                            ),
-                            child: PlayerTokenIcon(
-                              token: p.token,
-                              size: isCorner ? 11.5 : 10,
-                              color: AppColors.soilDark,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
+                ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _buildVerticalSideBody({
+    required TileDef def,
+    required TileState tileState,
+    required PlantedCrop? planted,
+    required bool hasConservatory,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (planted != null)
+            CropArtIcon(cropId: planted.cropId, size: 19)
+          else
+            Opacity(
+              opacity: def.type == TileType.farm && tileState.ownerId == null
+                  ? 0.85
+                  : 1.0,
+              child: TileArtIcon(
+                type: def.type,
+                deckId: def.deckId,
+                size: 20,
+                fallbackColor: AppColors.soilDark,
+                hasConservatory: hasConservatory,
+              ),
+            ),
+          const SizedBox(height: 2),
+          Expanded(
+            child: Center(
+              child: Text(
+                def.name,
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 9.2,
+                  fontWeight: FontWeight.w900,
+                  height: 1.05,
+                  color: AppColors.soilDark,
+                ),
+              ),
+            ),
+          ),
+          _cellFooterLabel(def, tileState),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHorizontalSideBody({
+    required TileDef def,
+    required TileState tileState,
+    required PlantedCrop? planted,
+    required bool hasConservatory,
+    required bool flipArtRight,
+  }) {
+    final art = planted != null
+        ? CropArtIcon(cropId: planted.cropId, size: 22)
+        : Opacity(
+            opacity: def.type == TileType.farm && tileState.ownerId == null
+                ? 0.85
+                : 1.0,
+            child: TileArtIcon(
+              type: def.type,
+              deckId: def.deckId,
+              size: 22,
+              fallbackColor: AppColors.soilDark,
+              hasConservatory: hasConservatory,
+            ),
+          );
+
+    final textCol = Expanded(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment:
+            flipArtRight ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+        children: [
+          Text(
+            def.name,
+            textAlign: flipArtRight ? TextAlign.left : TextAlign.right,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 9.6,
+              fontWeight: FontWeight.w900,
+              height: 1.06,
+              color: AppColors.soilDark,
+            ),
+          ),
+          const SizedBox(height: 2),
+          _cellFooterLabel(def, tileState),
+        ],
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      child: Row(
+        children: flipArtRight
+            ? [textCol, const SizedBox(width: 4), art]
+            : [art, const SizedBox(width: 4), textCol],
+      ),
+    );
+  }
+
+  Widget _cellFooterLabel(TileDef def, TileState tileState) {
+    if (def.price != null) {
+      return Text(
+        tileState.isMortgaged ? 'MORT' : '\$${def.price}',
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w900,
+          color: tileState.isMortgaged
+              ? AppColors.dangerRed
+              : AppColors.mutedText,
+        ),
+      );
+    }
+    if (def.type == TileType.event) {
+      return const Text(
+        'Card',
+        style: TextStyle(
+          fontSize: 8.0,
+          fontWeight: FontWeight.w800,
+          color: AppColors.mutedText,
+        ),
+      );
+    }
+    if (def.type == TileType.levy) {
+      return const Text(
+        'Levy',
+        style: TextStyle(
+          fontSize: 8.0,
+          fontWeight: FontWeight.w900,
+          color: AppColors.dangerRed,
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
 }
+
+enum _BoardSide { corner, top, right, bottom, left }
 
 class _BoardGeometry {
   final int totalTiles;
@@ -446,9 +762,22 @@ class _BoardGeometry {
   });
 
   factory _BoardGeometry.forTileCount(int count) {
+    if (count == 44) {
+      const corner = 110.0;
+      const edge = 64.0;
+      return const _BoardGeometry(
+        totalTiles: 44,
+        topMid: 10,
+        sideMid: 10,
+        corner: corner,
+        edge: edge,
+        boardW: 2 * corner + 10 * edge,
+        boardH: 2 * corner + 10 * edge,
+      );
+    }
     if (count == 42) {
-      const corner = 104.0;
-      const edge = 66.0;
+      const corner = 108.0;
+      const edge = 68.0;
       return const _BoardGeometry(
         totalTiles: 42,
         topMid: 10,
@@ -460,8 +789,8 @@ class _BoardGeometry {
       );
     }
     if (count == 40) {
-      const corner = 108.0;
-      const edge = 68.0;
+      const corner = 110.0;
+      const edge = 70.0;
       return const _BoardGeometry(
         totalTiles: 40,
         topMid: 9,
@@ -472,8 +801,8 @@ class _BoardGeometry {
         boardH: 2 * corner + 9 * edge,
       );
     }
-    const corner = 104.0;
-    const edge = 70.0;
+    const corner = 108.0;
+    const edge = 72.0;
     return const _BoardGeometry(
       totalTiles: 36,
       topMid: 8,
@@ -485,11 +814,17 @@ class _BoardGeometry {
     );
   }
 
-  bool isCorner(int index) {
+  _BoardSide sideFor(int index) {
     final c1 = topMid + 1;
     final c2 = c1 + sideMid + 1;
     final c3 = c2 + topMid + 1;
-    return index == 0 || index == c1 || index == c2 || index == c3;
+    if (index == 0 || index == c1 || index == c2 || index == c3) {
+      return _BoardSide.corner;
+    }
+    if (index < c1) return _BoardSide.top;
+    if (index < c2) return _BoardSide.right;
+    if (index < c3) return _BoardSide.bottom;
+    return _BoardSide.left;
   }
 
   Rect tileRect(int index) {
@@ -553,84 +888,56 @@ class _BoardCenterField extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: AppColors.soilDark.withValues(alpha: 0.25),
-          width: 1.5,
+          color: AppColors.soilDark.withValues(alpha: 0.35),
+          width: 1.8,
         ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
+        fit: StackFit.expand,
         children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _BoardTerrainPainter(season: state.season),
+          // Zoomed 1.26x so raw pale frame crops cleanly and countryside stream fills center
+          Transform.scale(
+            scale: 1.26,
+            child: Image.asset(
+              GameArtPaths.boardMeadow,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => CustomPaint(
+                painter: _BoardTerrainPainter(season: state.season),
+              ),
+            ),
+          ),
+          // Soft seasonal light glaze
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withValues(alpha: 0.14),
+                  switch (state.season) {
+                    Season.planting =>
+                      const Color(0xFF86EFAC).withValues(alpha: 0.16),
+                    Season.growing =>
+                      const Color(0xFF4ADE80).withValues(alpha: 0.14),
+                    Season.harvest =>
+                      const Color(0xFFF59E0B).withValues(alpha: 0.22),
+                    Season.offSeason =>
+                      const Color(0xFF93C5FD).withValues(alpha: 0.24),
+                  },
+                ],
+              ),
             ),
           ),
 
-          // Corner supply-chain story pills describing the loop
-          const Positioned(
-            top: 8,
-            left: 8,
-            child: _SupplyStagePill(
-              step: '1',
-              label: 'Buy & Plant',
-              color: AppColors.leafGreen,
-            ),
-          ),
-          const Positioned(
-            top: 8,
-            right: 8,
-            child: _SupplyStagePill(
-              step: '2',
-              label: 'Store & Grow',
-              color: AppColors.skyBlue,
-            ),
-          ),
-          const Positioned(
-            bottom: 58,
-            right: 8,
-            child: _SupplyStagePill(
-              step: '3',
-              label: 'Sell at Stalls',
-              color: AppColors.harvestGold,
-            ),
-          ),
-          const Positioned(
-            bottom: 58,
-            left: 8,
-            child: _SupplyStagePill(
-              step: '4',
-              label: 'Build & Defend',
-              color: AppColors.terracotta,
-            ),
-          ),
-
-          // Edge district captions along center sides
-          const Positioned(
-            top: 10,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: _DistrictTag(text: 'PLANTING MEADOW →'),
-            ),
-          ),
-          const Positioned(
-            bottom: 60,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: _DistrictTag(text: '← HARVEST MARKET'),
-            ),
-          ),
-
-          // Center Crest, Animated Dice Arena, Card Stacks & Status
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 42, 22, 12),
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Wooden Crest + Active Season badge
+                // Top: Sculpted Wooden Crest + Season Dial + Clean Cycle Ribbon
                 Column(
                   children: [
                     Container(
@@ -677,55 +984,127 @@ class _BoardCenterField extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: AppColors.parchment.withValues(alpha: 0.94),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: seasonColor(state.season),
-                          width: 1.6,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.parchment.withValues(alpha: 0.94),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: seasonColor(state.season),
+                              width: 1.8,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.12),
+                                offset: const Offset(0, 2),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SeasonArtEmblem(season: state.season, size: 22),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Year ${state.year} • ${seasonLabel(state.season)}',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: seasonColor(state.season),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        'Year ${state.year} • ${seasonLabel(state.season)}',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w900,
-                          color: seasonColor(state.season),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: const [
+                            _SupplyStagePill(
+                              step: '1',
+                              label: 'Buy & Plant',
+                              color: AppColors.leafGreen,
+                            ),
+                            SizedBox(width: 8),
+                            _SupplyStagePill(
+                              step: '2',
+                              label: 'Store',
+                              color: AppColors.skyBlue,
+                            ),
+                          ],
                         ),
-                      ),
+                        const SizedBox(height: 5),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: const [
+                            _SupplyStagePill(
+                              step: '3',
+                              label: 'Sell at Stalls',
+                              color: AppColors.harvestGold,
+                            ),
+                            SizedBox(width: 8),
+                            _SupplyStagePill(
+                              step: '4',
+                              label: 'Build & Defend',
+                              color: AppColors.terracotta,
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ],
                 ),
 
-                // Prominent Animated Dice Tray right in the center of the board
+                // Center: Walnut & Felt Dice Arena
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: AppColors.parchment.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppColors.soilDark, width: 1.8),
+                    color: AppColors.woodLip,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: AppColors.soilDark, width: 2),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.soilDark.withValues(alpha: 0.16),
-                        offset: const Offset(0, 3),
-                        blurRadius: 0,
+                        color: Colors.black.withValues(alpha: 0.28),
+                        offset: const Offset(0, 5),
+                        blurRadius: 10,
                       ),
                     ],
                   ),
-                  child: AnimatedDicePair(
-                    die1: lastRoll?.die1,
-                    die2: lastRoll?.die2,
-                    rollTick: controller.rollAnimationTick,
-                    dieSize: 44,
-                    showOutcomeBadge: true,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 11),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF2D6A36), Color(0xFF1F4E26)],
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: AppColors.brassGold.withValues(alpha: 0.65),
+                        width: 1.4,
+                      ),
+                    ),
+                    child: AnimatedDicePair(
+                      die1: lastRoll?.die1,
+                      die2: lastRoll?.die2,
+                      rollTick: controller.rollAnimationTick,
+                      dieSize: 46,
+                      showOutcomeBadge: true,
+                    ),
                   ),
                 ),
 
-                // Two tactile card stacks
+                // Bottom-Mid: Physical Tactile Illustrated Card Stacks
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
@@ -740,23 +1119,30 @@ class _BoardCenterField extends StatelessWidget {
                   ],
                 ),
 
-                // Status / Last drawn card footer inside center
+                // Footer Status Ribbon
                 Container(
                   width: double.infinity,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                   decoration: BoxDecoration(
                     color: AppColors.parchment.withValues(alpha: 0.94),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: AppColors.soilDark.withValues(alpha: 0.35),
-                      width: 1.4,
+                      color: AppColors.soilDark.withValues(alpha: 0.4),
+                      width: 1.5,
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.12),
+                        offset: const Offset(0, 2),
+                        blurRadius: 4,
+                      ),
+                    ],
                   ),
                   child: Text(
                     lastCard != null
                         ? '${controller.deckDisplayName(lastCard.deck)}: ${lastCard.name}'
-                        : 'Tap any farm for Deed Card • Tap stacks to inspect',
+                        : 'Tap any tile for Deed Card • Tap stacks to inspect • Pinch to zoom',
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -776,9 +1162,6 @@ class _BoardCenterField extends StatelessWidget {
   }
 }
 
-/// Illustrated bird's-eye countryside terrain inside the board center:
-/// seasonal meadow tones, plowed farm plots, winding irrigation stream,
-/// clockwise supply-chain lane, and small corner barn/silo/stall silhouettes.
 class _BoardTerrainPainter extends CustomPainter {
   final Season season;
 
@@ -788,104 +1171,13 @@ class _BoardTerrainPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-
-    final (bgTop, bgBottom, fieldTint) = switch (season) {
-      Season.planting => (
-          const Color(0xFFDDF0D3),
-          const Color(0xFFCDE5C0),
-          const Color(0xFFB5D89F),
-        ),
-      Season.growing => (
-          const Color(0xFFD3ECDA),
-          const Color(0xFFBEE0C8),
-          const Color(0xFF9ACFA8),
-        ),
-      Season.harvest => (
-          const Color(0xFFF3EBC8),
-          const Color(0xFFE7DAAC),
-          const Color(0xFFDCC378),
-        ),
-      Season.offSeason => (
-          const Color(0xFFECE6D8),
-          const Color(0xFFDDD5C4),
-          const Color(0xFFC7B9A0),
-        ),
+    final bg = switch (season) {
+      Season.planting => const Color(0xFFDDF0D3),
+      Season.growing => const Color(0xFFD3ECDA),
+      Season.harvest => const Color(0xFFF3EBC8),
+      Season.offSeason => const Color(0xFFECE6D8),
     };
-
-    // 1. Seasonal base countryside wash
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, w, h),
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [bgTop, bgBottom],
-        ).createShader(Rect.fromLTWH(0, 0, w, h)),
-    );
-
-    // 2. Patchwork plowed farm plots in top-left & bottom-right corners
-    final plotPaint = Paint()..color = fieldTint.withValues(alpha: 0.48);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.04, h * 0.08, w * 0.28, h * 0.19),
-        const Radius.circular(18),
-      ),
-      plotPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.67, h * 0.64, w * 0.28, h * 0.20),
-        const Radius.circular(18),
-      ),
-      plotPaint,
-    );
-
-    final furrowPaint = Paint()
-      ..color = AppColors.soilDark.withValues(alpha: 0.10)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 4; i++) {
-      final y1 = h * (0.11 + i * 0.036);
-      canvas.drawLine(Offset(w * 0.07, y1), Offset(w * 0.29, y1), furrowPaint);
-      final y2 = h * (0.67 + i * 0.036);
-      canvas.drawLine(Offset(w * 0.70, y2), Offset(w * 0.92, y2), furrowPaint);
-    }
-
-    // 3. Winding irrigation stream from top-right to bottom-left
-    final stream = Path()
-      ..moveTo(w * 0.94, h * 0.12)
-      ..cubicTo(w * 0.75, h * 0.24, w * 0.88, h * 0.42, w * 0.76, h * 0.56)
-      ..cubicTo(w * 0.66, h * 0.68, w * 0.24, h * 0.66, w * 0.06, h * 0.84);
-    canvas.drawPath(
-      stream,
-      Paint()
-        ..color = const Color(0xFF93C5FD).withValues(alpha: 0.42)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 18
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // 4. Clockwise dashed farm-to-market supply loop ring
-    final loopRect = Rect.fromCenter(
-      center: Offset(w * 0.5, h * 0.48),
-      width: w * 0.78,
-      height: h * 0.72,
-    );
-    final ringPath = Path()
-      ..addRRect(RRect.fromRectAndRadius(loopRect, const Radius.circular(64)));
-    final dashPaint = Paint()
-      ..color = AppColors.soilDark.withValues(alpha: 0.14)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4;
-    for (final metric in ringPath.computeMetrics()) {
-      var dist = 0.0;
-      while (dist < metric.length) {
-        final end = math.min(dist + 12.0, metric.length);
-        canvas.drawPath(metric.extractPath(dist, end), dashPaint);
-        dist += 22.0;
-      }
-    }
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = bg);
   }
 
   @override
@@ -907,9 +1199,9 @@ class _SupplyStagePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
-        color: AppColors.parchment.withValues(alpha: 0.92),
+        color: AppColors.parchment.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: color, width: 1.5),
       ),
@@ -917,55 +1209,29 @@ class _SupplyStagePill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 16,
-            height: 16,
+            width: 15,
+            height: 15,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             child: Text(
               step,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 9.5,
+                fontSize: 9,
                 fontWeight: FontWeight.w900,
               ),
             ),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 4),
           Text(
             label,
             style: const TextStyle(
-              fontSize: 10.5,
+              fontSize: 10,
               fontWeight: FontWeight.w900,
               color: AppColors.soilDark,
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _DistrictTag extends StatelessWidget {
-  final String text;
-
-  const _DistrictTag({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.soilDark.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 1.1,
-          color: AppColors.soilDark.withValues(alpha: 0.65),
-        ),
       ),
     );
   }
@@ -988,111 +1254,140 @@ class _CardStackWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLeftStack = deckId == 'courierPost' || deckId == 'tradeWinds';
     final tint =
-        isLeftStack ? const Color(0xFF475569) : const Color(0xFF6D5A47);
+        isLeftStack ? const Color(0xFF334155) : const Color(0xFF6B4423);
 
     return GestureDetector(
       onTap: onTap,
       child: Transform.rotate(
-        angle: isLeftStack ? -0.05 : 0.05,
+        angle: isLeftStack ? -0.06 : 0.06,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              left: 7,
-              top: 7,
+              left: 6,
+              top: 6,
               child: Container(
-                width: 192,
-                height: 122,
+                width: 140,
+                height: 124,
                 decoration: BoxDecoration(
-                  color: AppColors.uncoloredHeader,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.uncoloredBorder),
+                  color: const Color(0xFFD6C7AC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.soilDark, width: 1.2),
                 ),
               ),
             ),
             Positioned(
-              left: 3.5,
-              top: 3.5,
+              left: 3,
+              top: 3,
               child: Container(
-                width: 192,
-                height: 122,
+                width: 140,
+                height: 124,
                 decoration: BoxDecoration(
-                  color: AppColors.uncoloredBg,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.uncoloredBorder),
+                  color: const Color(0xFFEDE2CC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.soilDark, width: 1.2),
                 ),
               ),
             ),
             Container(
-              width: 192,
-              height: 122,
-              padding: const EdgeInsets.all(10),
+              width: 140,
+              height: 124,
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: tint, width: 2),
+                color: tint,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.soilDark, width: 2.0),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
+                    color: Colors.black.withValues(alpha: 0.28),
+                    blurRadius: 10,
+                    offset: const Offset(0, 5),
                   ),
                 ],
               ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: SizedBox(
-                  width: 168,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: tint.withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
-                        ),
-                        child: CardStackIcon(
-                          deckId: deckId,
-                          size: 26,
-                          color: tint,
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(
+                    isLeftStack
+                        ? GameArtPaths.cardCourierPost
+                        : GameArtPaths.cardFarmersGuild,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      color: tint,
+                      alignment: Alignment.center,
+                      child: CardStackIcon(
+                        deckId: deckId,
+                        size: 40,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  // Gold inner foil trim
+                  Container(
+                    margin: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppColors.brassGold.withValues(alpha: 0.8),
+                        width: 1.4,
+                      ),
+                    ),
+                  ),
+                  // Count badge top-right
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.soilDark.withValues(alpha: 0.88),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppColors.brassGold, width: 1),
+                      ),
+                      child: Text(
+                        '$remainingCount',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.brassGold,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
+                    ),
+                  ),
+                  // Title nameplate along bottom
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(8, 12, 8, 7),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.85),
+                          ],
+                        ),
+                      ),
+                      child: Text(
                         title,
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: 12,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.soilDark,
+                          color: Colors.white,
+                          letterSpacing: 0.3,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppColors.uncoloredBg,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '$remainingCount cards left',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.mutedText,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ],

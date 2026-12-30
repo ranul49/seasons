@@ -68,7 +68,7 @@ void main() {
     expect(summary.completedGames + summary.stalemates, 10);
   });
 
-  test('Tuned Monopoly 40-tile config completes competitive and co-op batches cleanly',
+  test('Tuned Monopoly 44-tile config completes competitive and co-op batches cleanly',
       () {
     final tunedCrops = jsonDecode(
       File('../game_data/tuned_crops.json').readAsStringSync(),
@@ -98,6 +98,9 @@ void main() {
     expect(comp.completedGames, greaterThan(0));
     expect(comp.totalTradesAccepted, greaterThan(0));
     expect(comp.totalConservatories, greaterThan(0));
+    expect(comp.avgFirstPurchaseRound, greaterThan(0));
+    expect(comp.totalStallLandings, greaterThan(0));
+    expect(comp.totalMoneyInStartPayouts, greaterThan(0));
 
     final coop = SimulationRunner.runBatch(
       config: tunedConfig,
@@ -146,5 +149,64 @@ void main() {
     expect(r1.actionsExecuted, r2.actionsExecuted);
     expect(r1.rounds, r2.rounds);
     expect(r1.outcome?.winnerPlayerId, r2.outcome?.winnerPlayerId);
+  });
+
+  test('HeuristicBot uses Case 3 lowest-bank-price SellPropertyToBank before DeclareBankruptcy',
+      () {
+    final tunedCrops = jsonDecode(
+      File('../game_data/tuned_crops.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final tunedBoard = jsonDecode(
+      File('../game_data/tuned_board_and_cards.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final tunedConfig = GameConfig.fromJson(
+      cropsJson: tunedCrops,
+      boardAndCardsJson: tunedBoard,
+    );
+    const bot = HeuristicBot();
+
+    var state = createInitialState(
+      config: tunedConfig,
+      players: const [(id: 'p1', name: 'Bot1'), (id: 'p2', name: 'Bot2')],
+      seed: 777,
+    );
+    // Isolated farms 1 ($60 -> bank sale $30) and 7 ($100 -> bank sale $50), debt $45, cash $20.
+    state = state.copyWith(
+      phase: TurnPhase.resolvingDebt,
+      pendingDebt: const PendingDebt(
+        debtorId: 'p1',
+        creditorId: 'p2',
+        amount: 45,
+        reason: 'toll:farm',
+      ),
+      players: [
+        state.players[0].copyWith(money: 20),
+        state.players[1],
+      ],
+      tiles: [
+        for (final t in state.tiles)
+          if (t.index == 1 || t.index == 7) t.copyWith(ownerId: 'p1') else t,
+      ],
+    );
+
+    final action1 = bot.chooseAction(state, tunedConfig);
+    expect(action1, isA<SellPropertyToBank>());
+    expect((action1 as SellPropertyToBank).tileIndex, 1);
+
+    state = applyAction(state, action1, tunedConfig);
+    expect(bot.chooseAction(state, tunedConfig), isA<PayDebt>());
+
+    // When only mortgaged $0-equity asset remains and cash < debt, bot picks DeclareBankruptcy.
+    final unpayable = state.copyWith(
+      players: [
+        state.players[0].copyWith(money: 5),
+        state.players[1],
+      ],
+      tiles: [
+        for (final t in state.tiles)
+          if (t.index == 7) t.copyWith(isMortgaged: true) else t,
+      ],
+    );
+    expect(bot.chooseAction(unpayable, tunedConfig), isA<DeclareBankruptcy>());
   });
 }

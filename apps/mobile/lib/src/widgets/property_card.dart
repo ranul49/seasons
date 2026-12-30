@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import '../widgets/art_assets.dart';
 import 'game_icons.dart';
 
 /// Shows a Monopoly-style Property Deed Card dialog for any purchasable tile
@@ -80,11 +81,23 @@ class PropertyDeedCard extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  GameTileIcon(
-                    type: def.type,
-                    deckId: def.deckId,
-                    color: Colors.white,
-                    size: 26,
+                  Container(
+                    width: 42,
+                    height: 42,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.parchment,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.soilDark, width: 1.5),
+                    ),
+                    child: TileArtIcon(
+                      type: def.type,
+                      deckId: def.deckId,
+                      fallbackColor: headerColor,
+                      hasConservatory:
+                          tileState.upgrades.contains(UpgradeType.conservatory),
+                      size: 32,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(

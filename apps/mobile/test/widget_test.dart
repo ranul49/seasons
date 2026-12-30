@@ -11,6 +11,7 @@ import 'package:seasons_mobile/src/widgets/card_reveal.dart';
 import 'package:seasons_mobile/src/widgets/match_overlays.dart';
 import 'package:seasons_mobile/src/widgets/mini_map.dart';
 import 'package:seasons_mobile/src/widgets/property_card.dart';
+import 'package:seasons_mobile/src/widgets/turn_modals.dart';
 
 void main() {
   testWidgets('Lobby renders and starts a game onto Board, Farm, and Market tabs',
@@ -199,12 +200,12 @@ void main() {
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
 
-    // Verify Route PropertyDeedCard (Tile 5: Timber Road, exponential 1..4 routes: $25..$200)
+    // Verify Route PropertyDeedCard (Tile 6: Timber Road, exponential 1..4 routes: $25..$200)
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: Center(
-            child: PropertyDeedCard(controller: controller, tileIndex: 5),
+            child: PropertyDeedCard(controller: controller, tileIndex: 6),
           ),
         ),
       ),
@@ -216,12 +217,12 @@ void main() {
     expect(find.text('If 4 Routes Owned'), findsOneWidget);
     expect(find.text('\$200 toll'), findsOneWidget);
 
-    // Verify top-tier Monopoly Deed Card (Tile 39: Royal Valley, $400 price, $200 house cost, $1,700 max rent)
+    // Verify top-tier Monopoly Deed Card (Tile 43: Royal Valley, $400 price, $200 house cost, $1,700 max rent)
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: Center(
-            child: PropertyDeedCard(controller: controller, tileIndex: 39),
+            child: PropertyDeedCard(controller: controller, tileIndex: 43),
           ),
         ),
       ),
@@ -454,5 +455,319 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
+  });
+
+  testWidgets('Interactive Farmer Guide and clarity hints render cleanly',
+      (tester) async {
+    final cropsJson = jsonDecode(
+      File('assets/game_data/tuned_crops.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final boardJson = jsonDecode(
+      File('assets/game_data/tuned_board_and_cards.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final config = GameConfig.fromJson(
+      cropsJson: cropsJson,
+      boardAndCardsJson: boardJson,
+    );
+
+    final baseState = createInitialState(
+      config: config,
+      players: const [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+      seed: 202,
+      mode: GameMode.competitive,
+    );
+    final customState = baseState.copyWith(
+      phase: TurnPhase.postRoll,
+      players: [
+        baseState.players[0].copyWith(
+          position: 1,
+          startPassCount: 0,
+          plantings: const [
+            PlantedCrop(tileIndex: 3, cropId: 'corn', seasonsGrown: 1),
+          ],
+        ),
+        baseState.players[1],
+      ],
+    );
+
+    final controller = GameController(
+      config: config,
+      seats: const [
+        SeatSetup(id: 'p1', name: 'Ada', isBot: false, token: PlayerToken.tractor),
+        SeatSetup(id: 'p2', name: 'Tunde', isBot: false, token: PlayerToken.sickle),
+      ],
+      seed: 202,
+      mode: GameMode.competitive,
+      initialState: customState,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(controller: controller, ownsController: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Buy locked (0/2 Start passes)'), findsOneWidget);
+    expect(find.textContaining('Harvest blocked: Depot space'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.help_outline_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('1. Quiet Laps & Auctions'), findsOneWidget);
+
+    await tester.tap(find.text('Next Tip'));
+    await tester.pumpAndSettle();
+    expect(find.text('2. Plant & Depot Storage'), findsOneWidget);
+
+    await tester.tap(find.text('Next Tip'));
+    await tester.pumpAndSettle();
+    expect(find.text('3. Market Stall Selling'), findsOneWidget);
+
+    await tester.tap(find.text('Next Tip'));
+    await tester.pumpAndSettle();
+    expect(find.text('4. Sets, Upgrades & Storms'), findsOneWidget);
+
+    await tester.tap(find.text('Start Farming!'));
+    await tester.pumpAndSettle();
+    expect(find.text('4. Sets, Upgrades & Storms'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets(
+      'F.2 UI shows near-insolvency warning, Case 3 property selector, and resolves debt',
+      (tester) async {
+    final cropsJson = jsonDecode(
+      File('assets/game_data/tuned_crops.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final boardJson = jsonDecode(
+      File('assets/game_data/tuned_board_and_cards.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final config = GameConfig.fromJson(
+      cropsJson: cropsJson,
+      boardAndCardsJson: boardJson,
+    );
+
+    final base = createInitialState(
+      config: config,
+      players: const [(id: 'p1', name: 'Ada'), (id: 'p2', name: 'Tunde')],
+      seed: 303,
+    );
+
+    // 1) Low cash warning banner + strip icon when p1 cash < opponent threat.
+    final warningState = base.copyWith(
+      phase: TurnPhase.awaitingRoll,
+      players: [
+        base.players[0].copyWith(money: 20),
+        base.players[1],
+      ],
+      tiles: [
+        for (final t in base.tiles)
+          if (t.index == 1 || t.index == 3)
+            t.copyWith(
+              ownerId: 'p2',
+              upgrades: const {UpgradeType.soil, UpgradeType.irrigation},
+            )
+          else
+            t,
+      ],
+    );
+    final warnCtrl = GameController(
+      config: config,
+      seats: const [
+        SeatSetup(id: 'p1', name: 'Ada', isBot: false),
+        SeatSetup(id: 'p2', name: 'Tunde', isBot: false),
+      ],
+      seed: 303,
+      initialState: warningState,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(controller: warnCtrl, ownsController: false),
+      ),
+    );
+    await tester.pump();
+    expect(find.textContaining('Low cash warning: \$20'), findsOneWidget);
+    expect(find.byTooltip('Close to insolvency'), findsWidgets);
+
+    // 2) Case 3 property selector during resolvingDebt.
+    final case3State = base.copyWith(
+      phase: TurnPhase.resolvingDebt,
+      pendingDebt: const PendingDebt(
+        debtorId: 'p1',
+        creditorId: 'p2',
+        amount: 45,
+        reason: 'toll:farm',
+      ),
+      players: [
+        base.players[0].copyWith(money: 20),
+        base.players[1].copyWith(money: 400),
+      ],
+      tiles: [
+        for (final t in base.tiles)
+          if (t.index == 1 || t.index == 7) t.copyWith(ownerId: 'p1') else t,
+      ],
+    );
+    final case3Ctrl = GameController(
+      config: config,
+      seats: const [
+        SeatSetup(id: 'p1', name: 'Ada', isBot: false),
+        SeatSetup(id: 'p2', name: 'Tunde', isBot: false),
+      ],
+      seed: 304,
+      initialState: case3State,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: DebtResolutionPanel(controller: case3Ctrl)),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.textContaining('Choose Properties to Sell'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sell Properties to Bank (Case 3)'), findsOneWidget);
+    await tester.tap(find.text('Auto-Pick Lowest'));
+    await tester.pump();
+    await tester.tap(find.text('Sell & Pay \$45'));
+    await tester.pumpAndSettle();
+
+    expect(case3Ctrl.state.phase, TurnPhase.postRoll);
+    expect(case3Ctrl.state.tiles[1].ownerId, isNull);
+    expect(case3Ctrl.state.tiles[7].ownerId, 'p1');
+    expect(case3Ctrl.state.players[0].money, 5);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    warnCtrl.dispose();
+    case3Ctrl.dispose();
+  });
+
+  testWidgets(
+      'F.2 UI shows Bankruptcy confirmation with exact losses and handles timeout auto-sell',
+      (tester) async {
+    final cropsJson = jsonDecode(
+      File('assets/game_data/tuned_crops.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final boardJson = jsonDecode(
+      File('assets/game_data/tuned_board_and_cards.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final config = GameConfig.fromJson(
+      cropsJson: cropsJson,
+      boardAndCardsJson: boardJson,
+    );
+
+    final base = createInitialState(
+      config: config,
+      players: const [
+        (id: 'p1', name: 'Ada'),
+        (id: 'p2', name: 'Tunde'),
+        (id: 'p3', name: 'Chidi'),
+      ],
+      seed: 305,
+    );
+
+    // 1) Confirmation dialog listing exact losses for Case 5 bank debt.
+    final unpayableState = base.copyWith(
+      phase: TurnPhase.resolvingDebt,
+      pendingDebt: const PendingDebt(
+        debtorId: 'p1',
+        creditorId: null,
+        amount: 200,
+        reason: 'levy',
+      ),
+      players: [
+        base.players[0].copyWith(
+          money: 15,
+          getOutCards: 1,
+          storage: const [CropLot(cropId: 'wheat', batches: 2)],
+          plantings: const [PlantedCrop(tileIndex: 1, cropId: 'corn')],
+        ),
+        base.players[1],
+        base.players[2],
+      ],
+      tiles: [
+        for (final t in base.tiles)
+          if (t.index == 1) t.copyWith(ownerId: 'p1', isMortgaged: true) else t,
+      ],
+    );
+    final bankCtrl = GameController(
+      config: config,
+      seats: const [
+        SeatSetup(id: 'p1', name: 'Ada', isBot: false),
+        SeatSetup(id: 'p2', name: 'Tunde', isBot: false),
+        SeatSetup(id: 'p3', name: 'Chidi', isBot: false),
+      ],
+      seed: 305,
+      initialState: unpayableState,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: DebtResolutionPanel(controller: bankCtrl)),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Declare Bankruptcy...'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Confirm Bankruptcy to Bank (Case 5)'), findsOneWidget);
+    expect(find.textContaining('Cash lost: \$15'), findsOneWidget);
+    expect(find.textContaining('Riverside Farm [Mortgaged]'), findsOneWidget);
+    expect(find.textContaining('2x Wheat'), findsOneWidget);
+    expect(find.textContaining('Corn @ Riverside Farm'), findsOneWidget);
+
+    await tester.tap(find.text('Confirm Bankruptcy'));
+    await tester.pumpAndSettle();
+    expect(bankCtrl.state.players[0].role, PlayerRole.weather);
+    expect(bankCtrl.state.tiles[1].ownerId, isNull);
+    expect(bankCtrl.state.pendingAuctionTiles, isEmpty);
+
+    // 2) Timeout auto-resolution chooses lowest bank price first.
+    final timeoutState = base.copyWith(
+      phase: TurnPhase.resolvingDebt,
+      pendingDebt: const PendingDebt(
+        debtorId: 'p1',
+        creditorId: 'p2',
+        amount: 45,
+        reason: 'toll:farm',
+      ),
+      players: [
+        base.players[0].copyWith(money: 20),
+        base.players[1].copyWith(money: 400),
+        base.players[2],
+      ],
+      tiles: [
+        for (final t in base.tiles)
+          if (t.index == 1 || t.index == 7) t.copyWith(ownerId: 'p1') else t,
+      ],
+    );
+    final timeoutCtrl = GameController(
+      config: config,
+      seats: const [
+        SeatSetup(id: 'p1', name: 'Ada', isBot: false),
+        SeatSetup(id: 'p2', name: 'Tunde', isBot: false),
+        SeatSetup(id: 'p3', name: 'Chidi', isBot: false),
+      ],
+      seed: 306,
+      initialState: timeoutState,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DebtResolutionPanel(controller: timeoutCtrl, timeoutSeconds: 2),
+        ),
+      ),
+    );
+    expect(find.text('Auto in 2s'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(timeoutCtrl.state.phase, TurnPhase.postRoll);
+    expect(timeoutCtrl.state.tiles[1].ownerId, isNull);
+    expect(timeoutCtrl.state.tiles[7].ownerId, 'p1');
+    expect(timeoutCtrl.state.players[0].money, 5);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    bankCtrl.dispose();
+    timeoutCtrl.dispose();
   });
 }

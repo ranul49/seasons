@@ -33,6 +33,8 @@ void main() {
         UnmortgageTile(5),
         PayDebt(),
         DeclareBankruptcy(),
+        SellPropertyToBank(5),
+        AutoResolveDebt(),
         OfferTrade(
           toPlayerId: 'p2',
           offerTileIndices: [1],
@@ -94,10 +96,22 @@ void main() {
         recorded.add(next);
       }
 
-      final stateRoundTrip = stateFromJson(
-        jsonDecode(jsonEncode(stateToJson(state))) as Map<String, dynamic>,
+      final modifiedState = state.copyWith(
+        players: [
+          state.players[0].copyWith(
+            nextHarvestYieldDelta: 2,
+            nextPlantCostDelta: -6,
+          ),
+          ...state.players.skip(1),
+        ],
       );
-      expect(stateToJson(stateRoundTrip), stateToJson(state));
+      final stateRoundTrip = stateFromJson(
+        jsonDecode(jsonEncode(stateToJson(modifiedState)))
+            as Map<String, dynamic>,
+      );
+      expect(stateToJson(stateRoundTrip), stateToJson(modifiedState));
+      expect(stateRoundTrip.players[0].nextHarvestYieldDelta, 2);
+      expect(stateRoundTrip.players[0].nextPlantCostDelta, -6);
 
       final bundle = MatchReplayRecord(
         presetId: 'tuned',
@@ -106,10 +120,25 @@ void main() {
         seats: seats,
         actions: recorded,
       );
+      final bundleJson = bundle.toJson();
+      expect(bundleJson['version'], 2);
       final parsedBundle =
           MatchReplayRecord.fromJsonString(bundle.toJsonString());
       final replayed = parsedBundle.replayState(config);
       expect(stateToJson(replayed), stateToJson(state));
+
+      // Backwards-compatible load of version 1 bundles and rejection of unsupported versions.
+      final v1Bundle = Map<String, dynamic>.from(bundleJson)..['version'] = 1;
+      expect(
+        MatchReplayRecord.fromJson(v1Bundle).actions.length,
+        recorded.length,
+      );
+      expect(
+        () => MatchReplayRecord.fromJson(
+          Map<String, dynamic>.from(bundleJson)..['version'] = 99,
+        ),
+        throwsFormatException,
+      );
 
       // Partial step replay (stepCount: 1) reconstructs earlier point cleanly.
       final step1 = parsedBundle.replayState(config, stepCount: 1);

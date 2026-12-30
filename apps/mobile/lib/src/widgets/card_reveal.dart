@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import 'art_assets.dart';
 import 'cartoon_chrome.dart';
 import 'game_icons.dart';
 
@@ -89,7 +90,9 @@ Future<void> showDeckInspectorDialog(
                             ),
                           ),
                           Text(
-                            '$remaining remaining • $discardCount discarded',
+                            discardCount > 0
+                                ? '$remaining in stack • $discardCount discarded'
+                                : '$remaining cards in stack • Shuffles back under',
                             style: const TextStyle(
                               color: Colors.white70,
                               fontSize: 11.5,
@@ -313,11 +316,19 @@ class _AnimatedCardRevealDialogState extends State<_AnimatedCardRevealDialog>
     );
   }
 
+  String _cardArtAsset(DrawnCardRecord card) {
+    if (card.isDisaster) return GameArtPaths.cardWeatherDisaster;
+    if (card.deckId == 'courierPost' || card.deckId == 'tradeWinds') {
+      return GameArtPaths.cardCourierPost;
+    }
+    return GameArtPaths.cardFarmersGuild;
+  }
+
   Widget _buildBack(DrawnCardRecord card, Color accent) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 330),
       child: ParchmentGameCard(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(10),
         fillColor: accent,
         borderColor: AppColors.soilDark,
         child: AspectRatio(
@@ -326,39 +337,60 @@ class _AnimatedCardRevealDialogState extends State<_AnimatedCardRevealDialog>
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: AppColors.brassGold.withValues(alpha: 0.85),
+                color: AppColors.brassGold.withValues(alpha: 0.9),
                 width: 2.5,
               ),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
+                Image.asset(
+                  _cardArtAsset(card),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    color: accent,
+                    alignment: Alignment.center,
+                    child: card.isDisaster
+                        ? const Icon(
+                            Icons.thunderstorm_rounded,
+                            size: 56,
+                            color: Colors.white,
+                          )
+                        : CardStackIcon(
+                            deckId: card.deckId,
+                            size: 56,
+                            color: Colors.white,
+                          ),
                   ),
-                  child: card.isDisaster
-                      ? const Icon(
-                          Icons.thunderstorm_rounded,
-                          size: 46,
-                          color: Colors.white,
-                        )
-                      : CardStackIcon(
-                          deckId: card.deckId,
-                          size: 46,
-                          color: Colors.white,
-                        ),
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  card.deckTitle.toUpperCase(),
-                  style: const TextStyle(
-                    color: AppColors.brassGold,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.8,
-                    fontSize: 15,
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.72),
+                        ],
+                      ),
+                    ),
+                    child: Text(
+                      card.deckTitle.toUpperCase(),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.brassGold,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.8,
+                        fontSize: 14,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -382,7 +414,7 @@ class _AnimatedCardRevealDialogState extends State<_AnimatedCardRevealDialog>
           children: [
             // Card Deck Header
             Container(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               decoration: BoxDecoration(
                 color: headerColor,
                 borderRadius:
@@ -391,22 +423,35 @@ class _AnimatedCardRevealDialogState extends State<_AnimatedCardRevealDialog>
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    width: 44,
+                    height: 56,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppColors.brassGold.withValues(alpha: 0.9),
+                        width: 1.5,
+                      ),
                     ),
-                    child: card.isDisaster
-                        ? const Icon(
-                            Icons.thunderstorm_rounded,
-                            color: Colors.white,
-                            size: 22,
-                          )
-                        : CardStackIcon(
-                            deckId: card.deckId,
-                            color: Colors.white,
-                            size: 22,
-                          ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset(
+                      _cardArtAsset(card),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        alignment: Alignment.center,
+                        child: card.isDisaster
+                            ? const Icon(
+                                Icons.thunderstorm_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              )
+                            : CardStackIcon(
+                                deckId: card.deckId,
+                                color: Colors.white,
+                                size: 22,
+                              ),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -578,23 +623,36 @@ class LatestCardBanner extends StatelessWidget {
           children: [
             Container(
               width: 34,
-              height: 34,
-              alignment: Alignment.center,
+              height: 44,
               decoration: BoxDecoration(
-                color: tint,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: tint, width: 1.4),
               ),
-              child: card.isDisaster
-                  ? const Icon(
-                      Icons.thunderstorm_rounded,
-                      color: Colors.white,
-                      size: 18,
-                    )
-                  : CardStackIcon(
-                      deckId: card.deckId,
-                      color: Colors.white,
-                      size: 18,
-                    ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset(
+                card.isDisaster
+                    ? GameArtPaths.cardWeatherDisaster
+                    : (card.deckId == 'courierPost' ||
+                            card.deckId == 'tradeWinds'
+                        ? GameArtPaths.cardCourierPost
+                        : GameArtPaths.cardFarmersGuild),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  color: tint,
+                  alignment: Alignment.center,
+                  child: card.isDisaster
+                      ? const Icon(
+                          Icons.thunderstorm_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        )
+                      : CardStackIcon(
+                          deckId: card.deckId,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                ),
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(

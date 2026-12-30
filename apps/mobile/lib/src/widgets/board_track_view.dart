@@ -3,6 +3,7 @@ import 'package:rules_engine/rules_engine.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import 'art_assets.dart';
 import 'game_icons.dart';
 
 /// Mobile-first scrollable track view displaying previous, current, and upcoming
@@ -88,32 +89,41 @@ class _BoardTrackViewState extends State<BoardTrackView> {
               const Icon(Icons.explore_rounded,
                   size: 16, color: AppColors.mutedText),
               const SizedBox(width: 6),
-              Text(
-                'Track around ${widget.controller.currentPlayer.name}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.mutedText,
+              Expanded(
+                child: Text(
+                  'Track around ${widget.controller.currentPlayer.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.mutedText,
+                  ),
                 ),
               ),
-              const Spacer(),
-              if (state.lastRoll != null)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.harvestGold.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    'Last roll: ${state.lastRoll!.die1} + ${state.lastRoll!.die2} = ${state.lastRoll!.total}${state.lastRoll!.isDoubles ? ' (Doubles!)' : ''}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.soilDark,
+              if (state.lastRoll != null) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.harvestGold.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'Last roll: ${state.lastRoll!.die1} + ${state.lastRoll!.die2} = ${state.lastRoll!.total}${state.lastRoll!.isDoubles ? ' (Doubles!)' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.soilDark,
+                      ),
                     ),
                   ),
                 ),
+              ],
             ],
           ),
         ),
@@ -273,11 +283,13 @@ class _TileTrackCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        GameTileIcon(
+                        TileArtIcon(
                           type: def.type,
                           deckId: def.deckId,
-                          size: 20,
-                          color: accent ?? AppColors.soilDark,
+                          size: 28,
+                          fallbackColor: accent ?? AppColors.soilDark,
+                          hasConservatory: tileState.upgrades
+                              .contains(UpgradeType.conservatory),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -296,16 +308,33 @@ class _TileTrackCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      tileTypeLabel(def.type) +
-                          (def.price != null ? ' • \$${def.price}' : '') +
-                          (def.fee != null ? ' • Fee \$${def.fee}' : ''),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: AppColors.mutedText,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tileTypeLabel(def.type) +
+                                (def.price != null ? ' • \$${def.price}' : '') +
+                                (def.fee != null ? ' • Fee \$${def.fee}' : ''),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.mutedText,
+                            ),
+                          ),
+                        ),
+                        if (owner != null) ...[
+                          for (final planted in owner.plantings)
+                            if (planted.tileIndex == tileIndex)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 4),
+                                child: CropArtIcon(
+                                  cropId: planted.cropId,
+                                  size: 16,
+                                ),
+                              ),
+                        ],
+                      ],
                     ),
                     const Spacer(),
                     if (owner != null)

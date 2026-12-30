@@ -90,6 +90,8 @@ class Player {
   final int customsHoldTries;
   final int getOutCards;
   final int tempStorageCapacity;
+  final int nextHarvestYieldDelta;
+  final int nextPlantCostDelta;
   final List<PlantedCrop> plantings;
   final List<CropLot> storage;
 
@@ -106,6 +108,8 @@ class Player {
     this.customsHoldTries = 0,
     this.getOutCards = 0,
     this.tempStorageCapacity = 0,
+    this.nextHarvestYieldDelta = 0,
+    this.nextPlantCostDelta = 0,
     this.plantings = const [],
     this.storage = const [],
   });
@@ -121,6 +125,8 @@ class Player {
     int? customsHoldTries,
     int? getOutCards,
     int? tempStorageCapacity,
+    int? nextHarvestYieldDelta,
+    int? nextPlantCostDelta,
     List<PlantedCrop>? plantings,
     List<CropLot>? storage,
   }) {
@@ -137,6 +143,9 @@ class Player {
       customsHoldTries: customsHoldTries ?? this.customsHoldTries,
       getOutCards: getOutCards ?? this.getOutCards,
       tempStorageCapacity: tempStorageCapacity ?? this.tempStorageCapacity,
+      nextHarvestYieldDelta:
+          nextHarvestYieldDelta ?? this.nextHarvestYieldDelta,
+      nextPlantCostDelta: nextPlantCostDelta ?? this.nextPlantCostDelta,
       plantings: plantings ?? this.plantings,
       storage: storage ?? this.storage,
     );
@@ -263,6 +272,7 @@ class GameState {
   final PendingTrade? pendingTrade;
   final String? lastDisasterCardId;
   final String? lastEventCardId;
+  final int eventDrawSeq;
   final bool tradeAttemptedThisTurn;
   final GameOutcome? outcome;
 
@@ -294,6 +304,7 @@ class GameState {
     this.pendingTrade,
     this.lastDisasterCardId,
     this.lastEventCardId,
+    this.eventDrawSeq = 0,
     this.tradeAttemptedThisTurn = false,
     this.outcome,
   });
@@ -328,6 +339,7 @@ class GameState {
     bool clearPendingTrade = false,
     String? lastDisasterCardId,
     String? lastEventCardId,
+    int? eventDrawSeq,
     bool? tradeAttemptedThisTurn,
     GameOutcome? outcome,
   }) {
@@ -361,6 +373,7 @@ class GameState {
           clearPendingTrade ? null : (pendingTrade ?? this.pendingTrade),
       lastDisasterCardId: lastDisasterCardId ?? this.lastDisasterCardId,
       lastEventCardId: lastEventCardId ?? this.lastEventCardId,
+      eventDrawSeq: eventDrawSeq ?? this.eventDrawSeq,
       tradeAttemptedThisTurn:
           tradeAttemptedThisTurn ?? this.tradeAttemptedThisTurn,
       outcome: outcome ?? this.outcome,

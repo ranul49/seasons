@@ -52,7 +52,7 @@ enum TurnPhase {
 }
 
 /// Open decision A (brief section 7): configurable season clock options.
-enum SeasonAdvanceRule { everyRound, everyNRounds, firstPlayerStartPasses }
+enum SeasonAdvanceRule { everyRound, everyNRounds, leaderStartPasses }
 
 /// Disaster card effect kinds.
 enum DisasterEffectKind { destroyGrowingCrops, reduceYield, damageStorage }
@@ -70,8 +70,6 @@ enum EventEffectKind {
   changeMarketPrice,
   addCrop,
   removeCrop,
-  advanceGrowingCrops,
-  perFarmMoney,
   sendToCustomsHold,
   triggerDisaster,
 }

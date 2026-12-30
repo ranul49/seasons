@@ -135,6 +135,9 @@ GameState applyAction(
       _handleUnmortgageTile(state, tileIndex, config),
     PayDebt() => _handlePayDebt(state, config),
     DeclareBankruptcy() => _handleDeclareBankruptcy(state, config),
+    SellPropertyToBank(:final tileIndex) =>
+      _handleSellPropertyToBank(state, tileIndex, config),
+    AutoResolveDebt() => _handleAutoResolveDebt(state, config),
     OfferTrade(
       :final toPlayerId,
       :final offerTileIndices,
@@ -312,8 +315,7 @@ GameState _applyPositionChangeAndLand(
   var nextState = _replacePlayer(state, updatedPlayer);
 
   if (startPasses > 0 &&
-      config.rules.seasonAdvanceRule ==
-          SeasonAdvanceRule.firstPlayerStartPasses) {
+      config.rules.seasonAdvanceRule == SeasonAdvanceRule.leaderStartPasses) {
     final milestone = newStartPassCount ~/ config.rules.startPassesPerSeason;
     if (milestone > nextState.seasonPassEpoch) {
       nextState = _advanceSeason(nextState, config).copyWith(
@@ -470,11 +472,23 @@ GameState _drawAndApplyEventCard(
   }
 
   final cardId = deck.first;
-  final remainingDeck = List<String>.unmodifiable(deck.sublist(1));
+  final tail = deck.sublist(1);
   final card = config.eventCardsById[cardId]!;
-  final nextDiscard = card.keepable
-      ? List<String>.unmodifiable(discard)
-      : List<String>.unmodifiable([...discard, cardId]);
+  late final List<String> remainingDeck;
+  if (card.keepable) {
+    remainingDeck = List<String>.unmodifiable(tail);
+  } else if (tail.isEmpty) {
+    remainingDeck = List<String>.unmodifiable([cardId]);
+  } else {
+    final minIndex = (tail.length ~/ 2) + 1;
+    final span = tail.length - minIndex + 1;
+    final (offset, nextCounter) =
+        SeededRng.nextInt(state.seed, counter, span);
+    counter = nextCounter;
+    final mutable = List<String>.of(tail)..insert(minIndex + offset, cardId);
+    remainingDeck = List<String>.unmodifiable(mutable);
+  }
+  final nextDiscard = List<String>.unmodifiable(discard);
 
   final nextDecks = Map<String, List<String>>.unmodifiable({
     ...state.eventDecks,
@@ -492,6 +506,7 @@ GameState _drawAndApplyEventCard(
     eventDecks: nextDecks,
     eventDiscards: nextDiscards,
     lastEventCardId: cardId,
+    eventDrawSeq: state.eventDrawSeq + 1,
   );
 
   final player = _findPlayer(nextState, playerId);
@@ -665,6 +680,7 @@ GameState _drawAndApplyEventCard(
       }
       return nextState.copyWith(phase: TurnPhase.postRoll);
 
+<<<<<<< HEAD
     case EventEffectKind.advanceGrowingCrops:
       final growth = card.amount ?? 1;
       if (growth > 0 && player.plantings.isNotEmpty) {
@@ -698,6 +714,27 @@ GameState _drawAndApplyEventCard(
         delta,
         reason: 'event:${card.id}',
       );
+=======
+    case EventEffectKind.modifyNextHarvestYield:
+      final delta = card.amount ?? 0;
+      nextState = _replacePlayer(
+        nextState,
+        player.copyWith(
+          nextHarvestYieldDelta: player.nextHarvestYieldDelta + delta,
+        ),
+      );
+      return nextState.copyWith(phase: TurnPhase.postRoll);
+
+    case EventEffectKind.modifyNextPlantCost:
+      final delta = card.amount ?? 0;
+      nextState = _replacePlayer(
+        nextState,
+        player.copyWith(
+          nextPlantCostDelta: player.nextPlantCostDelta + delta,
+        ),
+      );
+      return nextState.copyWith(phase: TurnPhase.postRoll);
+>>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
 
     case EventEffectKind.sendToCustomsHold:
       return _sendToCustomsHold(
@@ -1094,19 +1131,40 @@ GameState _handleUseGetOutCard(GameState state, GameConfig config) {
     cardToReturn ??= card;
   }
 
-  var nextDiscard = state.eventDiscard;
-  var nextDiscards = state.eventDiscards;
+  var counter = state.rngCounter;
+  var nextDefaultDeck = state.eventDeck;
+  var nextDecks = state.eventDecks;
   if (cardToReturn != null) {
     final deckId = cardToReturn.deck;
-    if (deckId == 'default') {
-      nextDiscard =
-          List<String>.unmodifiable([...nextDiscard, cardToReturn.id]);
+    final useLegacyDefault = deckId == 'default' &&
+        (!state.eventDecks.containsKey('default') ||
+            !_stringListEquals(
+                state.eventDeck, state.eventDecks['default']!));
+    final existingDeck = useLegacyDefault
+        ? state.eventDeck
+        : (state.eventDecks[deckId] ?? const <String>[]);
+
+    late final List<String> updatedDeck;
+    if (existingDeck.isEmpty) {
+      updatedDeck = List<String>.unmodifiable([cardToReturn.id]);
+    } else {
+      final minIndex = (existingDeck.length ~/ 2) + 1;
+      final span = existingDeck.length - minIndex + 1;
+      final (offset, nextCounter) =
+          SeededRng.nextInt(state.seed, counter, span);
+      counter = nextCounter;
+      final mutable = List<String>.of(existingDeck)
+        ..insert(minIndex + offset, cardToReturn.id);
+      updatedDeck = List<String>.unmodifiable(mutable);
     }
-    if (nextDiscards.containsKey(deckId) || deckId != 'default') {
-      final existing = nextDiscards[deckId] ?? const [];
-      nextDiscards = Map<String, List<String>>.unmodifiable({
-        ...nextDiscards,
-        deckId: List<String>.unmodifiable([...existing, cardToReturn.id]),
+
+    if (deckId == 'default') {
+      nextDefaultDeck = updatedDeck;
+    }
+    if (nextDecks.containsKey(deckId) || deckId != 'default') {
+      nextDecks = Map<String, List<String>>.unmodifiable({
+        ...nextDecks,
+        deckId: updatedDeck,
       });
     }
   }
@@ -1117,8 +1175,9 @@ GameState _handleUseGetOutCard(GameState state, GameConfig config) {
     customsHoldTries: 0,
   );
   return _replacePlayer(state, released).copyWith(
-    eventDiscard: nextDiscard,
-    eventDiscards: nextDiscards,
+    rngCounter: counter,
+    eventDeck: nextDefaultDeck,
+    eventDecks: nextDecks,
   );
 }
 
@@ -1166,14 +1225,16 @@ GameState _handlePlantCrop(
   if (crop == null) {
     throw RuleViolationException('Unknown crop "$cropId".');
   }
-  if (player.money < crop.plantCost) {
+  final cost = effectivePlantCost(crop, player);
+  if (player.money < cost) {
     throw RuleViolationException(
-      'Insufficient funds to plant ${crop.name} (${crop.plantCost} required, ${player.money} available).',
+      'Insufficient funds to plant ${crop.name} ($cost required, ${player.money} available).',
     );
   }
 
   final updatedPlayer = player.copyWith(
-    money: player.money - crop.plantCost,
+    money: player.money - cost,
+    nextPlantCostDelta: 0,
     plantings: List<PlantedCrop>.unmodifiable([
       ...player.plantings,
       PlantedCrop(tileIndex: tileIndex, cropId: cropId, seasonsGrown: 0),
@@ -1225,19 +1286,8 @@ GameState _handleHarvestCrop(
     );
   }
 
-  final regionBonus = _hasActiveRegionBonus(
-    state,
-    config,
-    player.id,
-    tileDef.effectiveColorGroup,
-  )
-      ? 1
-      : 0;
-  final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
   final buildingLevel = _effectiveUpgradeLevel(tileState, config);
-  final greenhouseBonus =
-      buildingLevel * config.rules.greenhouseHarvestBonusBatches;
-  final yieldBatches = 1 + regionBonus + soilBonus + greenhouseBonus;
+  final yieldBatches = expectedHarvestYield(state, config, tileIndex, player);
   final freeSpace = _freeStorageCapacity(state, config, player);
   if (freeSpace < yieldBatches) {
     throw RuleViolationException(
@@ -1257,6 +1307,7 @@ GameState _handleHarvestCrop(
 
   final updatedPlayer = player.copyWith(
     money: player.money + cashGain,
+    nextHarvestYieldDelta: 0,
     plantings: List<PlantedCrop>.unmodifiable(remainingPlantings),
     storage: List<CropLot>.unmodifiable(updatedStorage),
   );
@@ -1950,6 +2001,422 @@ GameState _handlePayDebt(GameState state, GameConfig config) {
   return nextState.copyWith(phase: TurnPhase.postRoll);
 }
 
+/// Outstanding mortgage loan for [tileIndex] (`50%` of purchase price).
+int tileMortgageLoanValue(GameConfig config, int tileIndex) =>
+    (config.tiles[tileIndex].price ?? 0) ~/ 2;
+
+/// Cash proceeds from selling [tileIndex] directly to the bank under Case 3:
+/// `50%` of purchase price minus outstanding mortgage loan (if mortgaged).
+int tileBankSaleValue(GameState state, GameConfig config, int tileIndex) {
+  final def = config.tiles[tileIndex];
+  final tile = state.tiles[tileIndex];
+  if (!def.isOwnable || def.price == null || tile.ownerId == null) return 0;
+  final bankPrice = (def.price! * config.rules.bankSaleMultiplierNumerator) ~/
+      config.rules.bankSaleMultiplierDenominator;
+  if (!tile.isMortgaged) return bankPrice;
+  final net = bankPrice - tileMortgageLoanValue(config, tileIndex);
+  return net < 0 ? 0 : net;
+}
+
+/// Exact cash obtainable by emergency distress-selling all stored crops of [player].
+int maxDistressCropCash(GameState state, GameConfig config, Player player) {
+  final simPrices = Map<String, int>.from(state.market.prices);
+  final num = config.rules.emergencySaleMultiplierNumerator;
+  final den = config.rules.emergencySaleMultiplierDenominator;
+  var total = 0;
+  for (final lot in player.storage) {
+    final crop = config.cropsById[lot.cropId];
+    if (crop == null) continue;
+    var marketPrice = simPrices[lot.cropId] ?? crop.basePrice;
+    for (var i = 0; i < lot.batches; i++) {
+      final distress = (marketPrice * num) ~/ den;
+      total += distress < 1 ? 1 : distress;
+      final dropped = marketPrice - crop.sellImpact;
+      marketPrice = dropped < 1 ? 1 : dropped;
+    }
+    simPrices[lot.cropId] = marketPrice;
+  }
+  return total;
+}
+
+/// Exact cash obtainable by selling all farm upgrades owned by [playerId] at 50%.
+int maxUpgradeLiquidationCash(
+  GameState state,
+  GameConfig config,
+  String playerId,
+) {
+  var sim = state;
+  var total = 0;
+  while (true) {
+    final sellable = [
+      for (final t in sim.tiles)
+        if (t.ownerId == playerId &&
+            t.upgrades.isNotEmpty &&
+            canSellUpgradeEvenly(sim, config, t.index))
+          t,
+    ];
+    if (sellable.isEmpty) break;
+    sellable.sort(
+      (a, b) => upgradeTierRank(b, config).compareTo(upgradeTierRank(a, config)),
+    );
+    final target = sellable.first;
+    final up = target.upgrades.contains(UpgradeType.conservatory)
+        ? UpgradeType.conservatory
+        : (target.upgrades.contains(UpgradeType.greenhouse)
+            ? UpgradeType.greenhouse
+            : (target.upgrades.contains(UpgradeType.irrigation)
+                ? UpgradeType.irrigation
+                : UpgradeType.soil));
+    final beforeCash = _findPlayer(sim, playerId).money;
+    sim = _handleSellUpgradeForPlayer(sim, playerId, target.index, up, config);
+    total += _findPlayer(sim, playerId).money - beforeCash;
+  }
+  return total;
+}
+
+/// Total additional cash obtainable from [playerId]'s owned tiles (mortgaging or selling to bank).
+int totalPropertyLiquidationCash(
+  GameState state,
+  GameConfig config,
+  String playerId,
+) {
+  var total = 0;
+  for (var i = 0; i < state.tiles.length; i++) {
+    final tile = state.tiles[i];
+    if (tile.ownerId != playerId || !config.tiles[i].isOwnable) continue;
+    final saleVal = tileBankSaleValue(state, config, i);
+    if (tile.isMortgaged) {
+      total += saleVal;
+    } else {
+      final loanVal = tileMortgageLoanValue(config, i);
+      total += saleVal > loanVal ? saleVal : loanVal;
+    }
+  }
+  return total;
+}
+
+/// Maximum total cash [playerId] can raise via cash + crops + upgrades + properties.
+int maxDebtRaisableCash(GameState state, GameConfig config, String playerId) {
+  final player = _findPlayer(state, playerId);
+  return player.money +
+      maxDistressCropCash(state, config, player) +
+      maxUpgradeLiquidationCash(state, config, playerId) +
+      totalPropertyLiquidationCash(state, config, playerId);
+}
+
+/// Case 3 check: true when cash plus bank-sale value of properties covers [debtAmount].
+bool canAvoidBankruptcyBySellingProperties(
+  GameState state,
+  GameConfig config,
+  String playerId,
+  int debtAmount,
+) {
+  final player = _findPlayer(state, playerId);
+  var sumSales = 0;
+  for (var i = 0; i < state.tiles.length; i++) {
+    if (state.tiles[i].ownerId == playerId) {
+      sumSales += tileBankSaleValue(state, config, i);
+    }
+  }
+  return player.money + sumSales >= debtAmount;
+}
+
+/// True when [playerId] can reach [debtAmount] by any combination of Steps 1–3.
+bool canEverPayDebt(
+  GameState state,
+  GameConfig config,
+  String playerId,
+  int debtAmount,
+) =>
+    maxDebtRaisableCash(state, config, playerId) >= debtAmount;
+
+/// Deterministic Case 3 selection: lowest bank-sale price first, stopping once [targetAmount] is covered.
+List<int> autoSelectPropertiesForDebt(
+  GameState state,
+  GameConfig config,
+  String playerId,
+  int targetAmount,
+) {
+  final player = _findPlayer(state, playerId);
+  if (player.money >= targetAmount) return const [];
+  final candidates = <({int index, int value})>[
+    for (var i = 0; i < state.tiles.length; i++)
+      if (state.tiles[i].ownerId == playerId)
+        (index: i, value: tileBankSaleValue(state, config, i)),
+  ].where((c) => c.value > 0).toList()
+    ..sort((a, b) {
+      final byVal = a.value.compareTo(b.value);
+      return byVal != 0 ? byVal : a.index.compareTo(b.index);
+    });
+
+  final chosen = <int>[];
+  var cash = player.money;
+  for (final c in candidates) {
+    if (cash >= targetAmount) break;
+    chosen.add(c.index);
+    cash += c.value;
+  }
+  return List<int>.unmodifiable(chosen);
+}
+
+/// Highest single landing charge or levy [playerId] currently faces on the board.
+int maxOpponentLandingThreat(
+  GameState state,
+  GameConfig config,
+  String playerId,
+) {
+  var maxThreat = 0;
+  var farmsOwned = 0;
+  var upgradesOwned = 0;
+
+  for (var i = 0; i < state.tiles.length; i++) {
+    final def = config.tiles[i];
+    final tile = state.tiles[i];
+    if (tile.ownerId == playerId && def.type == TileType.farm) {
+      farmsOwned++;
+      if (tile.upgrades.contains(UpgradeType.soil)) upgradesOwned++;
+      if (tile.upgrades.contains(UpgradeType.irrigation)) upgradesOwned++;
+      if (tile.upgrades.contains(UpgradeType.conservatory)) {
+        upgradesOwned += 1 + config.rules.maxGreenhousesPerFarm;
+      } else {
+        upgradesOwned += tile.greenhouseCount;
+      }
+    }
+    if (tile.ownerId == null || tile.ownerId == playerId || tile.isMortgaged) {
+      continue;
+    }
+    final charge = calculateTileToll(state, config, def, tile.ownerId!);
+    if (charge > maxThreat) maxThreat = charge;
+  }
+
+  final hasLevyTile = config.tiles.any((t) => t.type == TileType.levy);
+  if (hasLevyTile && farmsOwned > 0) {
+    final levyCharge = farmsOwned * config.rules.levyPerFarm +
+        upgradesOwned * config.rules.levyPerUpgrade;
+    if (levyCharge > maxThreat) maxThreat = levyCharge;
+  }
+  return maxThreat;
+}
+
+/// True when active [playerId] is in debt resolution or holds less cash than the worst immediate board charge.
+bool isNearInsolvency(GameState state, GameConfig config, String playerId) {
+  final player = _findPlayer(state, playerId);
+  if (player.role != PlayerRole.active) return false;
+  if (state.phase == TurnPhase.resolvingDebt &&
+      state.pendingDebt?.debtorId == playerId) {
+    return true;
+  }
+  final threat = maxOpponentLandingThreat(state, config, playerId);
+  return threat > 0 && player.money < threat;
+}
+
+GameState _handleSellUpgradeForPlayer(
+  GameState state,
+  String playerId,
+  int tileIndex,
+  UpgradeType upgrade,
+  GameConfig config,
+) {
+  final player = _findPlayer(state, playerId);
+  final tileState = state.tiles[tileIndex];
+  final currentGreenhouses = tileState.greenhouseCount;
+  final refund = config.upgradeCostFor(tileIndex, upgrade) ~/ 2;
+  final updatedPlayer = player.copyWith(money: player.money + refund);
+  late final Set<UpgradeType> remainingUpgrades;
+  late final int nextGreenhouses;
+
+  if (upgrade == UpgradeType.conservatory) {
+    final availableGh = bankGreenhousesRemaining(state, config);
+    final restoredGh = availableGh >= config.rules.maxGreenhousesPerFarm
+        ? config.rules.maxGreenhousesPerFarm
+        : availableGh;
+    nextGreenhouses = restoredGh;
+    remainingUpgrades = Set<UpgradeType>.unmodifiable({
+      for (final u in tileState.upgrades)
+        if (u != UpgradeType.conservatory) u,
+      if (restoredGh > 0) UpgradeType.greenhouse,
+    });
+  } else if (upgrade == UpgradeType.greenhouse) {
+    nextGreenhouses = currentGreenhouses - 1;
+    remainingUpgrades = nextGreenhouses == 0
+        ? Set<UpgradeType>.unmodifiable(
+            tileState.upgrades.where((u) => u != UpgradeType.greenhouse),
+          )
+        : tileState.upgrades;
+  } else {
+    nextGreenhouses = currentGreenhouses;
+    remainingUpgrades = Set<UpgradeType>.unmodifiable(
+      tileState.upgrades.where((u) => u != upgrade),
+    );
+  }
+
+  final updatedTile = tileState.copyWith(
+    upgrades: remainingUpgrades,
+    greenhouseCount: nextGreenhouses,
+  );
+  return _replaceTile(_replacePlayer(state, updatedPlayer), updatedTile);
+}
+
+GameState _handleSellPropertyToBank(
+  GameState state,
+  int tileIndex,
+  GameConfig config,
+) {
+  if (state.phase != TurnPhase.resolvingDebt || state.pendingDebt == null) {
+    throw const RuleViolationException(
+      'Selling properties to the bank is only allowed while resolving a debt.',
+    );
+  }
+  _validateTileIndex(tileIndex, config);
+  final debt = state.pendingDebt!;
+  final debtor = _findPlayer(state, debt.debtorId);
+  if (debtor.money >= debt.amount) {
+    throw const RuleViolationException(
+      'Cash already covers the debt; pay the debt instead of selling more properties.',
+    );
+  }
+  final tileDef = config.tiles[tileIndex];
+  final tileState = state.tiles[tileIndex];
+  if (!tileDef.isOwnable) {
+    throw RuleViolationException('${tileDef.name} cannot be sold to the bank.');
+  }
+  if (tileState.ownerId != debtor.id) {
+    throw RuleViolationException('Debtor does not own ${tileDef.name}.');
+  }
+  final proceeds = tileBankSaleValue(state, config, tileIndex);
+  if (proceeds <= 0) {
+    throw RuleViolationException(
+      '${tileDef.name} has \$0 net bank sale value (already mortgaged).',
+    );
+  }
+
+  final completeBefore = _completeFarmRegionsOwned(state, config, debtor.id);
+  final updatedDebtor = debtor.copyWith(
+    money: debtor.money + proceeds,
+    plantings: List<PlantedCrop>.unmodifiable([
+      for (final p in debtor.plantings)
+        if (p.tileIndex != tileIndex) p,
+    ]),
+  );
+  var nextState = _replacePlayer(state, updatedDebtor);
+  nextState = _replaceTile(
+    nextState,
+    tileState.copyWith(
+      clearOwner: true,
+      isMortgaged: false,
+      upgrades: const {},
+      greenhouseCount: 0,
+    ),
+  );
+  return _stripUpgradesFromBrokenRegions(
+    nextState,
+    config,
+    debtor.id,
+    completeBefore,
+  );
+}
+
+GameState _handleAutoResolveDebt(GameState state, GameConfig config) {
+  if (state.phase != TurnPhase.resolvingDebt || state.pendingDebt == null) {
+    throw const RuleViolationException(
+      'Auto-resolve is only allowed while resolving a debt.',
+    );
+  }
+  var nextState = state;
+  final debt = nextState.pendingDebt!;
+
+  if (_findPlayer(nextState, debt.debtorId).money >= debt.amount) {
+    return _handlePayDebt(nextState, config);
+  }
+
+  // Case 3: sell only as many properties to the bank (lowest bank price first) as needed.
+  if (canAvoidBankruptcyBySellingProperties(
+    nextState,
+    config,
+    debt.debtorId,
+    debt.amount,
+  )) {
+    final toSell = autoSelectPropertiesForDebt(
+      nextState,
+      config,
+      debt.debtorId,
+      debt.amount,
+    );
+    for (final tileIdx in toSell) {
+      if (_findPlayer(nextState, debt.debtorId).money >= debt.amount) break;
+      nextState = _handleSellPropertyToBank(nextState, tileIdx, config);
+    }
+    return _handlePayDebt(nextState, config);
+  }
+
+  // Step 1 + 3 combined: liquidate upgrades, emergency crops, then lowest-value properties if solvable.
+  if (canEverPayDebt(nextState, config, debt.debtorId, debt.amount)) {
+    while (_findPlayer(nextState, debt.debtorId).money < debt.amount) {
+      final debtor = _findPlayer(nextState, debt.debtorId);
+      final sellableUpgrades = [
+        for (final t in nextState.tiles)
+          if (t.ownerId == debtor.id &&
+              t.upgrades.isNotEmpty &&
+              canSellUpgradeEvenly(nextState, config, t.index))
+            t,
+      ];
+      if (sellableUpgrades.isNotEmpty) {
+        sellableUpgrades.sort(
+          (a, b) => upgradeTierRank(b, config).compareTo(upgradeTierRank(a, config)),
+        );
+        final target = sellableUpgrades.first;
+        final up = target.upgrades.contains(UpgradeType.conservatory)
+            ? UpgradeType.conservatory
+            : (target.upgrades.contains(UpgradeType.greenhouse)
+                ? UpgradeType.greenhouse
+                : (target.upgrades.contains(UpgradeType.irrigation)
+                    ? UpgradeType.irrigation
+                    : UpgradeType.soil));
+        nextState = _handleSellUpgrade(nextState, target.index, up, config);
+        continue;
+      }
+      if (debtor.storage.isNotEmpty) {
+        nextState = _handleEmergencySellCrop(
+          nextState,
+          debtor.storage.first.cropId,
+          1,
+          config,
+        );
+        continue;
+      }
+      final candidates = autoSelectPropertiesForDebt(
+        nextState,
+        config,
+        debtor.id,
+        debt.amount,
+      );
+      if (candidates.isNotEmpty) {
+        nextState = _handleSellPropertyToBank(nextState, candidates.first, config);
+        continue;
+      }
+      final mortgageable = [
+        for (final t in nextState.tiles)
+          if (t.ownerId == debtor.id && !t.isMortgaged && t.upgrades.isEmpty)
+            t.index,
+      ];
+      if (mortgageable.isNotEmpty) {
+        mortgageable.sort(
+          (a, b) => tileMortgageLoanValue(config, a)
+              .compareTo(tileMortgageLoanValue(config, b)),
+        );
+        nextState = _handleMortgageTile(nextState, mortgageable.first, config);
+        continue;
+      }
+      break;
+    }
+    if (_findPlayer(nextState, debt.debtorId).money >= debt.amount) {
+      return _handlePayDebt(nextState, config);
+    }
+  }
+
+  return _handleDeclareBankruptcy(nextState, config);
+}
+
 GameState _handleDeclareBankruptcy(GameState state, GameConfig config) {
   if (state.phase != TurnPhase.resolvingDebt || state.pendingDebt == null) {
     throw const RuleViolationException(
@@ -1961,6 +2428,11 @@ GameState _handleDeclareBankruptcy(GameState state, GameConfig config) {
   if (debtor.money >= debt.amount) {
     throw const RuleViolationException(
       'Cannot declare bankruptcy when you have enough cash to pay the debt.',
+    );
+  }
+  if (canEverPayDebt(state, config, debtor.id, debt.amount)) {
+    throw const RuleViolationException(
+      'Cannot declare bankruptcy when crops, upgrades, or bank-sellable properties can cover the debt.',
     );
   }
 
@@ -1992,6 +2464,8 @@ GameState _handleDeclareBankruptcy(GameState state, GameConfig config) {
     doublesStreak: 0,
     getOutCards: 0,
     tempStorageCapacity: 0,
+    nextHarvestYieldDelta: 0,
+    nextPlantCostDelta: 0,
     plantings: const [],
     storage: const [],
   );
@@ -2022,7 +2496,7 @@ GameState _handleDeclareBankruptcy(GameState state, GameConfig config) {
     return _advanceToNextTurn(nextState, config);
   }
 
-  // Bank debt: assets return to bank, mortgages/upgrades cleared, then auctioned.
+  // Case 5: Bank debt returns all properties to bank as unowned (no auction).
   for (final idx in debtorTiles) {
     nextState = _replaceTile(
       nextState,
@@ -2037,19 +2511,6 @@ GameState _handleDeclareBankruptcy(GameState state, GameConfig config) {
 
   final winChecked = _checkCompetitiveSoleSurvivor(nextState);
   if (winChecked != null) return winChecked;
-
-  if (debtorTiles.isNotEmpty) {
-    final active = _activePlayers(nextState);
-    return nextState.copyWith(
-      phase: TurnPhase.auction,
-      pendingAuctionTiles: List<int>.unmodifiable(debtorTiles.sublist(1)),
-      advanceTurnAfterAuction: true,
-      auction: AuctionState(
-        tileIndex: debtorTiles.first,
-        currentBidderId: active.first.id,
-      ),
-    );
-  }
 
   return _advanceToNextTurn(nextState, config);
 }
@@ -2360,9 +2821,16 @@ int _effectiveUpgradeLevel(TileState tile, GameConfig config) {
   return _effectiveGreenhouses(tile);
 }
 
+<<<<<<< HEAD
 /// Monotonic upgrade tier (0 = un-upgraded, 1 = soil, 2 = irrigation,
 /// 3..(2+maxGH) = greenhouses, 3+maxGH = conservatory).
 int farmUpgradeLevel(TileState tile, GameConfig config) {
+=======
+/// Normalized upgrade tier rank on a farm across all upgrade levels:
+/// 0 = none, 1 = soil, 2 = irrigation, 3..(2+maxGH) = greenhouses 1..maxGH,
+/// (3+maxGH) = conservatory.
+int upgradeTierRank(TileState tile, GameConfig config) {
+>>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
   if (tile.upgrades.contains(UpgradeType.conservatory)) {
     return 3 + config.rules.maxGreenhousesPerFarm;
   }
@@ -2373,6 +2841,7 @@ int farmUpgradeLevel(TileState tile, GameConfig config) {
   return 0;
 }
 
+<<<<<<< HEAD
 /// Returns true when [tileIndex] is at the minimum upgrade level in its color
 /// group, so buying one upgrade keeps all farms within 1 level of each other.
 bool canBuildUpgradeEvenly(
@@ -2387,6 +2856,19 @@ bool canBuildUpgradeEvenly(
     final def = config.tiles[i];
     if (def.type == TileType.farm && def.effectiveColorGroup == groupId) {
       if (farmUpgradeLevel(state.tiles[i], config) < current) {
+=======
+/// Whether [tileIndex] is at the lowest upgrade tier rank in its color group,
+/// allowing the next upgrade step without violating the even-building rule.
+bool canBuildUpgradeEvenly(GameState state, GameConfig config, int tileIndex) {
+  final def = config.tiles[tileIndex];
+  final gid = def.effectiveColorGroup;
+  if (def.type != TileType.farm || gid == null) return false;
+  final myRank = upgradeTierRank(state.tiles[tileIndex], config);
+  for (var i = 0; i < config.tiles.length; i++) {
+    final siblingDef = config.tiles[i];
+    if (siblingDef.type == TileType.farm && siblingDef.effectiveColorGroup == gid) {
+      if (upgradeTierRank(state.tiles[i], config) < myRank) {
+>>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
         return false;
       }
     }
@@ -2394,6 +2876,7 @@ bool canBuildUpgradeEvenly(
   return true;
 }
 
+<<<<<<< HEAD
 /// Returns true when [tileIndex] is at the maximum upgrade level in its color
 /// group, so selling one upgrade keeps all farms within 1 level of each other.
 bool canSellUpgradeEvenly(
@@ -2408,6 +2891,20 @@ bool canSellUpgradeEvenly(
     final def = config.tiles[i];
     if (def.type == TileType.farm && def.effectiveColorGroup == groupId) {
       if (farmUpgradeLevel(state.tiles[i], config) > current) {
+=======
+/// Whether [tileIndex] is at the highest upgrade tier rank in its color group,
+/// allowing an upgrade sell-back without violating the even-selling rule.
+bool canSellUpgradeEvenly(GameState state, GameConfig config, int tileIndex) {
+  final def = config.tiles[tileIndex];
+  final gid = def.effectiveColorGroup;
+  if (def.type != TileType.farm || gid == null) return false;
+  final myRank = upgradeTierRank(state.tiles[tileIndex], config);
+  if (myRank <= 0) return false;
+  for (var i = 0; i < config.tiles.length; i++) {
+    final siblingDef = config.tiles[i];
+    if (siblingDef.type == TileType.farm && siblingDef.effectiveColorGroup == gid) {
+      if (upgradeTierRank(state.tiles[i], config) > myRank) {
+>>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
         return false;
       }
     }
@@ -2415,6 +2912,47 @@ bool canSellUpgradeEvenly(
   return true;
 }
 
+<<<<<<< HEAD
+=======
+/// Effective planting cost for [player] planting [crop], including any active
+/// planting-cost event modifier (clamped at 0).
+int effectivePlantCost(CropDef crop, Player player) {
+  final adjusted = crop.plantCost + player.nextPlantCostDelta;
+  return adjusted < 0 ? 0 : adjusted;
+}
+
+/// Expected harvest yield in batches for [player] harvesting [tileIndex],
+/// combining base (1), full color group (+1), soil (+1), greenhouse bonus,
+/// and any active next-harvest yield event modifier (clamped to at least 1).
+int expectedHarvestYield(
+  GameState state,
+  GameConfig config,
+  int tileIndex,
+  Player player,
+) {
+  final tileDef = config.tiles[tileIndex];
+  final tileState = state.tiles[tileIndex];
+  final regionBonus = _hasActiveRegionBonus(
+    state,
+    config,
+    player.id,
+    tileDef.effectiveColorGroup,
+  )
+      ? 1
+      : 0;
+  final soilBonus = tileState.upgrades.contains(UpgradeType.soil) ? 1 : 0;
+  final buildingLevel = _effectiveUpgradeLevel(tileState, config);
+  final greenhouseBonus =
+      buildingLevel * config.rules.greenhouseHarvestBonusBatches;
+  final total = 1 +
+      regionBonus +
+      soilBonus +
+      greenhouseBonus +
+      player.nextHarvestYieldDelta;
+  return total < 1 ? 1 : total;
+}
+
+>>>>>>> 0b18c3cd7f09e69ec5b233bf38136fb1fd2aef36
 void _validateTileIndex(int tileIndex, GameConfig config) {
   if (tileIndex < 0 || tileIndex >= config.tiles.length) {
     throw RuleViolationException('Invalid tile index $tileIndex.');
@@ -2751,10 +3289,13 @@ GameState _advanceSeason(GameState state, GameConfig config) {
     final crop = entry.value;
     var price = state.market.prices[cropId] ?? crop.basePrice;
 
+    final step = config.rules.marketRecoveryPerSeason;
     if (price < crop.basePrice) {
-      price += 1;
+      final recovered = price + step;
+      price = recovered > crop.basePrice ? crop.basePrice : recovered;
     } else if (price > crop.basePrice) {
-      price -= 1;
+      final recovered = price - step;
+      price = recovered < crop.basePrice ? crop.basePrice : recovered;
     }
 
     if (nextSeason == Season.harvest) {

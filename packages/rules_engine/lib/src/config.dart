@@ -241,8 +241,11 @@ class RuleSettings {
   final int depotCapacity;
   final Map<UpgradeType, int> upgradeCosts;
   final int marketSellBonus;
+  final int marketRecoveryPerSeason;
   final int emergencySaleMultiplierNumerator;
   final int emergencySaleMultiplierDenominator;
+  final int bankSaleMultiplierNumerator;
+  final int bankSaleMultiplierDenominator;
   final SeasonAdvanceRule seasonAdvanceRule;
   final int seasonsEveryNRounds;
   final int startPassesPerSeason;
@@ -259,6 +262,7 @@ class RuleSettings {
   final bool conservatoryEnabled;
   final int maxBankGreenhouses;
   final int maxBankConservatories;
+  final int expectedBoardTiles;
 
   const RuleSettings({
     this.startingMoney = 500,
@@ -276,9 +280,12 @@ class RuleSettings {
       UpgradeType.conservatory: 90,
     },
     this.marketSellBonus = 2,
+    this.marketRecoveryPerSeason = 1,
     this.emergencySaleMultiplierNumerator = 1,
     this.emergencySaleMultiplierDenominator = 2,
-    this.seasonAdvanceRule = SeasonAdvanceRule.firstPlayerStartPasses,
+    this.bankSaleMultiplierNumerator = 1,
+    this.bankSaleMultiplierDenominator = 2,
+    this.seasonAdvanceRule = SeasonAdvanceRule.everyRound,
     this.seasonsEveryNRounds = 1,
     this.startPassesPerSeason = 2,
     this.coopWealthTarget = 4000,
@@ -294,6 +301,7 @@ class RuleSettings {
     this.conservatoryEnabled = false,
     this.maxBankGreenhouses = 0,
     this.maxBankConservatories = 0,
+    this.expectedBoardTiles = 44,
   });
 
   factory RuleSettings.fromJson(Map<String, dynamic> j) {
@@ -320,6 +328,17 @@ class RuleSettings {
       }
     }
 
+    final rawSeasonRule = j['seasonAdvanceRule'];
+    final seasonAdvanceRule = switch (rawSeasonRule) {
+      'firstPlayerStartPasses' => SeasonAdvanceRule.leaderStartPasses,
+      String s => _parseEnum(
+          SeasonAdvanceRule.values,
+          s,
+          'rules.seasonAdvanceRule',
+        ),
+      _ => SeasonAdvanceRule.everyRound,
+    };
+
     return RuleSettings(
       startingMoney: _optInt(j, 'startingMoney') ?? 500,
       startPayout: _optInt(j, 'startPayout') ?? 100,
@@ -331,17 +350,16 @@ class RuleSettings {
       depotCapacity: _optInt(j, 'depotCapacity') ?? 4,
       upgradeCosts: Map.unmodifiable(upgradeCosts),
       marketSellBonus: _optInt(j, 'marketSellBonus') ?? 2,
+      marketRecoveryPerSeason: _optInt(j, 'marketRecoveryPerSeason') ?? 1,
       emergencySaleMultiplierNumerator:
           _optInt(j, 'emergencySaleMultiplierNumerator') ?? 1,
       emergencySaleMultiplierDenominator:
           _optInt(j, 'emergencySaleMultiplierDenominator') ?? 2,
-      seasonAdvanceRule: j['seasonAdvanceRule'] is String
-          ? _parseEnum(
-              SeasonAdvanceRule.values,
-              j['seasonAdvanceRule'] as String,
-              'rules.seasonAdvanceRule',
-            )
-          : SeasonAdvanceRule.firstPlayerStartPasses,
+      bankSaleMultiplierNumerator:
+          _optInt(j, 'bankSaleMultiplierNumerator') ?? 1,
+      bankSaleMultiplierDenominator:
+          _optInt(j, 'bankSaleMultiplierDenominator') ?? 2,
+      seasonAdvanceRule: seasonAdvanceRule,
       seasonsEveryNRounds: _optInt(j, 'seasonsEveryNRounds') ?? 1,
       startPassesPerSeason: _optInt(j, 'startPassesPerSeason') ?? 2,
       coopWealthTarget: _optInt(j, 'coopWealthTarget') ?? 4000,
@@ -365,6 +383,7 @@ class RuleSettings {
           (j['conservatoryEnabled'] as bool?) ?? false,
       maxBankGreenhouses: _optInt(j, 'maxBankGreenhouses') ?? 0,
       maxBankConservatories: _optInt(j, 'maxBankConservatories') ?? 0,
+      expectedBoardTiles: _optInt(j, 'expectedBoardTiles') ?? 44,
     );
   }
 }
@@ -454,6 +473,26 @@ class GameConfig {
     required Map<String, dynamic> cropsJson,
     required Map<String, dynamic> boardAndCardsJson,
   }) {
+    final rulesJson = boardAndCardsJson['rules'] as Map<String, dynamic>?;
+    final rules =
+        rulesJson != null ? RuleSettings.fromJson(rulesJson) : const RuleSettings();
+    if (rules.seasonsEveryNRounds <= 0) {
+      throw const ConfigValidationException('rules.seasonsEveryNRounds must be > 0.');
+    }
+    if (rules.startPassesPerSeason <= 0) {
+      throw const ConfigValidationException('rules.startPassesPerSeason must be > 0.');
+    }
+    if (rules.emergencySaleMultiplierDenominator <= 0) {
+      throw const ConfigValidationException(
+        'rules.emergencySaleMultiplierDenominator must be > 0.',
+      );
+    }
+    if (rules.expectedBoardTiles <= 0) {
+      throw const ConfigValidationException(
+        'rules.expectedBoardTiles must be > 0.',
+      );
+    }
+
     final cropsRaw = _reqList(cropsJson, 'crops');
     final cropsById = <String, CropDef>{};
     for (final item in cropsRaw) {
@@ -514,8 +553,10 @@ class GameConfig {
     }
 
     final tilesRaw = _reqList(boardAndCardsJson, 'tiles');
-    if (tilesRaw.isEmpty) {
-      throw const ConfigValidationException('At least one tile is required.');
+    if (tilesRaw.length != rules.expectedBoardTiles) {
+      throw ConfigValidationException(
+        'Board must contain exactly ${rules.expectedBoardTiles} tiles with contiguous indexes 0..${rules.expectedBoardTiles - 1} (found ${tilesRaw.length}).',
+      );
     }
     final tiles = <TileDef>[];
     var startCount = 0;
@@ -632,21 +673,6 @@ class GameConfig {
         );
       }
       disasterCardsById[card.id] = card;
-    }
-
-    final rulesJson = boardAndCardsJson['rules'] as Map<String, dynamic>?;
-    final rules =
-        rulesJson != null ? RuleSettings.fromJson(rulesJson) : const RuleSettings();
-    if (rules.seasonsEveryNRounds <= 0) {
-      throw const ConfigValidationException('rules.seasonsEveryNRounds must be > 0.');
-    }
-    if (rules.startPassesPerSeason <= 0) {
-      throw const ConfigValidationException('rules.startPassesPerSeason must be > 0.');
-    }
-    if (rules.emergencySaleMultiplierDenominator <= 0) {
-      throw const ConfigValidationException(
-        'rules.emergencySaleMultiplierDenominator must be > 0.',
-      );
     }
 
     return GameConfig(

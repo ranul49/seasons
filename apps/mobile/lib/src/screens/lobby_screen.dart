@@ -6,8 +6,8 @@ import 'package:simulator/simulator.dart';
 
 import '../game_controller.dart';
 import '../theme.dart';
+import '../widgets/art_assets.dart';
 import '../widgets/cartoon_chrome.dart';
-import '../widgets/game_icons.dart';
 import '../widgets/online_and_replay_dialogs.dart';
 import 'game_screen.dart';
 
@@ -133,7 +133,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   segments: const [
                     ButtonSegment(
                       value: ConfigPreset.tuned,
-                      label: Text('Tuned (40-Tile)', maxLines: 1),
+                      label: Text('Tuned (44-Tile)', maxLines: 1),
                     ),
                     ButtonSegment(
                       value: ConfigPreset.baseline,
@@ -220,7 +220,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
           children: [
             _GuideStep(
               num: '1',
-              title: 'Travel the 40-Tile Board',
+              title: 'Travel the 44-Tile Board',
               desc:
                   'Pass Harvest Gate twice to unlock farm buying. Unbought tiles go to live auction.',
             ),
@@ -262,8 +262,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final activeToken = _seats.first.token;
+
     return Scaffold(
-      body: CozyFarmBackdrop(
+      body: HeroCountrysideBackdrop(
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -272,7 +274,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
                 child: Column(
                   children: [
-                    // Clean corner top bar (no dev form clutter)
                     Row(
                       children: [
                         _TopCornerChip(
@@ -288,145 +289,188 @@ class _LobbyScreenState extends State<LobbyScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
 
-                    // Wooden illustrated Crest Logo
-                    WoodenSignboard(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 22, vertical: 12),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const GameTileIcon(
-                                type: TileType.farm,
-                                color: AppColors.brassGold,
-                                size: 26,
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                'SEASONS',
-                                style: TextStyle(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 2.2,
-                                  color: Colors.white,
-                                  shadows: [
-                                    Shadow(
-                                      color: Colors.black.withValues(alpha: 0.45),
-                                      offset: const Offset(0, 2.5),
-                                      blurRadius: 0,
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            // Sculpted Wooden Crest Logo
+                            WoodenSignboard(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 24, vertical: 12),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const TileArtIcon(
+                                        type: TileType.farm,
+                                        fallbackColor: AppColors.brassGold,
+                                        size: 38,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        'SEASONS',
+                                        style: TextStyle(
+                                          fontSize: 31,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 2.4,
+                                          color: Colors.white,
+                                          shadows: [
+                                            Shadow(
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.45),
+                                              offset: const Offset(0, 2.5),
+                                              blurRadius: 0,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 3.5),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.woodLip,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: AppColors.brassGold
+                                            .withValues(alpha: 0.8),
+                                      ),
                                     ),
-                                  ],
+                                    child: const Text(
+                                      'FARM TO MARKET',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 1.8,
+                                        color: AppColors.brassGold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+
+                            // Compact tagline & interactive farm-token parade over open countryside
+                            Container(
+                              padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
+                              decoration: BoxDecoration(
+                                color: AppColors.parchment.withValues(alpha: 0.88),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: AppColors.soilDark.withValues(alpha: 0.45),
+                                  width: 1.6,
                                 ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color:
+                                        AppColors.soilDark.withValues(alpha: 0.14),
+                                    offset: const Offset(0, 4),
+                                    blurRadius: 10,
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.woodLip,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: AppColors.brassGold.withValues(alpha: 0.7),
+                              child: Column(
+                                children: [
+                                  const Text(
+                                    'Buy farms, harvest through 4 seasons, and rule the market.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      height: 1.25,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.soilDark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Column(
+                                    children: [
+                                      for (var row = 0; row < 2; row++) ...[
+                                        if (row > 0) const SizedBox(height: 6),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            for (var i = row * 4;
+                                                i < (row + 1) * 4 &&
+                                                    i < PlayerToken.values.length;
+                                                i++) ...[
+                                              if (i > row * 4)
+                                                const SizedBox(width: 8),
+                                              _InteractiveHeroToken(
+                                                token: PlayerToken.values[i],
+                                                seatColor:
+                                                    AppColors.playerColor(i),
+                                                selected:
+                                                    PlayerToken.values[i] ==
+                                                        activeToken,
+                                                onTap: () {
+                                                  setState(() {
+                                                    _seats[0] =
+                                                        _seats[0].copyWith(
+                                                      token:
+                                                          PlayerToken.values[i],
+                                                    );
+                                                  });
+                                                },
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.leafGreen
+                                          .withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      'Lead Token: ${playerTokenLabel(activeToken)}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.leafGreen,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            child: const Text(
-                              'FARM TO MARKET',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.8,
-                                color: AppColors.brassGold,
-                              ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
 
-                    // Tagline ribbon + tabletop farm token showcase
-                    ParchmentGameCard(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      child: Column(
-                        children: [
-                          const Text(
-                            'Buy farms, grow crops across 4 seasons, and rule the harvest market.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.3,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.soilDark,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              for (final token in PlayerToken.values)
-                                Tooltip(
-                                  message: playerTokenLabel(token),
-                                  child: Container(
-                                    width: 32,
-                                    height: 32,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: AppColors.soilDark,
-                                        width: 1.5,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: AppColors.soilDark
-                                              .withValues(alpha: 0.14),
-                                          offset: const Offset(0, 2),
-                                          blurRadius: 0,
-                                        ),
-                                      ],
-                                    ),
-                                    child: PlayerTokenIcon(
-                                      token: token,
-                                      size: 17,
-                                      color: AppColors.soilDark,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const Spacer(),
-
-                    // Tactile Monopoly-style Play Actions
+                    // Tactile Monopoly-style Play Console anchored cleanly at bottom
                     TactileGameButton(
                       label: 'PLAY COMPETITIVE',
                       subtitle: '2–8 Farmers • Last Solvent Wins',
                       icon: Icons.emoji_events_rounded,
-                      minHeight: 60,
+                      minHeight: 58,
                       onPressed: () => _openMatchSetup(GameMode.competitive),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 9),
                     TactileGameButton.amber(
                       label: 'CO-OP HARVEST',
                       subtitle: 'Shared Wealth Target vs Storms',
                       icon: Icons.handshake_rounded,
-                      minHeight: 56,
+                      minHeight: 54,
                       onPressed: () => _openMatchSetup(GameMode.coop),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 9),
                     Row(
                       children: [
                         Expanded(
@@ -507,6 +551,67 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InteractiveHeroToken extends StatelessWidget {
+  final PlayerToken token;
+  final Color seatColor;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _InteractiveHeroToken({
+    required this.token,
+    required this.seatColor,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: playerTokenLabel(token),
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedScale(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutBack,
+          scale: selected ? 1.14 : 1.0,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 38,
+            height: 38,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: selected ? Colors.white : AppColors.parchment,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: selected ? seatColor : AppColors.soilDark.withValues(alpha: 0.55),
+                width: selected ? 2.6 : 1.4,
+              ),
+              boxShadow: [
+                if (selected)
+                  BoxShadow(
+                    color: seatColor.withValues(alpha: 0.36),
+                    blurRadius: 8,
+                    spreadRadius: 1,
+                  ),
+                BoxShadow(
+                  color: AppColors.soilDark.withValues(alpha: 0.16),
+                  offset: const Offset(0, 2),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            child: PlayerTokenArt(
+              token: token,
+              size: 26,
+              color: seatColor,
             ),
           ),
         ),
@@ -693,65 +798,68 @@ class _MatchSetupScreenState extends State<_MatchSetupScreen> {
             color: AppColors.soilDark,
           ),
         ),
-        content: SizedBox(
-          width: 320,
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            alignment: WrapAlignment.center,
-            children: [
-              for (final token in PlayerToken.values)
-                InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () {
-                    setState(() {
-                      widget.seats[seatIndex] =
-                          widget.seats[seatIndex].copyWith(token: token);
-                    });
-                    widget.onSeatsChanged();
-                    Navigator.of(ctx).pop();
-                  },
-                  child: Container(
-                    width: 88,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: widget.seats[seatIndex].token == token
-                          ? AppColors.leafGreen.withValues(alpha: 0.14)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
+        content: SingleChildScrollView(
+          child: SizedBox(
+            width: 320,
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final token in PlayerToken.values)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      setState(() {
+                        widget.seats[seatIndex] =
+                            widget.seats[seatIndex].copyWith(token: token);
+                      });
+                      widget.onSeatsChanged();
+                      Navigator.of(ctx).pop();
+                    },
+                    child: Container(
+                      width: 92,
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                      decoration: BoxDecoration(
                         color: widget.seats[seatIndex].token == token
-                            ? AppColors.leafGreen
-                            : AppColors.soilDark.withValues(alpha: 0.28),
-                        width: widget.seats[seatIndex].token == token ? 2 : 1.2,
+                            ? AppColors.playerColor(seatIndex)
+                                .withValues(alpha: 0.14)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: widget.seats[seatIndex].token == token
+                              ? AppColors.playerColor(seatIndex)
+                              : AppColors.soilDark.withValues(alpha: 0.28),
+                          width: widget.seats[seatIndex].token == token ? 2.2 : 1.2,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          PlayerTokenArt(
+                            token: token,
+                            size: 36,
+                            color: AppColors.playerColor(seatIndex),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            playerTokenLabel(token),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.soilDark,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        PlayerTokenIcon(
-                          token: token,
-                          size: 26,
-                          color: AppColors.soilDark,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          playerTokenLabel(token),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.soilDark,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -786,7 +894,7 @@ class _MatchSetupScreenState extends State<_MatchSetupScreen> {
                   segments: const [
                     ButtonSegment(
                       value: ConfigPreset.tuned,
-                      label: Text('Tuned (40-Tile)', maxLines: 1),
+                      label: Text('Tuned (44-Tile)', maxLines: 1),
                     ),
                     ButtonSegment(
                       value: ConfigPreset.baseline,
@@ -984,34 +1092,37 @@ class _MatchSetupScreenState extends State<_MatchSetupScreen> {
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: AppColors.soilDark.withValues(alpha: 0.22),
-                            width: 1.3,
+                            color: AppColors.playerColor(i)
+                                .withValues(alpha: 0.45),
+                            width: 1.5,
                           ),
                         ),
                         child: Row(
                           children: [
                             InkWell(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(14),
                               onTap: () => _pickToken(i),
                               child: Tooltip(
                                 message:
                                     'Token: ${playerTokenLabel(widget.seats[i].token)} (tap to pick)',
                                 child: Container(
-                                  width: 40,
-                                  height: 40,
+                                  width: 44,
+                                  height: 44,
+                                  padding: const EdgeInsets.all(4),
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: AppColors.cream,
-                                    borderRadius: BorderRadius.circular(12),
+                                    color: AppColors.playerColor(i)
+                                        .withValues(alpha: 0.12),
+                                    shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: AppColors.soilDark,
-                                      width: 1.4,
+                                      color: AppColors.playerColor(i),
+                                      width: 2.0,
                                     ),
                                   ),
-                                  child: PlayerTokenIcon(
+                                  child: PlayerTokenArt(
                                     token: widget.seats[i].token,
-                                    size: 22,
-                                    color: AppColors.soilDark,
+                                    size: 30,
+                                    color: AppColors.playerColor(i),
                                   ),
                                 ),
                               ),
